@@ -8,3 +8,4 @@ mod lang_macro;
 pub(crate) mod language;
 pub(crate) mod literals;
 mod strings;
+mod triggers;
