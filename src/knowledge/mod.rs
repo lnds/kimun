@@ -82,14 +82,11 @@ pub(crate) fn collect(
     let mut results = Vec::new();
     let mut file_blames = Vec::new();
     let files = walk::code_files(&walk_root, cfg.exclude_tests(), cfg.filter);
-    for (file_path, spec) in files {
-        let rel_path = GitRepo::to_git_path(&walk_root, &walk_prefix, &file_path);
-        let mut blames = match git_repo.blame_file(&rel_path) {
-            Ok(b) => b,
-            Err(e) => {
-                eprintln!("warning: blame {}: {e}", rel_path.display());
-                continue;
-            }
+    let paths = GitRepo::to_git_paths(&walk_root, &walk_prefix, &files);
+    let blamed = git_repo.blame_files_or_warn(&paths, None);
+    for ((rel_path, (_, spec)), blames) in paths.into_iter().zip(files).zip(blamed) {
+        let Some(mut blames) = blames else {
+            continue;
         };
         blames.retain(|b| !b.is_bot());
         if blames.is_empty() {

@@ -254,6 +254,18 @@ impl GitRepo {
         }
     }
 
+    /// The path of each of `files` as [`Self::to_git_path`] gives it.
+    pub fn to_git_paths<T>(
+        walk_root: &Path,
+        prefix: &Path,
+        files: &[(PathBuf, T)],
+    ) -> Vec<PathBuf> {
+        let paths = files.iter();
+        paths
+            .map(|(file_path, _)| Self::to_git_path(walk_root, prefix, file_path))
+            .collect()
+    }
+
     /// Extract the file tree at a given git ref (e.g. "HEAD", "main~3") into
     /// a destination directory. Writes blobs as files and recurses into subtrees.
     /// A symbolic link is written as a checkout writes it: not at all where
