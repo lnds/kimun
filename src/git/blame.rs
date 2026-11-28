@@ -5,11 +5,15 @@
 //! the same commit changed (`-M`, `-C`), and honors `.git-blame-ignore-revs`
 //! and `blame.ignoreRevsFile`. libgit2, the fallback, skips whitespace but
 //! can do none of the rest. Both blame the file as committed at `HEAD`.
+//!
+//! Many files are blamed at once: `git blame` runs for several of them at a
+//! time (`parallel::each`), and libgit2, which is not shared between threads,
+//! takes one by one those it failed for.
 
 use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::error::Error;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Once;
 
@@ -74,82 +78,90 @@ impl GitRepo {
     /// Authors come by lines, most first; a tie goes to the author of the
     /// most recent of those lines, then to the identity first in
     /// alphabetical order, so the first one is the file's owner on every run.
+    #[cfg(test)]
     pub fn blame_file(&self, rel_path: &Path) -> Result<Vec<BlameInfo>, Box<dyn Error>> {
         self.blame_file_since(rel_path, None)
     }
 
     /// Like [`Self::blame_file`], counting only the lines committed since
     /// `since`, by commit date as the history walks read it.
+    #[cfg(test)]
     pub fn blame_file_since(
         &self,
         rel_path: &Path,
         since: Option<i64>,
     ) -> Result<Vec<BlameInfo>, Box<dyn Error>> {
-        let hunks = self.hunks(rel_path)?.into_iter();
-        Ok(per_author(
-            hunks.filter(|h| since.is_none_or(|ts| h.committed >= ts)),
-        ))
+        self.blame_files_since(&[rel_path.to_path_buf()], since)
+            .remove(0)
     }
 
-    /// Run git blame on a file and return per-hunk data preserving line ranges.
-    /// Used to join blame attribution with per-line FSM classification.
-    pub fn blame_hunks(&self, rel_path: &Path) -> Result<Vec<BlameHunkInfo>, Box<dyn Error>> {
-        let hunks = self.hunks(rel_path)?;
-        Ok(hunks
+    /// The per-author contributions of each of `paths`, relative to the git
+    /// root, in their order and ordered as [`Self::blame_file`] says. With
+    /// `since`, only the lines committed since it count, by commit date as
+    /// the history walks read it.
+    pub fn blame_files_since(
+        &self,
+        paths: &[PathBuf],
+        since: Option<i64>,
+    ) -> Vec<Result<Vec<BlameInfo>, Box<dyn Error>>> {
+        let recent = |h: &Hunk| since.is_none_or(|ts| h.committed >= ts);
+        self.hunks_of(paths)
             .into_iter()
-            .map(|h| BlameHunkInfo {
-                author: h.author,
-                email: h.email,
-                start_line: h.start_line,
-                lines: h.lines,
-            })
-            .collect())
+            .map(|hunks| Ok(per_author(hunks?.into_iter().filter(recent))))
+            .collect()
     }
 
-    /// The blame of a file, through `git blame` or, failing that, libgit2.
-    fn hunks(&self, rel_path: &Path) -> Result<Vec<Hunk>, Box<dyn Error>> {
+    /// [`Self::blame_files_since`], with a warning for each file that
+    /// cannot be blamed, which gives `None`.
+    pub fn blame_files_or_warn(
+        &self,
+        paths: &[PathBuf],
+        since: Option<i64>,
+    ) -> Vec<Option<Vec<BlameInfo>>> {
+        let warn = |path: &Path, e| eprintln!("warning: blame {}: {e}", path.display());
+        let blamed = self.blame_files_since(paths, since).into_iter();
+        paths
+            .iter()
+            .zip(blamed)
+            .map(|(path, blames)| blames.map_err(|e| warn(path, e)).ok())
+            .collect()
+    }
+
+    /// The blame of each of `paths` per hunk, preserving line ranges.
+    /// Used to join blame attribution with per-line FSM classification.
+    pub fn blame_hunks_of(
+        &self,
+        paths: &[PathBuf],
+    ) -> Vec<Result<Vec<BlameHunkInfo>, Box<dyn Error>>> {
+        let info = |h: Hunk| BlameHunkInfo {
+            author: h.author,
+            email: h.email,
+            start_line: h.start_line,
+            lines: h.lines,
+        };
+        self.hunks_of(paths)
+            .into_iter()
+            .map(|hunks| Ok(hunks?.into_iter().map(info).collect()))
+            .collect()
+    }
+
+    /// The blame of each of `paths`, in their order, through `git blame`,
+    /// several files at a time, or, failing that, libgit2.
+    fn hunks_of(&self, paths: &[PathBuf]) -> Vec<Result<Vec<Hunk>, Box<dyn Error>>> {
+        if paths.is_empty() {
+            return Vec::new();
+        }
         self.warn_if_shallow();
-        match self.blame_with("git", rel_path) {
-            Some(hunks) => Ok(hunks),
-            None => self.blame_with_libgit2(rel_path),
-        }
-    }
-
-    /// The blame of a file through `program` (`git`); `None` when it cannot
-    /// run or fails, such as when the program is missing. When it fails
-    /// only with the revisions to ignore, which `git blame` rejects whole
-    /// for one bad line, it runs again without them, and says so once.
-    fn blame_with(&self, program: &str, rel_path: &Path) -> Option<Vec<Hunk>> {
-        let ignore_revs = self.root.join(IGNORE_REVS_FILE).is_file();
-        if let Some(hunks) = self.run_blame(program, rel_path, ignore_revs) {
-            return Some(hunks);
-        }
-        if !ignore_revs {
-            return None;
-        }
-        let hunks = self.run_blame(program, rel_path, false)?;
-        IGNORE_REVS_REJECTED.call_once(|| {
-            eprintln!("warning: git blame cannot read {IGNORE_REVS_FILE}; blaming without it")
-        });
-        Some(hunks)
-    }
-
-    /// One run of `program blame`, with the revisions to ignore or without.
-    fn run_blame(&self, program: &str, rel_path: &Path, ignore_revs: bool) -> Option<Vec<Hunk>> {
-        let mut command = Command::new(program);
-        command
-            .arg("-C")
-            .arg(&self.root)
-            .args(["blame", "--line-porcelain", "-w", "-M", "-C"]);
-        if ignore_revs {
-            command.args(["--ignore-revs-file", IGNORE_REVS_FILE]);
-        }
-        command.arg("HEAD").arg("--").arg(rel_path);
-        let output = command.output().ok()?;
-        output
-            .status
-            .success()
-            .then(|| parse_porcelain(&String::from_utf8_lossy(&output.stdout)))
+        let root = self.root.as_path();
+        let blamed = crate::parallel::each(paths, |path| blame_with(root, "git", path));
+        paths
+            .iter()
+            .zip(blamed)
+            .map(|(path, hunks)| match hunks {
+                Some(hunks) => Ok(hunks),
+                None => self.blame_with_libgit2(path),
+            })
+            .collect()
     }
 
     /// The blame of a file through libgit2, with authors read through
@@ -175,6 +187,44 @@ impl GitRepo {
             })
             .collect())
     }
+}
+
+/// The blame of a file of the repository at `root` through `program`
+/// (`git`); `None` when it cannot run or fails, such as when the program is
+/// missing. When it fails only with the revisions to ignore, which
+/// `git blame` rejects whole for one bad line, it runs again without them,
+/// and says so once.
+fn blame_with(root: &Path, program: &str, rel_path: &Path) -> Option<Vec<Hunk>> {
+    let ignore_revs = root.join(IGNORE_REVS_FILE).is_file();
+    if let Some(hunks) = run_blame(root, program, rel_path, ignore_revs) {
+        return Some(hunks);
+    }
+    if !ignore_revs {
+        return None;
+    }
+    let hunks = run_blame(root, program, rel_path, false)?;
+    IGNORE_REVS_REJECTED.call_once(|| {
+        eprintln!("warning: git blame cannot read {IGNORE_REVS_FILE}; blaming without it")
+    });
+    Some(hunks)
+}
+
+/// One run of `program blame`, with the revisions to ignore or without.
+fn run_blame(root: &Path, program: &str, rel_path: &Path, ignore_revs: bool) -> Option<Vec<Hunk>> {
+    let mut command = Command::new(program);
+    command
+        .arg("-C")
+        .arg(root)
+        .args(["blame", "--line-porcelain", "-w", "-M", "-C"]);
+    if ignore_revs {
+        command.args(["--ignore-revs-file", IGNORE_REVS_FILE]);
+    }
+    command.arg("HEAD").arg("--").arg(rel_path);
+    let output = command.output().ok()?;
+    output
+        .status
+        .success()
+        .then(|| parse_porcelain(&String::from_utf8_lossy(&output.stdout)))
 }
 
 /// The runs of lines of `git blame --line-porcelain`. Each line comes

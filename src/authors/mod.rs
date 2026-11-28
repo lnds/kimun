@@ -30,20 +30,15 @@ pub fn run(
     // Collect all (language, blames) pairs across source files.
     let mut file_blames: Vec<(String, Vec<crate::git::BlameInfo>)> = Vec::new();
 
-    let files = walk::source_files(&walk_root, cfg.exclude_tests(), cfg.filter)
+    let files: Vec<_> = walk::source_files(&walk_root, cfg.exclude_tests(), cfg.filter)
         .into_iter()
-        .filter(|(path, _)| !crate::util::is_generated_file(path));
-    for (file_path, spec) in files {
-        let rel = GitRepo::to_git_path(&walk_root, &prefix, &file_path);
-        // With a cutoff, only the lines committed since it count.
-        let blames = match git.blame_file_since(&rel, since_ts) {
-            Ok(b) => b,
-            Err(e) => {
-                eprintln!("warning: blame {}: {e}", rel.display());
-                continue;
-            }
-        };
-        if !blames.is_empty() {
+        .filter(|(path, _)| !crate::util::is_generated_file(path))
+        .collect();
+    let paths = GitRepo::to_git_paths(&walk_root, &prefix, &files);
+    // With a cutoff, only the lines committed since it count.
+    let blamed = git.blame_files_or_warn(&paths, since_ts);
+    for ((_, spec), blames) in files.into_iter().zip(blamed) {
+        if let Some(blames) = blames.filter(|b| !b.is_empty()) {
             file_blames.push((spec.name.to_string(), blames));
         }
     }
