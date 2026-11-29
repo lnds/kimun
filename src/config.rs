@@ -44,6 +44,9 @@
 ///
 /// [walk]
 /// submodules = true  # read submodules, at a ref as in the working tree (default: false)
+///
+/// [blame]
+/// copies = false  # do not follow lines copied between files, as --no-copies (default: true)
 /// ```
 use serde::Deserialize;
 
@@ -73,6 +76,25 @@ pub struct KimunConfig {
     pub docs: DocsConfig,
     #[serde(default)]
     pub walk: WalkSettings,
+    #[serde(default)]
+    pub blame: BlameConfig,
+}
+
+/// How `git blame` is read by `km knowledge`, `km authors`,
+/// `km loc --by-author` and `km map --color-by knowledge`.
+#[derive(Debug, Default, Deserialize)]
+pub struct BlameConfig {
+    /// Follow the lines moved or copied from the other files a commit
+    /// changed (`git blame -C`). True when not given.
+    pub copies: Option<bool>,
+}
+
+impl BlameConfig {
+    /// Whether blame follows copied lines: unless `--no-copies` is given or
+    /// the key is false.
+    pub fn follows_copies(&self, no_copies: bool) -> bool {
+        !no_copies && self.copies.unwrap_or(true)
+    }
 }
 
 /// What the walk of every command goes into: submodules, and other
@@ -580,6 +602,18 @@ mod tests {
             cfg.smells.resolve_max_lines(None),
             SmellsConfig::DEFAULT_MAX_LINES
         );
+    }
+
+    #[test]
+    fn the_blame_section_says_whether_copies_are_followed() {
+        let default = KimunConfig::default();
+        assert!(default.blame.follows_copies(false));
+        assert!(!default.blame.follows_copies(true));
+        let off = parse("[blame]\ncopies = false\n");
+        assert!(!off.blame.follows_copies(false));
+        let on = parse("[blame]\ncopies = true\n");
+        assert!(on.blame.follows_copies(false));
+        assert!(!on.blame.follows_copies(true));
     }
 
     #[test]

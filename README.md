@@ -110,6 +110,7 @@ Options:
 |------|-------------|
 | `-v`, `--verbose` | Show summary stats (files read, unique, ignored, elapsed time) |
 | `--by-author` | Break down lines of code by git author (requires a git repository) |
+| `--no-copies` | With `--by-author`, do not follow lines copied between files (see [Who wrote each line](#who-wrote-each-line)) |
 | `--include-tests` | Count test files and directories too (left out by default) |
 | `--format {table,json,short,terse}` | Output format (default: table) |
 
@@ -609,6 +610,8 @@ Bot accounts (`dependabot[bot]`, `github-actions[bot]`) hold no knowledge: their
 
 Ownership comes from blame of the file as committed at `HEAD`. When the `git` program is installed, kimun runs `git blame -w -M -C`: a change of whitespace keeps the author of the line, and so does code moved within a file or from another file the same commit changed. Revisions listed in `.git-blame-ignore-revs` (or in the file `blame.ignoreRevsFile` names) are skipped, so a mass reformat does not take the lines. Without `git`, libgit2 blames the file: it skips whitespace changes but neither follows moved code nor ignores revisions. When `git blame` rejects `.git-blame-ignore-revs` (a line that names no revision), kimun says so and blames without it, still with `-w -M -C`. `km authors` and `km loc --by-author` read blame the same way.
 
+Following code from one file to another (`-C`) is most of the time of a blame: on a large repository, several times the rest. `--no-copies`, or `copies = false` under `[blame]` in `.kimun.toml`, blames with `-w -M` alone. It is faster, and it answers another question: code moved to another file is then of whoever moved it, so the owner and the risk of the files that received code may change. `km map --color-by knowledge` reads the key.
+
 The primary owner of a file is the author of most of its lines. A tie goes to the author whose newest line there is the most recent, then to the identity (the email) first in alphabetical order, so the same repository names the same owner on every run.
 
 Options:
@@ -625,6 +628,7 @@ Options:
 | `--bus-factor` | Show the project bus factor: how many contributors have to leave before most of the code has no author left |
 | `--bus-factor-threshold PCT` | Share of the code, in lines, the bus factor counts to (default: 50) |
 | `--author NAME` | Show only files owned by this author (case-insensitive substring match) |
+| `--no-copies` | Do not follow lines copied between files: faster, and whoever moved the lines counts as their author |
 
 Example output:
 
@@ -1348,6 +1352,7 @@ Options:
 | Flag | Description |
 |------|-------------|
 | `--since DURATION` | Count only the lines committed since this time, by commit date as the other commands read it (e.g. `6m`, `1y`, `30d`) |
+| `--no-copies` | Do not follow lines copied between files: faster, and whoever moved the lines counts as their author |
 | `--format {table,json,short,terse}` | Output format (default: table) |
 
 Each file's primary owner is chosen as in `km knowledge`. Authors with as many lines are listed by identity.
@@ -1877,6 +1882,13 @@ infra    = ["deploy/**/*.yml"]
 ```toml
 [walk]
 submodules = false            # true: read submodules, at a ref as in the working tree (default: false)
+```
+
+`[blame]` decides how `git blame` is read (see [Who wrote each line](#who-wrote-each-line)). With `copies = false` it does not follow lines copied between files, as `--no-copies` does; the flag cannot turn it back on.
+
+```toml
+[blame]
+copies = true                 # false: do not follow lines copied between files, faster (default: true)
 ```
 
 All sections and fields are optional — omit any you don't need. A fully documented template is available at [`.kimun.toml.example`](.kimun.toml.example).

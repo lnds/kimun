@@ -56,6 +56,12 @@ pub enum Commands {
         /// Break down lines of code by git author (requires a git repository)
         #[arg(long)]
         by_author: bool,
+
+        /// Do not follow lines moved or copied from other files (`git blame`
+        /// without `-C`): several times faster, and whoever moved the lines
+        /// counts as their author
+        #[arg(long, requires = "by_author")]
+        no_copies: bool,
     },
 
     /// Detect duplicate code across files
@@ -290,6 +296,12 @@ pub enum Commands {
         /// Show only files owned by this author (substring match, case-insensitive)
         #[arg(long, value_name = "NAME")]
         author: Option<String>,
+
+        /// Do not follow lines moved or copied from other files (`git blame`
+        /// without `-C`): several times faster, and whoever moved the lines
+        /// counts as their author
+        #[arg(long)]
+        no_copies: bool,
     },
 
     /// Analyze temporal coupling: files that change together in commits
@@ -494,6 +506,12 @@ pub enum Commands {
         /// Count only the lines committed since this time (e.g. 6m, 1y, 30d)
         #[arg(long)]
         since: Option<String>,
+
+        /// Do not follow lines moved or copied from other files (`git blame`
+        /// without `-C`): several times faster, and whoever moved the lines
+        /// counts as their author
+        #[arg(long)]
+        no_copies: bool,
     },
 
     /// Measure documentation: dead references, links between notes, documents behind the code, agent context

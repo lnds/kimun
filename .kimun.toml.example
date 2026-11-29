@@ -135,3 +135,12 @@ complexity = "indent"  # default: indent
 # true: read submodules, and other repositories nested in the tree, at a ref
 # as in the working tree, as --submodules does (default: false).
 # submodules = true
+
+[blame]
+# How git blame is read by km knowledge, km authors, km loc --by-author and
+# km map --color-by knowledge.
+# false: do not follow lines moved or copied from other files (git blame
+# without -C), as --no-copies does. Several times faster on a large
+# repository; whoever moved the lines then counts as their author
+# (default: true).
+# copies = false

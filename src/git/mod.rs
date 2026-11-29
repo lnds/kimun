@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 
 use git2::{Delta, DiffOptions, Repository, Sort, Tree};
 
+pub use blame::set_blame_copies;
 pub use submodules::LeftOut;
 use submodules::{Extraction, Level, Place, collect_changes};
 
