@@ -6,6 +6,7 @@
 /// for project-level scoring.
 use std::path::Path;
 
+use crate::code_view::CodeView;
 use crate::cogcom;
 use crate::cycom;
 use crate::dups;
@@ -81,29 +82,22 @@ pub fn analyze_single_file(
 
     let indent_stddev = indent::analyzer::analyze(&lines, &kinds, 4).map(|m| m.stddev);
 
-    let hal_metrics = hal::analyze_content(&lines, &kinds, spec);
+    let code = CodeView::of(&lines, &kinds, spec);
+    let hal_metrics = hal::analyze_view(&code);
     let halstead_effort = hal_metrics.as_ref().map(|h| h.effort);
 
     let mi_vs = (*model == ScoringModel::ExperimentalMi)
-        .then(|| {
-            vs_maintainability(
-                &lines,
-                &kinds,
-                spec,
-                hal_metrics.as_ref().map(|h| h.volume),
-                code_lines,
-            )
-        })
+        .then(|| vs_maintainability(&code, hal_metrics.as_ref().map(|h| h.volume), code_lines))
         .flatten();
 
     let (max_cognitive, mi_score, max_complexity) = match model {
         ScoringModel::Cognitive | ScoringModel::Cognitive035 | ScoringModel::ExperimentalMi => {
-            let cogcom_result = cogcom::analyze_content(&lines, &kinds, spec);
+            let cogcom_result = cogcom::analyze_view(&code);
             let max_cog = cogcom_result.as_ref().map(|c| c.max_complexity);
             (max_cog, None, None)
         }
         ScoringModel::Legacy => {
-            let cycom_result = cycom::analyze_content(&lines, &kinds, spec);
+            let cycom_result = cycom::analyze_view(&code);
             let max_cycom = cycom_result.as_ref().map(|c| c.max_complexity);
 
             let mi = hal_metrics.as_ref().and_then(|h| {
@@ -154,14 +148,8 @@ pub fn analyze_single_file(
 
 /// The Maintainability Index of a file, Visual Studio variant (0–100), from
 /// its Halstead volume and total cyclomatic complexity.
-fn vs_maintainability(
-    lines: &[String],
-    kinds: &[LineKind],
-    spec: &crate::lang::language::LanguageSpec,
-    volume: Option<f64>,
-    code_lines: usize,
-) -> Option<f64> {
+fn vs_maintainability(code: &CodeView, volume: Option<f64>, code_lines: usize) -> Option<f64> {
     let volume = volume?;
-    let complexity = cycom::analyze_content(lines, kinds, spec).map_or(1, |c| c.total_complexity);
+    let complexity = cycom::analyze_view(code).map_or(1, |c| c.total_complexity);
     crate::mi::analyzer::compute_mi(volume, complexity, code_lines).map(|m| m.mi_score)
 }

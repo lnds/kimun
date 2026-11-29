@@ -14,6 +14,7 @@ mod type_decls;
 use std::error::Error;
 use std::path::Path;
 
+use crate::code_view::CodeView;
 use crate::lang::counter::LineKind;
 use crate::lang::language::LanguageSpec;
 use crate::report_helpers;
@@ -24,15 +25,13 @@ use analyzer::compute;
 use report::{FileHalsteadMetrics, print_json, print_report, print_short, print_terse};
 use tokenizer::{count_tokens, rules_for};
 
-/// Analyze pre-read content (avoids re-reading the file).
-pub(crate) fn analyze_content(
-    lines: &[String],
-    kinds: &[LineKind],
-    spec: &LanguageSpec,
-) -> Option<analyzer::HalsteadMetrics> {
+/// Analyze pre-read content (avoids re-reading the file), through the
+/// view of its code, which other measures of the file share.
+pub(crate) fn analyze_view(code: &CodeView) -> Option<analyzer::HalsteadMetrics> {
+    let spec = code.spec;
     let rules = rules_for(spec.name)?;
-    let (lines, kinds) = code_view(lines, kinds, spec);
-    let code_lines = measured_lines(&lines, &kinds, spec);
+    let (lines, kinds) = code.read();
+    let code_lines = measured_lines(lines, kinds, spec);
     if code_lines.is_empty() {
         return None;
     }

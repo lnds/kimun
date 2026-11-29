@@ -91,25 +91,25 @@ fn run_sort_by_avg() {
 }
 
 #[test]
-fn analyze_content_returns_some_for_rust() {
+fn analyze_view_returns_some_for_rust() {
     let lines: Vec<String> = "fn foo() {\n    if x > 0 {\n        bar();\n    }\n}\n"
         .lines()
         .map(String::from)
         .collect();
     let kinds = vec![crate::lang::counter::LineKind::Code; lines.len()];
     let spec = crate::lang::language::detect(std::path::Path::new("test.rs")).unwrap();
-    let result = analyze_content(&lines, &kinds, spec);
+    let result = analyze_view(&CodeView::of(&lines, &kinds, spec));
     assert!(result.is_some());
     assert_eq!(result.unwrap().max_complexity, 1);
 }
 
 #[test]
-fn analyze_content_returns_none_for_unknown() {
+fn analyze_view_returns_none_for_unknown() {
     let lines = vec!["hello".to_string()];
     let kinds = vec![crate::lang::counter::LineKind::Code];
     // JSON has no cognitive markers
     let spec = crate::lang::language::detect(std::path::Path::new("test.json")).unwrap();
-    let result = analyze_content(&lines, &kinds, spec);
+    let result = analyze_view(&CodeView::of(&lines, &kinds, spec));
     assert!(result.is_none());
 }
 

@@ -13,10 +13,9 @@ use std::error::Error;
 use std::path::Path;
 
 use crate::case_fold;
-use crate::lang::counter::LineKind;
+use crate::code_view::CodeView;
 use crate::lang::language::LanguageSpec;
 use crate::options::OutputMode;
-use crate::string_mask::code_view;
 use crate::util::read_and_classify;
 use crate::walk::WalkConfig;
 use analyzer::analyze;
@@ -26,16 +25,13 @@ use report::{
     print_report, print_short, print_terse,
 };
 
-/// Analyze pre-read content (avoids re-reading the file).
-pub(crate) fn analyze_content(
-    lines: &[String],
-    kinds: &[LineKind],
-    spec: &LanguageSpec,
-) -> Option<analyzer::FileComplexity> {
-    let cm = markers_for(spec.name)?;
-    let (view, kinds) = code_view(lines, kinds, spec);
-    let mut fc = analyze(&view, &kinds, cm)?;
-    as_written(&mut fc, lines, spec);
+/// Analyze pre-read content (avoids re-reading the file), through the
+/// view of its code, which other measures of the file share.
+pub(crate) fn analyze_view(code: &CodeView) -> Option<analyzer::FileComplexity> {
+    let cm = markers_for(code.spec.name)?;
+    let (view, kinds) = code.read();
+    let mut fc = analyze(view, kinds, cm)?;
+    as_written(&mut fc, code.lines, code.spec);
     Some(fc)
 }
 
@@ -58,7 +54,7 @@ pub(crate) fn analyze_file(
     let Some((lines, kinds)) = read_and_classify(path, spec, exclude_tests)? else {
         return Ok(None);
     };
-    let Some(fc) = analyze_content(&lines, &kinds, spec) else {
+    let Some(fc) = analyze_view(&CodeView::of(&lines, &kinds, spec)) else {
         return Ok(None);
     };
 
