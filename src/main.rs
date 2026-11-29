@@ -139,6 +139,13 @@ macro_rules! dispatch {
     }};
 }
 
+/// Tell blame whether to follow the lines copied between files: unless
+/// `--no-copies` is given or `[blame] copies` is false.
+fn blame_copies(no_copies: bool) {
+    let config = config::KimunConfig::load();
+    git::set_blame_copies(config.blame.follows_copies(no_copies));
+}
+
 /// What `km tc` was given besides the common arguments.
 struct TcArgs {
     top: Option<usize>,
@@ -304,7 +311,9 @@ fn main() {
             common,
             verbose,
             by_author,
+            no_copies,
         } => dispatch!(common, |cfg, output| {
+            blame_copies(no_copies);
             if by_author {
                 loc::run_by_author(&cfg, output)
             } else {
@@ -453,7 +462,9 @@ fn main() {
             bus_factor,
             bus_factor_threshold,
             author,
+            no_copies,
         } => {
+            blame_copies(no_copies);
             dispatch!(common, |cfg, output| {
                 knowledge::run(
                     &cfg,
@@ -485,9 +496,15 @@ fn main() {
                 color_by,
                 since: since.as_deref(),
             };
+            blame_copies(false);
             dispatch!(common, |cfg, output| map::run(&cfg, output, &opts))
         }
-        Commands::Authors { common, since } => {
+        Commands::Authors {
+            common,
+            since,
+            no_copies,
+        } => {
+            blame_copies(no_copies);
             dispatch!(common, |cfg, output| authors::run(
                 &cfg,
                 output,

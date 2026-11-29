@@ -110,6 +110,7 @@ Opciones:
 |------|-------------|
 | `-v`, `--verbose` | Muestra estadísticas de resumen (archivos leídos, únicos, ignorados, tiempo transcurrido) |
 | `--by-author` | Desglosa las líneas de código por autor de git (requiere un repositorio git) |
+| `--no-copies` | Con `--by-author`, no sigue las líneas copiadas entre archivos (ver [Quién escribió cada línea](#quién-escribió-cada-línea)) |
 | `--include-tests` | Cuenta también los archivos y directorios de tests (por defecto quedan fuera) |
 | `--format {table,json,short,terse}` | Formato de salida (por defecto: table) |
 
@@ -609,6 +610,8 @@ Las cuentas de bots (`dependabot[bot]`, `github-actions[bot]`) no tienen conocim
 
 La propiedad sale del blame del archivo tal como está commiteado en `HEAD`. Cuando el programa `git` está instalado, kimun ejecuta `git blame -w -M -C`: un cambio de espacios conserva al autor de la línea, y también lo conserva el código movido dentro de un archivo o desde otro archivo que cambió el mismo commit. Las revisiones listadas en `.git-blame-ignore-revs` (o en el archivo que indica `blame.ignoreRevsFile`) se omiten, así que un reformateo masivo no se queda con las líneas. Sin `git`, el blame lo hace libgit2: omite los cambios de espacios, pero no sigue el código movido ni ignora revisiones. Cuando `git blame` rechaza `.git-blame-ignore-revs` (una línea que no nombra ninguna revisión), kimun lo avisa y hace el blame sin él, todavía con `-w -M -C`. `km authors` y `km loc --by-author` leen el blame de la misma forma.
 
+Seguir el código de un archivo a otro (`-C`) es la mayor parte del tiempo de un blame: en un repositorio grande, varias veces el resto. `--no-copies`, o `copies = false` bajo `[blame]` en `.kimun.toml`, hace el blame solo con `-w -M`. Es más rápido, y responde otra pregunta: el código movido a otro archivo pasa a ser de quien lo movió, así que el dueño y el riesgo de los archivos que recibieron código pueden cambiar. `km map --color-by knowledge` lee la clave.
+
 El dueño principal de un archivo es el autor de la mayoría de sus líneas. Un empate se lo lleva el autor cuya línea más nueva en el archivo es la más reciente, y después la identidad (el email) que va primero en orden alfabético, así que el mismo repositorio nombra al mismo dueño en cada ejecución.
 
 Opciones:
@@ -625,6 +628,7 @@ Opciones:
 | `--bus-factor` | Muestra el bus factor del proyecto: cuántos colaboradores tienen que irse para que la mayor parte del código quede sin autor |
 | `--bus-factor-threshold PCT` | Porcentaje del código, en líneas, hasta el que cuenta el bus factor (por defecto: 50) |
 | `--author NAME` | Muestra solo los archivos cuyo dueño es este autor (busca la subcadena sin distinguir mayúsculas) |
+| `--no-copies` | No sigue las líneas copiadas entre archivos: más rápido, y quien movió las líneas cuenta como su autor |
 
 Ejemplo de salida:
 
@@ -1348,6 +1352,7 @@ Opciones:
 | Flag | Descripción |
 |------|-------------|
 | `--since DURATION` | Cuenta solo las líneas commiteadas desde este momento, por fecha de commit como la leen los demás comandos (p. ej. `6m`, `1y`, `30d`) |
+| `--no-copies` | No sigue las líneas copiadas entre archivos: más rápido, y quien movió las líneas cuenta como su autor |
 | `--format {table,json,short,terse}` | Formato de salida (por defecto: table) |
 
 El dueño principal de cada archivo se elige como en `km knowledge`. Los autores con tantas líneas como otro se listan por identidad.
@@ -1877,6 +1882,13 @@ infra    = ["deploy/**/*.yml"]
 ```toml
 [walk]
 submodules = false            # true: lee los submódulos, en una ref como en el árbol de trabajo (por defecto: false)
+```
+
+`[blame]` decide cómo se lee `git blame` (ver [Quién escribió cada línea](#quién-escribió-cada-línea)). Con `copies = false` no sigue las líneas copiadas entre archivos, como `--no-copies`; el flag no puede volver a activarlo.
+
+```toml
+[blame]
+copies = true                 # false: no sigue las líneas copiadas entre archivos, más rápido (por defecto: true)
 ```
 
 Todas las secciones y todos los campos son opcionales: omite los que no necesites. Hay una plantilla completamente documentada en [`.kimun.toml.example`](.kimun.toml.example).

@@ -1,9 +1,9 @@
 //! Blame: who last changed each line of a file.
 //!
 //! `git blame` is run when the `git` program is there: it skips changes of
-//! whitespace (`-w`), follows lines moved within a file or from the files
-//! the same commit changed (`-M`, `-C`), and honors `.git-blame-ignore-revs`
-//! and `blame.ignoreRevsFile`. libgit2, the fallback, skips whitespace but
+//! whitespace (`-w`), follows lines moved within a file (`-M`) or from the
+//! files the same commit changed (`-C`, unless `set_blame_copies` says not
+//! to), and honors `.git-blame-ignore-revs` and `blame.ignoreRevsFile`. libgit2, the fallback, skips whitespace but
 //! can do none of the rest. Both blame the file as committed at `HEAD`.
 //!
 //! Many files are blamed at once: `git blame` runs for several of them at a
@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Once;
+use std::sync::{Once, OnceLock};
 
 use git2::BlameOptions;
 
@@ -26,6 +26,17 @@ const IGNORE_REVS_FILE: &str = ".git-blame-ignore-revs";
 
 /// Said once, when `git blame` rejects the revisions to ignore.
 static IGNORE_REVS_REJECTED: Once = Once::new();
+
+/// Whether blame follows the lines copied between files (`set_blame_copies`).
+static COPIES: OnceLock<bool> = OnceLock::new();
+
+/// Set, for the command about to run, whether `git blame` follows the
+/// lines moved or copied from the other files a commit changed (`-C`). It
+/// does unless told not to: following them is most of the time of a blame,
+/// and without it whoever moved the lines is their author.
+pub fn set_blame_copies(follow: bool) {
+    let _ = COPIES.set(follow);
+}
 
 /// The lines of each author, and when the newest of them was written,
 /// ordered as [`GitRepo::blame_file`] says.
@@ -153,7 +164,8 @@ impl GitRepo {
         }
         self.warn_if_shallow();
         let root = self.root.as_path();
-        let blamed = crate::parallel::each(paths, |path| blame_with(root, "git", path));
+        let copies = *COPIES.get().unwrap_or(&true);
+        let blamed = crate::parallel::each(paths, |path| blame_with(root, "git", path, copies));
         paths
             .iter()
             .zip(blamed)
@@ -193,30 +205,50 @@ impl GitRepo {
 /// (`git`); `None` when it cannot run or fails, such as when the program is
 /// missing. When it fails only with the revisions to ignore, which
 /// `git blame` rejects whole for one bad line, it runs again without them,
-/// and says so once.
-fn blame_with(root: &Path, program: &str, rel_path: &Path) -> Option<Vec<Hunk>> {
+/// and says so once. With `copies` it follows the lines copied between
+/// files.
+fn blame_with(root: &Path, program: &str, rel_path: &Path, copies: bool) -> Option<Vec<Hunk>> {
     let ignore_revs = root.join(IGNORE_REVS_FILE).is_file();
-    if let Some(hunks) = run_blame(root, program, rel_path, ignore_revs) {
+    let run = |ignore_revs| {
+        let flags = Flags {
+            ignore_revs,
+            copies,
+        };
+        run_blame(root, program, rel_path, flags)
+    };
+    if let Some(hunks) = run(ignore_revs) {
         return Some(hunks);
     }
     if !ignore_revs {
         return None;
     }
-    let hunks = run_blame(root, program, rel_path, false)?;
+    let hunks = run(false)?;
     IGNORE_REVS_REJECTED.call_once(|| {
         eprintln!("warning: git blame cannot read {IGNORE_REVS_FILE}; blaming without it")
     });
     Some(hunks)
 }
 
-/// One run of `program blame`, with the revisions to ignore or without.
-fn run_blame(root: &Path, program: &str, rel_path: &Path, ignore_revs: bool) -> Option<Vec<Hunk>> {
+/// What a run of `git blame` is asked for besides `-w -M`.
+#[derive(Clone, Copy)]
+struct Flags {
+    /// Skip the revisions of `.git-blame-ignore-revs`.
+    ignore_revs: bool,
+    /// Follow the lines copied from the files a commit changed (`-C`).
+    copies: bool,
+}
+
+/// One run of `program blame`.
+fn run_blame(root: &Path, program: &str, rel_path: &Path, flags: Flags) -> Option<Vec<Hunk>> {
     let mut command = Command::new(program);
     command
         .arg("-C")
         .arg(root)
-        .args(["blame", "--line-porcelain", "-w", "-M", "-C"]);
-    if ignore_revs {
+        .args(["blame", "--line-porcelain", "-w", "-M"]);
+    if flags.copies {
+        command.arg("-C");
+    }
+    if flags.ignore_revs {
         command.args(["--ignore-revs-file", IGNORE_REVS_FILE]);
     }
     command.arg("HEAD").arg("--").arg(rel_path);
