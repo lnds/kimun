@@ -2,6 +2,9 @@ use super::*;
 use crate::git::ChangeKind;
 
 fn change(path: &str, lines: &[usize], removed: &[&str], inserted: &[&str]) -> FileDiffStat {
+    // One hunk at the first line given: what it deletes and what it adds
+    // start there, in the file before and after.
+    let from = lines.first().copied().unwrap_or(1);
     FileDiffStat {
         path: PathBuf::from(path),
         old_path: Some(PathBuf::from(path)),
@@ -13,8 +16,8 @@ fn change(path: &str, lines: &[usize], removed: &[&str], inserted: &[&str]) -> F
         probe: Vec::new(),
         removed: removed.iter().map(|l| l.to_string()).collect(),
         inserted: inserted.iter().map(|l| l.to_string()).collect(),
-        removed_at: Vec::new(),
-        inserted_at: Vec::new(),
+        removed_at: (from..from + removed.len()).collect(),
+        inserted_at: (from..from + inserted.len()).collect(),
     }
 }
 
@@ -69,6 +72,40 @@ fn a_group_over_several_lines_counts_whole() {
     assert_eq!(edits.len(), 1);
     assert!(edits[0].before.contains("PE") && !edits[0].before.contains("AR"));
     assert_eq!(edits[0].dropped.iter().collect::<Vec<_>>(), ["PE"]);
+}
+
+#[test]
+fn a_value_dropped_from_one_group_is_not_dropped_from_another() {
+    let head = "@a [\"CL\", \"CO\", \"MX\"]\nx = 1\n@b [\"AR\", \"BO\", \"BR\", \"US\"]\n";
+    // "PE" left @a on line 1, "US" joined @b on line 3.
+    let mut stat = change(
+        "geo.ex",
+        &[1, 3],
+        &[
+            "@a [\"CL\", \"CO\", \"MX\", \"PE\"]",
+            "@b [\"AR\", \"BO\", \"BR\"]",
+        ],
+        &[
+            "@a [\"CL\", \"CO\", \"MX\"]",
+            "@b [\"AR\", \"BO\", \"BR\", \"US\"]",
+        ],
+    );
+    stat.removed_at = vec![1, 3];
+    stat.inserted_at = vec![1, 3];
+    let edits = edits(&stat, head);
+    let by_line = |line: usize| {
+        edits
+            .iter()
+            .find(|e| e.line == line)
+            .expect("an edit there")
+    };
+    assert_eq!(
+        by_line(1).dropped.iter().collect::<Vec<_>>(),
+        ["PE"],
+        "PE left @a"
+    );
+    assert!(by_line(3).dropped.is_empty(), "nothing left @b");
+    assert!(!by_line(3).before.contains("PE"), "@b never held PE");
 }
 
 #[test]
