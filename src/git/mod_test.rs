@@ -781,6 +781,30 @@ fn the_text_before_a_change_is_put_back_from_the_text_after_it() {
 }
 
 #[test]
+fn a_deleted_line_sits_where_it_was_or_where_its_place_went() {
+    let (dir, repo) = create_test_repo();
+    let before = "one\ntwo\nthree\nfour\nfive\nsix\n";
+    make_commit(&repo, &[("a.txt", before)], "base");
+    // "zero" comes in at the top, "two" goes, "four" becomes "FOUR".
+    let after = "zero\none\nthree\nFOUR\nfive\nsix\nseven\n";
+    fs::write(dir.path().join("a.txt"), after).unwrap();
+
+    let git_repo = GitRepo::open(dir.path()).unwrap();
+    let stat = &git_repo.diff_stats_since("HEAD").unwrap()[0];
+
+    assert_eq!(
+        stat.removed_in(after),
+        [3, 4],
+        "after the change: \"two\" sits where \"three\" follows, \"four\" where \"FOUR\" took its place"
+    );
+    assert_eq!(
+        stat.removed_in(before),
+        [2, 4],
+        "before the change: each deleted line is where it was"
+    );
+}
+
+#[test]
 fn a_change_that_only_deletes_has_nothing_to_probe() {
     let (dir, repo) = create_test_repo();
     make_commit(&repo, &[("a.txt", "one\ntwo\nthree\n")], "base");

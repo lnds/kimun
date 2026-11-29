@@ -54,16 +54,44 @@ impl FileDiffStat {
     /// after the change or before it. A patch need not be applied where it
     /// is measured; the lines it adds tell which of the two `text` is.
     pub fn lines_in(&self, text: &str) -> &[usize] {
-        let lines: Vec<&str> = text.lines().collect();
-        let applied = self
-            .probe
-            .iter()
-            .all(|(number, added)| lines.get(number - 1).is_some_and(|l| l.trim_end() == added));
-        if applied {
+        if self.applied_in(text) {
             &self.lines
         } else {
             &self.old_lines
         }
+    }
+
+    /// Where each line of `removed` sits in `text`, read as `lines_in`
+    /// reads it: in the file before the change, where the line was; in the
+    /// file after it, the line that took its place or follows where it was.
+    pub fn removed_in(&self, text: &str) -> Vec<usize> {
+        if !self.applied_in(text) {
+            return self.removed_at.clone();
+        }
+        let mut at = Vec::with_capacity(self.removed_at.len());
+        let mut inserted = 0;
+        for (gone, &old) in self.removed_at.iter().enumerate() {
+            // Lines before it that the change kept, and the lines it added
+            // ahead of the place where those end.
+            let kept = old - 1 - gone;
+            while self
+                .inserted_at
+                .get(inserted)
+                .is_some_and(|&line| line <= kept + inserted)
+            {
+                inserted += 1;
+            }
+            at.push(kept + inserted + 1);
+        }
+        at
+    }
+
+    /// Whether `text` holds the lines the change adds where it adds them.
+    fn applied_in(&self, text: &str) -> bool {
+        let lines: Vec<&str> = text.lines().collect();
+        self.probe
+            .iter()
+            .all(|(number, added)| lines.get(number - 1).is_some_and(|l| l.trim_end() == added))
     }
 }
 
