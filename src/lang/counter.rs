@@ -9,6 +9,7 @@ use super::fsm::{
 use super::language::LanguageSpec;
 use super::literals::heredoc::{Heredoc, terminator_end};
 use super::literals::syntax::Syntax;
+use super::triggers::Triggers;
 
 /// Check whether a reader points to a binary file by looking for null bytes
 /// in the first 512 bytes. Resets the reader position to the start afterward.
@@ -156,17 +157,43 @@ impl Seen {
     }
 }
 
+/// How the lines of a language are read: its literals, and the bytes at
+/// which something may open.
+struct Reading {
+    syntax: Syntax,
+    triggers: Triggers,
+}
+
+impl Reading {
+    fn of(spec: &LanguageSpec) -> Self {
+        let syntax = Syntax::of(spec);
+        let triggers = Triggers::of(spec, &syntax);
+        Self { syntax, triggers }
+    }
+
+    /// One step in code at `i`: over the bytes at which nothing opens, or
+    /// by what opens there.
+    fn step_normal(&self, bytes: &[u8], i: usize, spec: &LanguageSpec) -> StepResult {
+        let rest = &bytes[i..];
+        match self.triggers.plain(rest) {
+            (0, _) => step_normal(rest, spec, &self.syntax, bytes, i),
+            (width, has_code) => StepResult::plain(width, has_code),
+        }
+    }
+}
+
 /// One step of the FSM at `i`; none inside a heredoc, read whole apart.
 fn step(
     state: &mut State,
     bytes: &[u8],
     i: usize,
     spec: &LanguageSpec,
-    syntax: &Syntax,
+    reading: &Reading,
 ) -> Option<StepResult> {
     let rest = &bytes[i..];
+    let syntax = &reading.syntax;
     Some(match state {
-        State::Normal => step_normal(rest, spec, syntax, bytes, i),
+        State::Normal => reading.step_normal(bytes, i, spec),
         State::InString(kind) => step_in_string(rest, kind, false),
         State::InBlockComment(block, depth) => step_in_block_comment(rest, spec, *block, *depth),
         State::InDocAttribute(close, inner) => {
@@ -179,7 +206,12 @@ fn step(
 
 /// Classify a single non-blank, non-shebang line given the current FSM state.
 /// Updates `state` in place and returns the line classification.
-fn classify_line(line: &str, state: &mut State, spec: &LanguageSpec, syntax: &Syntax) -> LineKind {
+fn classify_line(
+    line: &str,
+    state: &mut State,
+    spec: &LanguageSpec,
+    reading: &Reading,
+) -> LineKind {
     let Some(start) = heredoc_line(line, state) else {
         return LineKind::Code;
     };
@@ -187,7 +219,7 @@ fn classify_line(line: &str, state: &mut State, spec: &LanguageSpec, syntax: &Sy
     let bytes = line.as_bytes();
     let mut i = start;
     while i < bytes.len() {
-        let Some(mut result) = step(state, bytes, i, spec, syntax) else {
+        let Some(mut result) = step(state, bytes, i, spec, reading) else {
             break;
         };
         seen.add(&mut result);
@@ -211,7 +243,7 @@ fn line_kind(
     line: &str,
     state: &mut State,
     spec: &LanguageSpec,
-    syntax: &Syntax,
+    reading: &Reading,
 ) -> LineKind {
     let in_comment = matches!(state, State::InBlockComment(..) | State::InDocAttribute(..));
     if number == 0 && line.starts_with("#!") {
@@ -221,7 +253,7 @@ fn line_kind(
     } else if *state == State::Normal && is_column_one_comment(line, spec) {
         LineKind::Comment
     } else {
-        classify_line(line, state, spec, syntax)
+        classify_line(line, state, spec, reading)
     }
 }
 
@@ -233,9 +265,9 @@ fn process_lines(
     mut each: impl FnMut(LineKind),
 ) {
     let mut state = State::Normal;
-    let syntax = Syntax::of(spec);
+    let reading = Reading::of(spec);
     for (number, line) in lines.enumerate() {
-        each(line_kind(number, line.as_ref(), &mut state, spec, &syntax));
+        each(line_kind(number, line.as_ref(), &mut state, spec, &reading));
     }
 }
 

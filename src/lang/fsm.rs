@@ -75,6 +75,14 @@ impl StepResult {
         }
     }
 
+    /// Advance past `advance` bytes at which nothing opens, code or space.
+    pub(super) fn plain(advance: usize, has_code: bool) -> Self {
+        Self {
+            has_code,
+            ..Self::code(advance, None)
+        }
+    }
+
     /// Signal that a line comment was found — mark as comment and stop processing.
     fn line_comment() -> Self {
         Self {
@@ -130,14 +138,7 @@ pub(super) fn step_normal(
     };
     literal_step(at, spec, syntax)
         .or_else(|| comment_step(at, spec, syntax))
-        .unwrap_or_else(|| StepResult {
-            advance: 1,
-            new_state: None,
-            has_code: !rest[0].is_ascii_whitespace(),
-            has_comment: false,
-            break_line: false,
-            heredoc: None,
-        })
+        .unwrap_or_else(|| StepResult::plain(1, !rest[0].is_ascii_whitespace()))
 }
 
 /// A position on a line.
