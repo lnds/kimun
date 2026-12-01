@@ -46,9 +46,9 @@ pub(crate) fn inputs(
         return Ok(None);
     };
     let count = |kind| kinds.iter().filter(|k| **k == kind).count();
-    let volume = crate::hal::analyze_content(&lines, &kinds, spec).map(|h| h.volume);
-    let complexity =
-        crate::cycom::analyze_content(&lines, &kinds, spec).map(|c| c.total_complexity);
+    let code = crate::code_view::CodeView::of(&lines, &kinds, spec);
+    let volume = crate::hal::analyze_view(&code).map(|h| h.volume);
+    let complexity = crate::cycom::analyze_view(&code).map(|c| c.total_complexity);
     Ok(volume.zip(complexity).map(|(volume, complexity)| Inputs {
         volume,
         complexity,

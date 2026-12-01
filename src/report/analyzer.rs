@@ -6,6 +6,7 @@
 //! file during the report builder's filesystem walk.
 use std::path::Path;
 
+use crate::code_view::CodeView;
 use crate::cycom;
 use crate::hal;
 use crate::indent;
@@ -77,7 +78,8 @@ pub fn analyze_file_for_report(
     });
 
     let path_str = crate::report_helpers::shown(file_path);
-    let (halstead, volume_opt) = if let Some(h) = hal::analyze_content(&lines, &kinds, spec) {
+    let code = CodeView::of(&lines, &kinds, spec);
+    let (halstead, volume_opt) = if let Some(h) = hal::analyze_view(&code) {
         let vol = h.volume;
         (
             Some(HalsteadEntry {
@@ -93,7 +95,7 @@ pub fn analyze_file_for_report(
         (None, None)
     };
 
-    let (cycom, complexity_opt) = if let Some(c) = cycom::analyze_content(&lines, &kinds, spec) {
+    let (cycom, complexity_opt) = if let Some(c) = cycom::analyze_view(&code) {
         (
             Some(CycomEntry {
                 path: path_str.clone(),

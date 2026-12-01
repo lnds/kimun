@@ -272,6 +272,13 @@ that spans lines turned into blanks. Code of a language that ignores case comes 
 lower case (`case_fold`), and one without backslash escapes without its
 backslashes.
 
+### Shared: `src/code_view.rs`
+
+`CodeView` holds the lines of a file and reads their `code_view` the first
+time a measure asks for it: `score`, `report` and `mi` hand one to the measures
+of a file (`hal::analyze_view`, `cycom::analyze_view`, `cogcom::analyze_view`),
+so the view is read once per file.
+
 ### Shared: `src/case_fold.rs`
 
 Languages that ignore case (`LanguageSpec::case_insensitive`: Fortran, Pascal)
