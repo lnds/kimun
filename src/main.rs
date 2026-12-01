@@ -85,6 +85,7 @@ mod on_kind;
 /// The options every command shares: format, exclusions, gates.
 mod options;
 /// Projects of a repository and their dependencies, read from manifests.
+mod parallel;
 mod projects;
 /// Combined report (`km report`) aggregating all metrics.
 mod report;

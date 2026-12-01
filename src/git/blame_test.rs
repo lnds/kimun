@@ -98,10 +98,7 @@ fn a_missing_program_falls_back_to_libgit2() {
     let (dir, repo) = repo();
     commit(&repo, "Ana", &[("a.rs", "1\n2\n")]);
     let git = GitRepo::open(dir.path()).unwrap();
-    assert!(
-        git.blame_with("no-such-git-program", Path::new("a.rs"))
-            .is_none()
-    );
+    assert!(blame_with(&git.root, "no-such-git-program", Path::new("a.rs")).is_none());
     let lines: usize = git
         .blame_with_libgit2(Path::new("a.rs"))
         .unwrap()
@@ -229,8 +226,7 @@ fn a_malformed_ignore_revs_file_still_blames_through_git() {
         &[(".git-blame-ignore-revs", "not a revision\n")],
     );
     let git = GitRepo::open(dir.path()).unwrap();
-    let lines: usize = git
-        .blame_with("git", Path::new("a.rs"))
+    let lines: usize = blame_with(&git.root, "git", Path::new("a.rs"))
         .expect("blamed without the revisions to ignore")
         .iter()
         .map(|h| h.lines)

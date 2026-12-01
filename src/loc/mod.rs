@@ -144,19 +144,19 @@ pub fn run_by_author(
     let mut by_author: HashMap<String, (String, FileStats, HashSet<String>)> = HashMap::new();
     let mut seen_hashes: HashSet<u64> = HashSet::new();
 
-    for (file_path, spec) in walk::source_files(&canonical_walk, cfg.exclude_tests(), cfg.filter) {
-        if hash_file(&file_path).is_some_and(|h| !seen_hashes.insert(h)) {
-            continue;
-        }
+    let mut files = walk::source_files(&canonical_walk, cfg.exclude_tests(), cfg.filter);
+    files.retain(|(file_path, _)| hash_file(file_path).is_none_or(|h| seen_hashes.insert(h)));
+    let paths = GitRepo::to_git_paths(&canonical_walk, &prefix, &files);
+    let blamed = git.blame_hunks_of(&paths);
 
+    for ((rel, (file_path, spec)), hunks) in paths.iter().zip(files).zip(blamed) {
         let Ok(file) = File::open(&file_path) else {
             continue;
         };
         let reader = BufReader::new(file);
         let kinds = classify_reader(reader, spec);
 
-        let rel = GitRepo::to_git_path(&canonical_walk, &prefix, &file_path);
-        let Ok(hunks) = git.blame_hunks(&rel) else {
+        let Ok(hunks) = hunks else {
             continue;
         };
 
