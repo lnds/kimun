@@ -1052,7 +1052,7 @@ km impact --since-ref origin/main --format json
 |-------|---------|
 | `source` | The change measured: `diff against main`, `PR #12`, `patch from stdin` |
 | `structural.functions` | Functions the change affects (public ones in Elixir, top-level names in Python), over the files that tell them; `null` when none could be narrowed |
-| `structural.narrowing[]` | Per changed file: `functions`, or `null` with the `reason` every use of it counts; `attributes` (`name`, `read_by`) when touched module attributes brought functions in |
+| `structural.narrowing[]` | Per changed file: `functions`, or `null` with the `reason` every use of it counts and its `cause`, a code that does not change between releases (`new_file`, `deleted`, `language`, `no_lines`, `outside`, `compile_time`, `unread`, `routes`); `attributes` (`name`, `read_by`) when touched module attributes brought functions in |
 | `structural.direct[]` | Every file that uses a changed file: `file`, `exposure` (`calls`, `refers`, `elsewhere`), `protection` (`direct`, `named`, `users`, `none`), `calls`, `tests`, `tests_in_diff`, `entry_point` |
 | `structural.unprotected[]` | Files that call what changed and that no test reaches, not even through what uses them — where an integration test is missing |
 | `structural.untested_entry_points[]` | Command-line tasks and scripts that call what changed and have no test; not counted as unprotected |

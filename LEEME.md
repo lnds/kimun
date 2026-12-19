@@ -1052,7 +1052,7 @@ km impact --since-ref origin/main --format json
 |-------|---------|
 | `source` | El cambio medido: `diff against main`, `PR #12`, `patch from stdin` |
 | `structural.functions` | Funciones que el cambio afecta (las públicas en Elixir, los nombres de nivel superior en Python), sobre los archivos que permiten saberlo; `null` cuando ninguno se pudo acotar |
-| `structural.narrowing[]` | Por archivo modificado: `functions`, o `null` con la razón (`reason`) por la que cuenta cada uso de él; `attributes` (`name`, `read_by`) cuando atributos de módulo tocados sumaron funciones |
+| `structural.narrowing[]` | Por archivo modificado: `functions`, o `null` con la razón (`reason`) por la que cuenta cada uso de él y su causa (`cause`), un código que no cambia entre versiones (`new_file`, `deleted`, `language`, `no_lines`, `outside`, `compile_time`, `unread`, `routes`); `attributes` (`name`, `read_by`) cuando atributos de módulo tocados sumaron funciones |
 | `structural.direct[]` | Cada archivo que usa un archivo modificado: `file`, `exposure` (`calls`, `refers`, `elsewhere`), `protection` (`direct`, `named`, `users`, `none`), `calls`, `tests`, `tests_in_diff`, `entry_point` |
 | `structural.unprotected[]` | Archivos que llaman a lo que cambió y a los que ningún test llega, ni siquiera a través de lo que los usa: ahí falta un test de integración |
 | `structural.untested_entry_points[]` | Tareas de línea de comandos y scripts que llaman a lo que cambió y no tienen test; no se cuentan como desprotegidos |

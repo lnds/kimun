@@ -1,6 +1,6 @@
 use super::*;
 use crate::git::ChangeKind;
-use crate::impact::narrowing::AttributeRead;
+use crate::impact::narrowing::{AttributeRead, Cause};
 use crate::impact::protection::Protection;
 use crate::impact::removed::Caller;
 use crate::impact::role::role;
@@ -649,6 +649,8 @@ fn each_changed_file_is_narrowed_on_its_own() {
         serde_json::json!({"file": "lib/booking/insights.ex", "functions": ["arrange"], "reason": null})
     );
     assert_eq!(json["narrowing"][1]["reason"], "new file");
+    assert_eq!(json["narrowing"][1]["cause"], "new_file");
+    assert_eq!(json["narrowing"][2]["cause"], "outside");
 }
 
 #[test]
@@ -1169,6 +1171,7 @@ fn python_code_that_runs_on_import_counts_every_use() {
         radius.narrowing[0].reason.as_deref(),
         Some("line 9 is outside every function")
     );
+    assert_eq!(radius.narrowing[0].cause, Some(Cause::Outside));
     assert_eq!(radius.by_distance, [3, 2]);
 }
 
@@ -1309,6 +1312,7 @@ fn a_deleted_file_reaches_the_files_that_still_use_it() {
 
     assert_eq!(radius.origins, [PathBuf::from("lib/geo.ex")]);
     assert_eq!(radius.narrowing[0].reason.as_deref(), Some("deleted"));
+    assert_eq!(radius.narrowing[0].cause, Some(Cause::Deleted));
     // The deleted file is not measured.
     assert_eq!(radius.source_files, 2);
     assert_eq!(radius.reached(), 2);
