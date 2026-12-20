@@ -1,12 +1,37 @@
 use super::*;
 
-fn info_of(json: &str) -> PrInfo {
-    serde_json::from_str(json).unwrap()
+fn info_of(merge: Option<&str>) -> PrInfo {
+    PrInfo {
+        base_ref_oid: "base".to_string(),
+        head_ref_oid: "head".to_string(),
+        merge_commit: merge.map(|oid| Commit {
+            oid: oid.to_string(),
+        }),
+    }
 }
 
-const OPEN: &str = r#"{"baseRefOid":"base","headRefOid":"head","mergeCommit":null}"#;
-const MERGED: &str =
-    r#"{"baseRefOid":"base","headRefOid":"head","mergeCommit":{"oid":"merge"},"state":"MERGED"}"#;
+const OPEN: Option<&str> = None;
+const MERGED: Option<&str> = Some("merge");
+
+const VIEW: &str =
+    r#"{"headRefOid":"head","mergeCommit":{"oid":"merge"},"url":"https://github.com/o/r/pull/75"}"#;
+const API: &str = r#"{"base":{"sha":"base"},"head":{"sha":"head"}}"#;
+
+#[test]
+fn a_pull_request_url_gives_host_owner_and_repository() {
+    assert_eq!(
+        split_url("https://ghe.example.com/acme/tools/pull/9"),
+        Some(("ghe.example.com", "acme", "tools"))
+    );
+    for bad in [
+        "",
+        "https://github.com/o/r",
+        "https://github.com/o/r/issues/3",
+        "git@github.com:o/r",
+    ] {
+        assert_eq!(split_url(bad), None, "{bad}");
+    }
+}
 
 fn refs(since: &str, until: &str) -> Plan {
     Plan::Refs {
@@ -100,10 +125,22 @@ mod with_a_fake_gh {
         crate::impact::pr::link_fake_gh(dir)
     }
 
+    /// A `gh` that answers `pr view` with `view` and `api` with `api`.
+    fn fake_pair(dir: &Path, view: &str, api: &str) -> PathBuf {
+        fs::write(dir.join("view"), view).unwrap();
+        fs::write(dir.join("api"), api).unwrap();
+        fake(dir, "", 0)
+    }
+
+    fn calls(dir: &Path) -> Vec<String> {
+        let args = fs::read_to_string(dir.join("args")).unwrap();
+        args.lines().map(str::to_string).collect()
+    }
+
     #[test]
     fn info_asks_for_the_commits_of_the_pull_request() {
         let dir = tempfile::tempdir().unwrap();
-        let gh = fake(dir.path(), MERGED, 0);
+        let gh = fake_pair(dir.path(), VIEW, API);
 
         let info = info(gh.to_str().unwrap(), dir.path(), 75).unwrap();
 
@@ -111,9 +148,67 @@ mod with_a_fake_gh {
         assert_eq!(info.head_ref_oid, "head");
         assert_eq!(info.merge_commit.unwrap().oid, "merge");
         assert_eq!(
-            fs::read_to_string(dir.path().join("args")).unwrap().trim(),
-            "pr view 75 --json baseRefOid,headRefOid,mergeCommit"
+            calls(dir.path()),
+            [
+                "pr view 75 --json headRefOid,mergeCommit,url",
+                "api --hostname github.com repos/o/r/pulls/75"
+            ]
         );
+    }
+
+    #[test]
+    fn the_host_of_the_pull_request_reaches_the_api() {
+        let dir = tempfile::tempdir().unwrap();
+        let view = VIEW.replace("github.com", "ghe.example.com");
+        let gh = fake_pair(dir.path(), &view, API);
+
+        info(gh.to_str().unwrap(), dir.path(), 75).unwrap();
+
+        assert_eq!(
+            calls(dir.path())[1],
+            "api --hostname ghe.example.com repos/o/r/pulls/75"
+        );
+    }
+
+    #[test]
+    fn a_url_that_is_not_a_pull_request_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let view = VIEW.replace("/pull/75", "");
+        let gh = fake_pair(dir.path(), &view, API);
+
+        let err = info(gh.to_str().unwrap(), dir.path(), 75)
+            .unwrap_err()
+            .to_string();
+
+        assert!(err.contains("unexpected answer"), "{err}");
+        assert_eq!(calls(dir.path()).len(), 1);
+    }
+
+    #[test]
+    fn an_api_answer_without_the_base_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let gh = fake_pair(dir.path(), VIEW, r#"{"head":{"sha":"head"}}"#);
+
+        let err = info(gh.to_str().unwrap(), dir.path(), 75)
+            .unwrap_err()
+            .to_string();
+
+        assert!(err.contains("unexpected answer from"), "{err}");
+        assert!(err.contains("api`"), "{err}");
+    }
+
+    #[test]
+    fn a_failure_of_the_api_names_its_command() {
+        let dir = tempfile::tempdir().unwrap();
+        let gh = fake_pair(dir.path(), VIEW, API);
+        fs::write(dir.path().join("status-api"), "1").unwrap();
+
+        let err = info(gh.to_str().unwrap(), dir.path(), 75)
+            .unwrap_err()
+            .to_string();
+
+        assert!(err.contains("`") && err.contains("api --hostname"), "{err}");
+        assert!(err.contains("failed: not logged in"), "{err}");
     }
 
     #[test]
@@ -124,10 +219,7 @@ mod with_a_fake_gh {
         let patch = patch(gh.to_str().unwrap(), dir.path(), 12).unwrap();
 
         assert_eq!(patch, b"diff --git a/x b/x\n");
-        assert_eq!(
-            fs::read_to_string(dir.path().join("args")).unwrap().trim(),
-            "pr diff 12 --color=never"
-        );
+        assert_eq!(calls(dir.path()), ["pr diff 12 --color=never"]);
     }
 
     #[test]

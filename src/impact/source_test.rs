@@ -301,17 +301,22 @@ fn history_between_two_refs_ends_where_they_diverged() {
 #[cfg(unix)]
 mod pull_requests {
     use super::*;
-    /// A program that answers `pr view` with `view` and `pr diff` with `diff`.
-    fn fake_gh(dir: &Path, view: &str, diff: &str) -> String {
-        fs::write(dir.join("view"), view).unwrap();
+    /// A program that answers `pr view` and `api` with the pair `view`
+    /// builds, and `pr diff` with `diff`.
+    fn fake_gh(dir: &Path, view: &(String, String), diff: &str) -> String {
+        fs::write(dir.join("view"), &view.0).unwrap();
+        fs::write(dir.join("api"), &view.1).unwrap();
         fs::write(dir.join("diff"), diff).unwrap();
         let program = crate::impact::pr::link_fake_gh(dir);
         program.to_str().unwrap().to_string()
     }
 
-    fn view(base: &str, head: &str, merge: Option<&str>) -> String {
+    fn view(base: &str, head: &str, merge: Option<&str>) -> (String, String) {
         let merge = merge.map_or("null".to_string(), |m| format!("{{\"oid\":\"{m}\"}}"));
-        format!("{{\"baseRefOid\":\"{base}\",\"headRefOid\":\"{head}\",\"mergeCommit\":{merge}}}")
+        let view = format!(
+            "{{\"headRefOid\":\"{head}\",\"mergeCommit\":{merge},\"url\":\"https://github.com/o/r/pull/1\"}}"
+        );
+        (view, format!("{{\"base\":{{\"sha\":\"{base}\"}}}}"))
     }
 
     #[test]
