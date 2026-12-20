@@ -19,14 +19,43 @@ struct Commit {
     oid: String,
 }
 
-/// What `gh pr view` says about the commits of a pull request.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// The commits of a pull request.
+#[derive(Debug)]
 pub struct PrInfo {
     base_ref_oid: String,
     head_ref_oid: String,
     /// The commit that merged it, once merged.
     merge_commit: Option<Commit>,
+}
+
+/// What `gh pr view` says: only fields that old releases of `gh` have.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct View {
+    head_ref_oid: String,
+    merge_commit: Option<Commit>,
+    url: String,
+}
+
+/// What the REST API says about a pull request.
+#[derive(Debug, Deserialize)]
+struct Rest {
+    base: Base,
+}
+
+#[derive(Debug, Deserialize)]
+struct Base {
+    sha: String,
+}
+
+/// Host, owner and repository of a pull request URL
+/// (`https://HOST/OWNER/REPO/pull/N`).
+fn split_url(url: &str) -> Option<(&str, &str, &str)> {
+    let rest = url.strip_prefix("https://")?;
+    let mut parts = rest.split('/');
+    let (host, owner, repo, pull) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+    let valid = [host, owner, repo].iter().all(|p| !p.is_empty()) && pull == "pull";
+    valid.then_some((host, owner, repo))
 }
 
 /// How the changes of a pull request can be obtained.
@@ -95,12 +124,30 @@ fn run(program: &str, dir: &Path, args: &[&str]) -> Result<Vec<u8>, Box<dyn Erro
 }
 
 /// The commits of pull request `number` of the repository at `dir`.
+///
+/// The base comes from the REST API: `gh pr view` offers no base commit in
+/// older releases.
 pub fn info(program: &str, dir: &Path, number: u64) -> Result<PrInfo, Box<dyn Error>> {
     let number = number.to_string();
-    let fields = "baseRefOid,headRefOid,mergeCommit";
+    let fields = "headRefOid,mergeCommit,url";
     let json = run(program, dir, &["pr", "view", &number, "--json", fields])?;
-    Ok(serde_json::from_slice(&json)
-        .map_err(|e| format!("unexpected answer from `{program} pr view`: {e}"))?)
+    let view: View = serde_json::from_slice(&json)
+        .map_err(|e| format!("unexpected answer from `{program} pr view`: {e}"))?;
+    let (host, owner, repo) = split_url(&view.url).ok_or_else(|| {
+        format!(
+            "unexpected answer from `{program} pr view`: `{}` is not a pull request URL",
+            view.url
+        )
+    })?;
+    let path = format!("repos/{owner}/{repo}/pulls/{number}");
+    let json = run(program, dir, &["api", "--hostname", host, &path])?;
+    let rest: Rest = serde_json::from_slice(&json)
+        .map_err(|e| format!("unexpected answer from `{program} api`: {e}"))?;
+    Ok(PrInfo {
+        base_ref_oid: rest.base.sha,
+        head_ref_oid: view.head_ref_oid,
+        merge_commit: view.merge_commit,
+    })
 }
 
 /// The patch of pull request `number`, in git format.
