@@ -139,3 +139,12 @@ complexity = "indent"  # default: indent
 # leave out, at a ref as in the working tree, as --no-gitignore does
 # (default: true).
 # gitignore = false
+
+[blame]
+# How git blame is read by km knowledge, km authors, km loc --by-author and
+# km map --color-by knowledge.
+# false: do not follow lines moved or copied from other files (git blame
+# without -C), as --no-copies does. Several times faster on a large
+# repository; whoever moved the lines then counts as their author
+# (default: true).
+# copies = false

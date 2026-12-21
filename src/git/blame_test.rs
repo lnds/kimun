@@ -98,7 +98,7 @@ fn a_missing_program_falls_back_to_libgit2() {
     let (dir, repo) = repo();
     commit(&repo, "Ana", &[("a.rs", "1\n2\n")]);
     let git = GitRepo::open(dir.path()).unwrap();
-    assert!(blame_with(&git.root, "no-such-git-program", Path::new("a.rs")).is_none());
+    assert!(blame_with(&git.root, "no-such-git-program", Path::new("a.rs"), true).is_none());
     let lines: usize = git
         .blame_with_libgit2(Path::new("a.rs"))
         .unwrap()
@@ -141,6 +141,43 @@ fn code_moved_between_files_keeps_its_author() {
     );
     let git = GitRepo::open(dir.path()).unwrap();
     assert_eq!(owners(&git, "core.rs"), [("Ana".to_string(), 31)]);
+}
+
+#[test]
+fn code_moved_between_files_is_of_who_moved_it_when_copies_are_not_followed() {
+    let (dir, repo) = repo();
+    commit(
+        &repo,
+        "Ana",
+        &[
+            ("base.rs", &functions("    ")),
+            ("core.rs", "pub fn keep() {}\n"),
+        ],
+    );
+    let moved = format!("pub fn keep() {{}}\n{}", functions("    "));
+    commit(
+        &repo,
+        "Bob",
+        &[("base.rs", "pub fn keep2() {}\n"), ("core.rs", &moved)],
+    );
+    let git = GitRepo::open(dir.path()).unwrap();
+    let lines_of = |copies| {
+        let hunks = blame_with(&git.root, "git", Path::new("core.rs"), copies).unwrap();
+        let mut lines: Vec<(String, usize)> = Vec::new();
+        for hunk in hunks {
+            match lines.iter_mut().find(|(author, _)| *author == hunk.author) {
+                Some((_, count)) => *count += hunk.lines,
+                None => lines.push((hunk.author, hunk.lines)),
+            }
+        }
+        lines.sort();
+        lines
+    };
+    assert_eq!(lines_of(true), [("Ana".to_string(), 31)]);
+    assert_eq!(
+        lines_of(false),
+        [("Ana".to_string(), 1), ("Bob".to_string(), 30)]
+    );
 }
 
 #[test]
@@ -226,7 +263,7 @@ fn a_malformed_ignore_revs_file_still_blames_through_git() {
         &[(".git-blame-ignore-revs", "not a revision\n")],
     );
     let git = GitRepo::open(dir.path()).unwrap();
-    let lines: usize = blame_with(&git.root, "git", Path::new("a.rs"))
+    let lines: usize = blame_with(&git.root, "git", Path::new("a.rs"), true)
         .expect("blamed without the revisions to ignore")
         .iter()
         .map(|h| h.lines)
