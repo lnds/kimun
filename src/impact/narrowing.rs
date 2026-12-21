@@ -17,6 +17,10 @@ pub struct Narrowing {
     pub functions: Option<Vec<String>>,
     /// Why not, when `functions` is `None`.
     pub reason: Option<String>,
+    /// The same why as a stable code, for tools that read the report: the
+    /// words of `reason` may change, these do not.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cause: Option<Cause>,
     /// The module attributes the change touches that functions read, each
     /// with those functions: why they are among `functions`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -28,6 +32,38 @@ pub struct Narrowing {
 pub struct AttributeRead {
     pub name: String,
     pub read_by: Vec<String>,
+}
+
+/// Why every use of a changed file counts, as a code that stays the same
+/// from release to release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Cause {
+    NewFile,
+    Deleted,
+    Language,
+    NoLines,
+    Outside,
+    CompileTime,
+    Unread,
+    Routes,
+}
+
+/// The code of the reason `reason` words.
+fn cause(stat: &FileDiffStat, why: &Unnarrowed) -> Cause {
+    match stat.kind {
+        ChangeKind::Added => return Cause::NewFile,
+        ChangeKind::Deleted => return Cause::Deleted,
+        _ => {}
+    }
+    match why {
+        Unnarrowed::Language => Cause::Language,
+        Unnarrowed::NoLines => Cause::NoLines,
+        Unnarrowed::Outside(_) => Cause::Outside,
+        Unnarrowed::CompileTime(..) => Cause::CompileTime,
+        Unnarrowed::Unread(..) => Cause::Unread,
+        Unnarrowed::Routes(_) => Cause::Routes,
+    }
 }
 
 /// Why the change to `source` cannot be narrowed, in words.
@@ -61,6 +97,7 @@ impl Narrowing {
                 file: file.to_path_buf(),
                 functions: Some(narrowed.functions.iter().cloned().collect()),
                 reason: None,
+                cause: None,
                 attributes: narrowed
                     .attributes
                     .iter()
@@ -74,6 +111,7 @@ impl Narrowing {
                 file: file.to_path_buf(),
                 functions: None,
                 reason: Some(reason(stat, why)),
+                cause: Some(cause(stat, why)),
                 attributes: Vec::new(),
             },
         }

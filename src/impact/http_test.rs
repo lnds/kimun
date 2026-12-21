@@ -133,6 +133,7 @@ fn a_changed_action_concerns_the_routes_it_serves() {
         file: PathBuf::from("apps/shop/lib/shop_web/item_controller.ex"),
         functions: Some(vec!["show".to_string()]),
         reason: None,
+        cause: None,
         attributes: Vec::new(),
     }];
     let change = FileDiffStat {
