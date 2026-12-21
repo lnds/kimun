@@ -42,6 +42,7 @@ mod matrix_output;
 mod matrix_text;
 mod matrix_tree;
 mod phoenix;
+mod policy;
 mod python;
 mod python_blocks;
 mod python_names;
@@ -220,6 +221,9 @@ pub fn run(
     output: crate::options::OutputMode,
     args: &crate::deps::DepsArgs,
 ) -> Result<(), Box<dyn Error>> {
+    if let Some(file) = &args.check {
+        return policy::run(cfg, output, file);
+    }
     match args.matrix {
         true => {
             let expand = Expand::of(args.depth, args.focus.as_deref());

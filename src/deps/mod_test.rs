@@ -614,6 +614,7 @@ fn matrix_args() -> crate::deps::DepsArgs {
         depth: None,
         focus: None,
         html: None,
+        check: None,
     }
 }
 

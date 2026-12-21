@@ -32,4 +32,12 @@ pub struct DepsArgs {
     /// Write the matrix as an interactive HTML page to this file
     #[arg(long, value_name = "FILE", requires = "matrix")]
     pub html: Option<PathBuf>,
+
+    /// Check forbidden dependencies from a TOML file instead of listing the graph
+    #[arg(
+        long,
+        value_name = "FILE",
+        conflicts_with_all = ["matrix", "cycles_only", "sort_by", "top", "list_excluded"]
+    )]
+    pub check: Option<PathBuf>,
 }

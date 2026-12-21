@@ -1183,6 +1183,28 @@ An import that has the form of a project file but resolves to none is reported, 
 
 The JSON lists the edges in `edges`, each as `{"from", "to", "kind"}` with `kind` one of `load`, `compile`, `deferred` or `type`: those that leave the files listed, so `--top` and `--cycles-only` narrow them as they narrow `files`.
 
+`--check FILE` turns the graph into a policy gate instead of a listing:
+
+```bash
+km deps --check boundaries.toml
+```
+
+The TOML file names `[[forbid]]` rules, and the command fails when the graph shows a forbidden dependency. Each rule has a unique `name`, a `from` glob and a `to` glob over the paths of the graph — relative to the analysed directory and written with `/`; `*` stays inside a path component, `**` crosses directories — and an optional `transitive` (default false).
+
+Without `transitive`, each edge from a `from` file to a `to` file is a violation. With it, a `from` file that reaches a `to` file — directly or through a longer chain — is one, reported as the shortest such chain. Only resolved internal edges are checked, `type` and `deferred` ones included, since they are still coupling; what the extractors cannot resolve is counted, not checked.
+
+The exclusion options and `--include-tests` apply as usual, so a selector that matches no file of the graph is an error, not a pass: a policy cannot check what the walk leaves out. The table lists each violation under its rule as a chain of `file -[kind]-> file`, the JSON puts them in `violations` beside `unresolved_count` and `unsupported`, the short format counts them (`deps violations:N unresolved:M unsupported:K`), and terse prints the count alone. A clean run exits 0 and violations exit 1.
+
+An example policy:
+
+```toml
+[[forbid]]
+name = "no-domain-to-infra"
+from = "src/domain/**"
+to = "src/infra/**"
+transitive = true
+```
+
 Elixir notes:
 
 - Dependencies are between modules, and most need no import, so every module name in the code counts as a reference: calls, structs, `use`, `import`, `require`, `@behaviour`, `defimpl`. Comments, strings, heredocs and sigils are set aside first, so a doctest is not a dependency.
@@ -1293,6 +1315,7 @@ Kaikai notes:
 | `--depth N` | Levels of directories the matrix shows expanded (default: 1) |
 | `--focus DIR` | Expand this directory of the matrix, and the ones above it, alone |
 | `--html FILE` | Write the matrix as an interactive HTML page to this file |
+| `--check FILE` | Check the graph against a TOML file of forbidden dependencies instead of listing it; fails on violations |
 
 Example output:
 
