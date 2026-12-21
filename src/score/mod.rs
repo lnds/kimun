@@ -48,6 +48,29 @@ use collector::FileMetrics;
 use report::{print_json, print_report, print_short, print_terse};
 use scoring::{build_dimensions, build_empty_dimensions, compute_project_score, score_file};
 
+// What `km score` and `km score diff` both take to measure a tree. A doc
+// comment here would replace the description of the commands that flatten it.
+#[derive(Debug, clap::Args)]
+pub struct ScoreArgs {
+    /// Number of worst files to show in "needs attention" (default: 10)
+    #[arg(long, default_value = "10")]
+    pub bottom: usize,
+
+    /// Minimum lines for a duplicate block (default: 6, overridable via .kimun.toml)
+    #[arg(long)]
+    pub min_lines: Option<usize>,
+
+    /// Count import declarations as duplicate code (left out by default)
+    #[arg(long)]
+    pub include_imports: bool,
+
+    /// Scoring model: cogcom (default), cogcom-0.35 (the weights up to v0.35)
+    /// or legacy (MI + cyclomatic, v0.13).
+    /// Overridable via .kimun.toml [score] model.
+    #[arg(long, value_parser = ["cogcom", "cogcom-0.35", "legacy"])]
+    pub model: Option<String>,
+}
+
 /// Quality gate options for `--trend` mode.
 /// Both conditions are independent and checked after the report is printed.
 #[derive(Debug, Clone, Copy, Default)]
@@ -168,9 +191,16 @@ pub fn run_diff(
     let (prefix, tmp_path) = (&at_ref.prefix, &at_ref.path);
 
     // Score the current working tree, then the ref tree.
-    let walked = WalkConfig::new(cfg.path, cfg.include_tests, &at_ref.filter);
+    let walked = WalkConfig {
+        filter: &at_ref.filter,
+        ..*cfg
+    };
     let after = compute_snapshot(&walked, bottom, min_lines, &scoring_model)?;
-    let ref_cfg = WalkConfig::new(tmp_path, walked.include_tests, &at_ref.ref_filter);
+    let ref_cfg = WalkConfig {
+        path: tmp_path,
+        filter: &at_ref.ref_filter,
+        ..walked
+    };
     let before = compute_snapshot(&ref_cfg, bottom, min_lines, &scoring_model)?;
 
     let mut score_diff = diff::compute_diff(git_ref, &before.score, &after.score);

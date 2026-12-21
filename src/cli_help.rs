@@ -259,7 +259,8 @@ in JSON) and --fail-below / --fail-if-worse pass with a note.
 A dimension that no file measures (Halstead for a file of imports alone)
 shows - and its weight is spread over the measured dimensions; a file's
 own score leaves out the metrics it lacks in the same way.
-Inline test blocks (#[cfg(test)]) are excluded from duplication analysis.
+Inline test blocks (#[cfg(test)]) are excluded from duplication analysis,
+and so are import declarations (--include-imports counts them).
 
 Grade scale:
   A++ (97-100)  A+ (93-96)  A (90-92)  A- (87-89)

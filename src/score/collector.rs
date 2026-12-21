@@ -52,7 +52,7 @@ pub fn analyze_files(cfg: &WalkConfig<'_>, model: &ScoringModel) -> (Vec<SingleF
     let mut analyzed = Vec::new();
     let mut unreadable = 0;
     for (file_path, spec) in cfg.code_files() {
-        match analyze_single_file(&file_path, spec, exclude_tests, model) {
+        match analyze_single_file(&file_path, spec, exclude_tests, cfg.include_imports, model) {
             Ok(Some(result)) => analyzed.push(result),
             Ok(None) => {}
             Err(e) => {
@@ -71,6 +71,7 @@ pub fn analyze_single_file(
     file_path: &Path,
     spec: &crate::lang::language::LanguageSpec,
     exclude_tests: bool,
+    include_imports: bool,
     model: &ScoringModel,
 ) -> std::io::Result<Option<SingleFileResult>> {
     let Some((lines, kinds)) = read_and_classify(file_path, spec, exclude_tests)? else {
@@ -124,7 +125,7 @@ pub fn analyze_single_file(
         return Ok(None);
     }
 
-    let normalized = dups::normalize_content(&lines, &kinds);
+    let normalized = dups::normalize_content(&lines, &kinds, spec, include_imports);
     let normalized_count = normalized.len();
 
     Ok(Some(SingleFileResult {
