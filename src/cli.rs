@@ -236,6 +236,17 @@ pub enum Commands {
         /// Only consider commits since this time (e.g. 6m, 1y, 30d)
         #[arg(long)]
         since: Option<String>,
+
+        /// Commits per file in the last DAYS days against the DAYS before
+        /// them, measured back from HEAD (conflicts with --fixes, --sort-by
+        /// and --since)
+        #[arg(long, value_name = "DAYS", conflicts_with_all = ["fixes", "sort_by", "since"])]
+        velocity: Option<std::num::NonZeroU32>,
+
+        /// Commits whose subject starts with a fix label, per file
+        /// (conflicts with --sort-by)
+        #[arg(long, conflicts_with = "sort_by")]
+        fixes: bool,
     },
 
     /// Find hotspots: files that change frequently and have high complexity
@@ -507,6 +518,24 @@ pub enum Commands {
         /// counts as their author
         #[arg(long)]
         no_copies: bool,
+    },
+
+    /// Function-level hotspots of one file: which functions changed most, from git line history
+    Xray {
+        /// The file to analyse; it must be tracked at HEAD
+        file: PathBuf,
+
+        /// Output format: table (default), json, short, or terse
+        #[arg(long, value_enum, default_value_t)]
+        format: OutputMode,
+
+        /// Rows of the table (default: 20); JSON lists every function unless given
+        #[arg(long)]
+        top: Option<usize>,
+
+        /// Only count commits since this time (e.g. 6m, 1y, 30d)
+        #[arg(long)]
+        since: Option<String>,
     },
 
     /// Measure documentation: dead references, links between notes, documents behind the code, agent context
