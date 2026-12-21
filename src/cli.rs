@@ -489,7 +489,8 @@ pub enum Commands {
         #[arg(long, value_name = "FILE")]
         html: Option<PathBuf>,
 
-        /// The metric that colours the files
+        /// The metric that colours the files (`knowledge` follows `[blame]
+        /// copies` in `.kimun.toml`)
         #[arg(long, value_enum, default_value_t)]
         color_by: crate::map::ColorBy,
 

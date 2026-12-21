@@ -3,8 +3,9 @@
 //! `git blame` is run when the `git` program is there: it skips changes of
 //! whitespace (`-w`), follows lines moved within a file (`-M`) or from the
 //! files the same commit changed (`-C`, unless `set_blame_copies` says not
-//! to), and honors `.git-blame-ignore-revs` and `blame.ignoreRevsFile`. libgit2, the fallback, skips whitespace but
-//! can do none of the rest. Both blame the file as committed at `HEAD`.
+//! to), and honors `.git-blame-ignore-revs` and `blame.ignoreRevsFile`.
+//! libgit2, the fallback, skips whitespace but can do none of the rest.
+//! Both blame the file as committed at `HEAD`.
 //!
 //! Many files are blamed at once: `git blame` runs for several of them at a
 //! time (`parallel::each`), and libgit2, which is not shared between threads,
