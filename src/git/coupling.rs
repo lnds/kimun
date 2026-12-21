@@ -7,6 +7,7 @@ use std::ops::ControlFlow;
 use std::path::PathBuf;
 
 use super::GitRepo;
+use super::frequencies::Renames;
 
 /// Commits of each file and the files of each commit that changed two or
 /// more, counted over the same commits.
@@ -58,11 +59,15 @@ impl Reverts {
 impl GitRepo {
     /// The commits of each file and the files changed together, over the
     /// same commits, so that a coupling strength divides by what its shared
-    /// commits are counted from.
+    /// commits are counted from. Files are followed across renames: the
+    /// commits of a file before it was moved count for it under its name at
+    /// HEAD, and a move that leaves the content as it was is no evidence.
     ///
     /// Commits touching more than `max_changeset` files are left out: a
     /// sweeping change relates files by accident. So are a revert and the
-    /// commit it reverts, which together changed nothing.
+    /// commit it reverts, which together changed nothing. The moves of a
+    /// commit left out are still learned, so the older commits of a file it
+    /// moved count under its new name.
     pub fn coupling_history(
         &self,
         since: Option<i64>,
@@ -70,12 +75,13 @@ impl GitRepo {
     ) -> Result<CouplingHistory, Box<dyn Error>> {
         let mut history = CouplingHistory::default();
         let mut reverts = Reverts::default();
+        let mut renames = Renames::default();
         self.walk_commits(since, |commit| {
+            let (size, paths) = self.co_changed_following(commit, &mut renames)?;
             if !reverts.counts(commit) {
                 return Ok(ControlFlow::Continue(()));
             }
-            let paths = self.changed_files(commit)?;
-            if paths.len() > max_changeset {
+            if size > max_changeset {
                 return Ok(ControlFlow::Continue(()));
             }
             for path in &paths {

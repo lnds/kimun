@@ -717,7 +717,7 @@ Opciones:
 | `--across` | Solo pares de archivos de tipos distintos: código con documentación, código con infraestructura. Lee todos los tipos salvo datos, a menos que `--kind` diga cuáles |
 | `--include-ext`, `--exclude-ext`, `--exclude-dir`, `--exclude` | Filtros de ruta, aplicados a las rutas del historial |
 
-Solo se emparejan archivos que todavía existen en el árbol de trabajo, y solo código: los archivos lock, los manifiestos, el YAML de CI y la documentación quedan fuera. Con una ruta, solo se emparejan los archivos que están bajo ella. Un commit masivo (más de `--max-changeset` archivos) relaciona archivos por accidente y se omite, igual que un revert junto con el commit que revierte (un mensaje que empieza con `Revert "`, o `Reapply "` para el revert de un revert, y nombra el commit): juntos no cambiaron nada. Esos commits también quedan fuera de los commits de cada archivo, así que los dos lados de la fuerza cuentan los mismos commits. Los pares igual de fuertes van por commits compartidos y después por ruta (con `--sort-by shared`, al revés), así que `--top` muestra los mismos pares en cada ejecución. Los renombres no se siguen: un archivo se empareja con la ruta que tiene hoy.
+Solo se emparejan archivos que todavía existen en el árbol de trabajo, y solo código: los archivos lock, los manifiestos, el YAML de CI y la documentación quedan fuera. Con una ruta, solo se emparejan los archivos que están bajo ella. Un commit masivo (más de `--max-changeset` archivos) relaciona archivos por accidente y se omite, igual que un revert junto con el commit que revierte (un mensaje que empieza con `Revert "`, o `Reapply "` para el revert de un revert, y nombra el commit): juntos no cambiaron nada. Esos commits también quedan fuera de los commits de cada archivo, así que los dos lados de la fuerza cuentan los mismos commits. Los pares igual de fuertes van por commits compartidos y después por ruta (con `--sort-by shared`, al revés), así que `--top` muestra los mismos pares en cada ejecución. Los archivos se siguen a través de los renombres detectados en el historial: los commits de un archivo antes de ser movido cuentan para él con el nombre que tiene hoy, y un movimiento que deja el contenido como estaba no es evidencia. Los archivos de un commit se cuentan antes de detectar renombres en él, así que una barrida de movimientos sigue siendo la barrida que `--max-changeset` deja fuera.
 
 Ejemplo de salida:
 
@@ -735,7 +735,7 @@ Temporal Coupling — Files That Change Together
 Strong coupling (>= 0.5) suggests hidden dependencies — consider extracting shared abstractions.
 ```
 
-**Aviso:** los renombres de archivos no se siguen a lo largo del historial de git. Los archivos renombrados aparecen como entradas separadas.
+**Aviso:** un renombre se detecta por cuán similar queda el archivo tras el movimiento. Las ediciones anteriores pueden perderse si un archivo se mueve y se reescribe sustancialmente en el mismo commit.
 
 ### `km impact` -- Impacto de un diff
 
@@ -1082,7 +1082,7 @@ km impact --since-ref origin/main --format json
 `Shared` se lee como commits compartidos sobre los commits del archivo modificado.
  `(+1 more)` significa que otro archivo modificado predice el mismo archivo faltante; `--format json` los lista todos. `--format terse` imprime el número de archivos faltantes.
 
-**Aviso:** los renombres de archivos no se siguen a lo largo del historial de git. Un archivo renombrado en el propio diff conserva el historial de su ruta anterior.
+**Aviso:** los archivos se siguen a través de los renombres detectados en el historial de git, con el nombre que tienen donde termina el historial; un movimiento que deja el contenido como estaba no es evidencia. Un archivo renombrado en el propio diff se busca con su ruta anterior, el nombre que tiene donde termina el historial. Un renombre se detecta por cuán similar queda el archivo: un cambio de nombre acompañado de una reescritura extensa puede pasar inadvertido.
 
 ### `km churn` -- Análisis de churn
 

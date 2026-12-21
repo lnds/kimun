@@ -1,6 +1,7 @@
 //! How often and when each file changed, following renames: the commits
-//! of a file before it was moved count for it under its name at HEAD, and
-//! a move that leaves the content as it was is no change.
+//! of a file before it was moved count for it under its name at the tip of
+//! the history being read, and a move that leaves the content as it was is
+//! no change.
 
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
@@ -11,10 +12,10 @@ use git2::{Delta, DiffFindOptions, DiffOptions};
 
 use super::{FileFrequency, GitRepo};
 
-/// The name at HEAD of each path a file had before a rename, filled as the
-/// history is walked newest first.
+/// The name at the tip of the history being read of each path a file had
+/// before a rename, filled as the history is walked newest first.
 #[derive(Default)]
-struct Renames {
+pub(super) struct Renames {
     current: HashMap<PathBuf, PathBuf>,
 }
 
@@ -36,13 +37,15 @@ impl FileFrequency {
 }
 
 impl GitRepo {
-    /// The files a commit changed, by their name at HEAD. Renames found in
-    /// it are recorded, so the older commits of a moved file count for it.
+    /// The files a commit changed, by their name at the tip of the history
+    /// being read, with the number of deltas the diff holds before renames
+    /// are detected in it. Renames found in the commit are recorded, so the
+    /// older commits of a moved file count for it.
     fn changed_following(
         &self,
         commit: &git2::Commit,
         renames: &mut Renames,
-    ) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    ) -> Result<(usize, Vec<PathBuf>), Box<dyn Error>> {
         let parent_tree = match commit.parent_count() {
             0 => None,
             _ => Some(commit.parent(0)?.tree()?),
@@ -53,6 +56,7 @@ impl GitRepo {
             Some(&commit.tree()?),
             Some(&mut opts),
         )?;
+        let size = diff.deltas().len();
         diff.find_similar(Some(DiffFindOptions::new().renames(true)))?;
 
         let mut paths = Vec::new();
@@ -73,7 +77,21 @@ impl GitRepo {
             paths.push(name);
         }
         renames.current.extend(moves);
-        Ok(paths)
+        Ok((size, paths))
+    }
+
+    /// What [`Self::changed_following`] gives, each path once: the evidence
+    /// of a commit changing files together, where a rename with an edit in
+    /// the same commit is one change to the one file.
+    pub(super) fn co_changed_following(
+        &self,
+        commit: &git2::Commit,
+        renames: &mut Renames,
+    ) -> Result<(usize, Vec<PathBuf>), Box<dyn Error>> {
+        let (size, mut paths) = self.changed_following(commit, renames)?;
+        paths.sort_unstable();
+        paths.dedup();
+        Ok((size, paths))
     }
 
     /// Count how many commits touched each file, with first/last timestamps.
@@ -86,7 +104,7 @@ impl GitRepo {
 
         self.walk_commits(since, |commit| {
             let time = commit.time().seconds();
-            for path in self.changed_following(commit, &mut renames)? {
+            for path in self.changed_following(commit, &mut renames)?.1 {
                 map.entry(path.clone())
                     .or_insert(FileFrequency {
                         path,
@@ -122,7 +140,7 @@ impl GitRepo {
                 return Ok(ControlFlow::Break(()));
             }
             let time = commit.time().seconds();
-            for path in self.changed_following(commit, &mut renames)? {
+            for path in self.changed_following(commit, &mut renames)?.1 {
                 if remaining.remove(&path) {
                     result.insert(path, time);
                 }

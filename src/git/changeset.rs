@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use git2::{Delta, Diff, DiffDelta, DiffFindOptions, DiffOptions, Patch, Repository, Tree};
 
 use super::GitRepo;
+use super::frequencies::Renames;
 use super::touched::Touched;
 
 /// How a file differs between a ref and the working tree.
@@ -229,9 +230,15 @@ impl GitRepo {
     /// history ends where `since` and `until` diverged: the commits made
     /// after it are the change under analysis. Without it, it ends at `until`.
     ///
+    /// Files are followed across renames: the commits of a file before it
+    /// was moved count for it under its name at the end of the history, and
+    /// a move that leaves the content as it was is no evidence.
+    ///
     /// A commit touching more than `max_files` files is skipped altogether: a
     /// sweeping change (a reformat, a rename across the project) relates its
-    /// files to each other by accident.
+    /// files to each other by accident. The moves of a skipped commit are
+    /// still learned, so the older commits of a file it moved count under
+    /// its new name.
     pub fn co_change_history(
         &self,
         (since, until): (Option<&str>, &str),
@@ -246,10 +253,11 @@ impl GitRepo {
         let mut revwalk = self.repo.revwalk()?;
         revwalk.push(end.id())?;
         let mut history = CoChangeHistory::default();
+        let mut renames = Renames::default();
 
         self.walk(revwalk, since_ts, |commit| {
-            let paths = self.changed_files(commit)?;
-            if paths.len() <= max_files {
+            let (size, paths) = self.co_changed_following(commit, &mut renames)?;
+            if size <= max_files {
                 history.record(&paths, targets);
             } else if paths.iter().any(|p| targets.contains(p)) {
                 history.skipped_commits += 1;

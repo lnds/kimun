@@ -717,7 +717,7 @@ Options:
 | `--across` | Only pairs of files of different kinds: code with documentation, code with infrastructure. Reads every kind but data unless `--kind` says which |
 | `--include-ext`, `--exclude-ext`, `--exclude-dir`, `--exclude` | Path filters, applied to the paths of history |
 
-Only files that still exist in the working tree are paired, and only code: lock files, manifests, CI YAML and documentation are left out. With a path, only the files under it are paired. A sweeping commit (more than `--max-changeset` files) relates files by accident and is skipped, as is a revert together with the commit it reverts (a message opening with `Revert "`, or `Reapply "` for the revert of a revert, that names the commit): together they changed nothing. Those commits are left out of the commits of each file too, so both sides of the strength count the same commits. Pairs as strong come by shared commits, then by path (with `--sort-by shared`, the other way round), so `--top` shows the same pairs on every run. Renames are not followed: a file is paired under the path it has now.
+Only files that still exist in the working tree are paired, and only code: lock files, manifests, CI YAML and documentation are left out. With a path, only the files under it are paired. A sweeping commit (more than `--max-changeset` files) relates files by accident and is skipped, as is a revert together with the commit it reverts (a message opening with `Revert "`, or `Reapply "` for the revert of a revert, that names the commit): together they changed nothing. Those commits are left out of the commits of each file too, so both sides of the strength count the same commits. Pairs as strong come by shared commits, then by path (with `--sort-by shared`, the other way round), so `--top` shows the same pairs on every run. Files are followed across the renames detected in history: the commits of a file before it was moved count for it under the name it has now, and a move that leaves the content as it was is no evidence. The files of a commit are counted before renames are detected in it, so a sweep of moves is still the sweep `--max-changeset` leaves out.
 
 Example output:
 
@@ -735,7 +735,7 @@ Temporal Coupling — Files That Change Together
 Strong coupling (>= 0.5) suggests hidden dependencies — consider extracting shared abstractions.
 ```
 
-**Note:** File renames are not tracked across git history. Renamed files appear as separate entries.
+**Note:** A rename is detected by how similar the file stays across the move. Earlier edits may be lost if a file is moved and substantially rewritten in the same commit.
 
 ### `km impact` -- Impact of a diff
 
@@ -1082,7 +1082,7 @@ km impact --since-ref origin/main --format json
 `Shared` reads as shared commits over the commits of the changed file.
  `(+1 more)` means another changed file predicts the same missing file; `--format json` lists every one. `--format terse` prints the number of missing files.
 
-**Note:** File renames are not tracked across git history. A file renamed in the diff itself keeps the history of its old path.
+**Note:** Files are followed across the renames detected in git history, under the name they have where the history ends; a move that leaves the content as it was is no evidence. A file renamed in the diff itself is looked up under its old path, the name it has where the history ends. A rename is detected by how similar the file stays, so a move committed with a heavy rewrite may not be followed.
 
 ### `km churn` -- Code churn analysis
 
