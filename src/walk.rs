@@ -239,6 +239,8 @@ pub struct WalkConfig<'a> {
     pub include_tests: bool,
     /// File and directory exclusion filter.
     pub filter: &'a ExcludeFilter,
+    /// Whether duplicate detection reads import declarations.
+    pub include_imports: bool,
 }
 
 impl<'a> WalkConfig<'a> {
@@ -247,6 +249,7 @@ impl<'a> WalkConfig<'a> {
             path,
             include_tests,
             filter,
+            include_imports: false,
         }
     }
 

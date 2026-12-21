@@ -96,7 +96,7 @@ fn normalize_file_skips_comments_and_blanks() {
     .unwrap();
 
     let spec = detect(Path::new("test.rs")).unwrap();
-    let nf = normalize_file(&path, spec, false).unwrap().unwrap();
+    let nf = normalize_file(&path, spec, false, false).unwrap().unwrap();
 
     // Should only have code lines: "fn main() {", "let x = 1;", "}"
     assert_eq!(nf.lines.len(), 3);
@@ -116,7 +116,9 @@ fn normalize_file_keeps_the_code_after_a_test_block() {
     .unwrap();
     let spec = detect(Path::new("middle.rs")).unwrap();
     let numbers = |exclude_tests| -> Vec<usize> {
-        let nf = normalize_file(&path, spec, exclude_tests).unwrap().unwrap();
+        let nf = normalize_file(&path, spec, exclude_tests, false)
+            .unwrap()
+            .unwrap();
         nf.lines.iter().map(|l| l.original_line_number).collect()
     };
 
@@ -131,7 +133,7 @@ fn normalize_file_binary_returns_none() {
     fs::write(&path, b"hello\x00world").unwrap();
 
     let spec = detect(Path::new("test.c")).unwrap();
-    assert!(normalize_file(&path, spec, false).unwrap().is_none());
+    assert!(normalize_file(&path, spec, false, false).unwrap().is_none());
 }
 
 #[test]
@@ -699,6 +701,64 @@ fn an_unchanged_tree_with_copies_in_a_submodule_passes_fail_on_increase() {
 /// A file with no copies, tracked under a path `.gitignore` matches: read at
 /// the ref alone it would lower the ratio there.
 const UNCOPIED: &str = "fn other(a: u32) -> u32 {\n    let b = a + 1;\n    let c = b * 2;\n    let d = c - 3;\n    d / 4\n}\n";
+
+/// Two Go files that share their imports and nothing else.
+const IMPORTS: &str = "import (\n\t\"context\"\n\t\"time\"\n\n\t\"github.com/google/uuid\"\n\t\"example.com/app/internal/domain/ledger\"\n\t\"example.com/app/internal/domain/operation\"\n)\n";
+
+fn go_files_sharing_imports(dir: &Path) {
+    let a = format!("package a\n\n{IMPORTS}\nfunc Bounded() {{\n\tledger.Open()\n}}\n");
+    let b = format!("package b\n\n{IMPORTS}\ntype Port interface {{\n\tFind() error\n}}\n");
+    fs::write(dir.join("bounded.go"), a).unwrap();
+    fs::write(dir.join("ports.go"), b).unwrap();
+}
+
+#[test]
+fn shared_imports_are_no_duplicate() {
+    let dir = tempfile::tempdir().unwrap();
+    go_files_sharing_imports(dir.path());
+    let filter = ExcludeFilter::default();
+    let cfg = WalkConfig::new(dir.path(), false, &filter);
+    assert_eq!(compute_metrics(&cfg, 6).duplicate_groups, 0);
+
+    let cfg = WalkConfig {
+        include_imports: true,
+        ..cfg
+    };
+    assert_eq!(compute_metrics(&cfg, 6).duplicate_groups, 1);
+}
+
+#[test]
+fn code_repeated_after_the_imports_is_still_a_duplicate() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = format!("{IMPORTS}\n{}", DUP_CODE.replace("fn ", "func "));
+    fs::write(dir.path().join("a.go"), &source).unwrap();
+    fs::write(dir.path().join("b.go"), &source).unwrap();
+    let filter = ExcludeFilter::default();
+    let cfg = WalkConfig::new(dir.path(), false, &filter);
+    assert_eq!(compute_metrics(&cfg, 6).duplicated_lines, 7);
+}
+
+#[test]
+fn a_new_file_with_shared_imports_passes_fail_on_increase() {
+    let a = format!("package a\n\n{IMPORTS}\nfunc A() {{}}\n");
+    let dir = make_git_repo_with_files(&[("a.go", &a)]);
+    let b = format!("package a\n\n{IMPORTS}\nfunc B() {{}}\n");
+    fs::write(dir.path().join("b.go"), b).unwrap();
+    let filter = ExcludeFilter::default();
+    let cfg = WalkConfig::new(dir.path(), false, &filter);
+    let check = |cfg: &WalkConfig<'_>| {
+        let gate = gate_fail_on_increase("HEAD");
+        run(cfg, 6, false, false, OutputMode::Table, gate)
+    };
+    check(&cfg).unwrap();
+
+    // Read with its imports, the new file is a copy on the working tree side.
+    let cfg = WalkConfig {
+        include_imports: true,
+        ..cfg
+    };
+    assert!(check(&cfg).is_err());
+}
 
 #[test]
 fn an_unchanged_tree_with_an_ignored_file_passes_fail_on_increase() {

@@ -81,6 +81,10 @@ pub enum Commands {
         #[arg(long)]
         min_lines: Option<usize>,
 
+        /// Count import declarations as duplicate code (left out by default)
+        #[arg(long)]
+        include_imports: bool,
+
         /// Exit with code 1 if duplicate groups exceed this limit.
         /// Useful as a CI quality gate: --max-duplicates 0 fails on any duplicate.
         /// Overridable via .kimun.toml [dups] max_duplicates.
@@ -397,6 +401,10 @@ pub enum Commands {
         #[arg(long)]
         min_lines: Option<usize>,
 
+        /// Count import declarations as duplicate code (left out by default)
+        #[arg(long)]
+        include_imports: bool,
+
         /// Scoring model: cogcom (default), cogcom-0.35 (the weights up to v0.35)
         /// or legacy (MI + cyclomatic, v0.13).
         /// Overridable via .kimun.toml [score] model.
@@ -581,6 +589,10 @@ pub enum ScoreCommands {
         /// Minimum lines for a duplicate block (default: 6, overridable via .kimun.toml)
         #[arg(long)]
         min_lines: Option<usize>,
+
+        /// Count import declarations as duplicate code (left out by default)
+        #[arg(long)]
+        include_imports: bool,
 
         /// Scoring model: cogcom (default), cogcom-0.35 (the weights up to v0.35)
         /// or legacy (MI + cyclomatic, v0.13).

@@ -283,6 +283,10 @@ time a measure asks for it: `score`, `report` and `mi` hand one to the measures
 of a file (`hal::analyze_view`, `cycom::analyze_view`, `cogcom::analyze_view`),
 so the view is read once per file.
 
+### Shared: `src/imports.rs`
+
+`without_imports` turns the lines of import declarations (Go, Rust, Java, Kotlin, Python, JavaScript, TypeScript) into `LineKind::Blank`, read on `code_text` so one quoted in a literal stays code. `dups::normalize_content` applies it, so `dups`, `score`, `report` and `init` measure duplication alike; `WalkConfig.include_imports` (`--include-imports`) turns it off.
+
 ### Shared: `src/case_fold.rs`
 
 Languages that ignore case (`LanguageSpec::case_insensitive`: Fortran, Pascal)

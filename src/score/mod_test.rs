@@ -886,7 +886,7 @@ fn a_file_is_scored_without_its_inline_tests_when_they_are_excluded() {
     let spec = crate::lang::language::detect(&path).unwrap();
     for model in [ScoringModel::Cognitive, ScoringModel::Legacy] {
         let of = |exclude_tests| {
-            collector::analyze_single_file(&path, spec, exclude_tests, &model)
+            collector::analyze_single_file(&path, spec, exclude_tests, false, &model)
                 .unwrap()
                 .unwrap()
                 .metrics
@@ -1418,6 +1418,28 @@ fn no_gitignore_reads_the_ignored_file_on_both_sides() {
     let cfg = WalkConfig::new(dir.path(), false, &filter);
     let snapshot = compute_snapshot(&cfg, 10, 6, &ScoringModel::Cognitive).unwrap();
     assert_eq!(snapshot.files().len(), 2);
+}
+
+#[test]
+fn shared_imports_are_no_duplication_in_the_score() {
+    let dir = tempfile::tempdir().unwrap();
+    let imports = "use std::collections::BTreeMap;\nuse std::collections::BTreeSet;\nuse std::collections::HashMap;\nuse std::error::Error;\nuse std::path::Path;\nuse std::path::PathBuf;\n";
+    for name in ["a", "b"] {
+        let source = format!("{imports}\nfn {name}() {{}}\n");
+        fs::write(dir.path().join(format!("{name}.rs")), source).unwrap();
+    }
+    let filter = ExcludeFilter::default();
+    let duplicated = |include_imports| {
+        let cfg = WalkConfig {
+            include_imports,
+            ..WalkConfig::new(dir.path(), false, &filter)
+        };
+        compute_snapshot(&cfg, 10, 6, &ScoringModel::Cognitive)
+            .unwrap()
+            .duplicated_lines
+    };
+    assert_eq!(duplicated(false), 0);
+    assert!(duplicated(true) > 0);
 }
 
 #[test]

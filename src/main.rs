@@ -56,6 +56,8 @@ mod hotspots;
 mod html;
 /// Impact of a diff: diffusion and files that usually change with it.
 mod impact;
+/// Import declarations, left out of duplicate detection.
+mod imports;
 /// Indentation complexity (stddev and max depth).
 mod indent;
 /// Measures of infrastructure code: security smells.
@@ -214,10 +216,12 @@ fn dispatch_smells(
     });
 }
 
-/// The scoring model `km score` was asked for, and where to write its badge.
+/// The scoring model `km score` was asked for, what its duplication reads and
+/// where to write its badge.
 struct ScoreModel {
     model: Option<String>,
     experimental: bool,
+    include_imports: bool,
     badge: Option<PathBuf>,
 }
 
@@ -247,6 +251,10 @@ fn dispatch_score(
         None => None,
     };
     dispatch!(common, |cfg, output| {
+        let cfg = WalkConfig {
+            include_imports: choice.include_imports,
+            ..cfg
+        };
         if choice.experimental {
             score::experimental::run(&cfg, output, bottom, min_lines)
         } else if let Some(ref git_ref) = trend {
@@ -326,6 +334,7 @@ fn main() {
             report,
             show_all,
             min_lines,
+            include_imports,
             max_duplicates,
             max_dup_ratio,
             fail_on_increase,
@@ -339,6 +348,10 @@ fn main() {
                     max_duplicates,
                     max_dup_ratio,
                     fail_on_increase: fail_on_increase.clone(),
+                };
+                let cfg = WalkConfig {
+                    include_imports,
+                    ..cfg
                 };
                 dups::run(&cfg, min_lines, report, show_all, output, gate)
             })
@@ -552,6 +565,7 @@ fn main() {
             common,
             bottom,
             min_lines,
+            include_imports,
             model,
             experimental,
             trend,
@@ -567,6 +581,7 @@ fn main() {
             ScoreModel {
                 model,
                 experimental,
+                include_imports,
                 badge,
             },
             trend,
@@ -588,6 +603,7 @@ fn main() {
                     exclude_args,
                     bottom,
                     min_lines,
+                    include_imports,
                     model,
                 }),
             ..
@@ -598,7 +614,10 @@ fn main() {
             let filter = exclude_args.exclude_filter();
             maybe_list_excluded(&path, include_tests, &filter, exclude_args.list_excluded);
             run_command(path, |t| {
-                let cfg = WalkConfig::new(t, include_tests, &filter);
+                let cfg = WalkConfig {
+                    include_imports,
+                    ..WalkConfig::new(t, include_tests, &filter)
+                };
                 score::run_diff(
                     &cfg,
                     &git_ref,
