@@ -216,12 +216,10 @@ fn dispatch_smells(
     });
 }
 
-/// The scoring model `km score` was asked for, what its duplication reads and
-/// where to write its badge.
-struct ScoreModel {
-    model: Option<String>,
+/// Whether `km score` was asked for the experimental model, and where to write
+/// its badge.
+struct ScoreExtras {
     experimental: bool,
-    include_imports: bool,
     badge: Option<PathBuf>,
 }
 
@@ -229,16 +227,16 @@ struct ScoreModel {
 /// surface before analysis runs, then delegates to `run_diff` or `run`.
 fn dispatch_score(
     common: cli::CommonArgs,
-    bottom: usize,
-    min_lines: Option<usize>,
-    choice: ScoreModel,
+    args: score::ScoreArgs,
+    extras: ScoreExtras,
     trend: Option<String>,
     mut gate: score::ScoreGate,
     fail_below: Option<String>,
 ) {
     let kcfg = config::KimunConfig::load();
-    let min_lines = kcfg.dups.resolve_min_lines(min_lines);
-    let model = kcfg.score.resolve_model(choice.model);
+    let bottom = args.bottom;
+    let min_lines = kcfg.dups.resolve_min_lines(args.min_lines);
+    let model = kcfg.score.resolve_model(args.model);
     let fail_below = kcfg.score.resolve_fail_below(fail_below);
     gate.fail_below = match fail_below {
         Some(ref s) => match score::analyzer::Grade::parse(s) {
@@ -252,10 +250,10 @@ fn dispatch_score(
     };
     dispatch!(common, |cfg, output| {
         let cfg = WalkConfig {
-            include_imports: choice.include_imports,
+            include_imports: args.include_imports,
             ..cfg
         };
-        if choice.experimental {
+        if extras.experimental {
             score::experimental::run(&cfg, output, bottom, min_lines)
         } else if let Some(ref git_ref) = trend {
             score::run_diff(&cfg, git_ref, output, bottom, min_lines, &model, gate)
@@ -266,7 +264,7 @@ fn dispatch_score(
                 bottom,
                 min_lines,
                 &model,
-                choice.badge.as_deref(),
+                extras.badge.as_deref(),
             )
         }
     });
@@ -563,10 +561,7 @@ fn main() {
         Commands::Score {
             subcommand: None,
             common,
-            bottom,
-            min_lines,
-            include_imports,
-            model,
+            args,
             experimental,
             trend,
             fail_if_worse,
@@ -576,12 +571,9 @@ fn main() {
             badge,
         } => dispatch_score(
             common,
-            bottom,
-            min_lines,
-            ScoreModel {
-                model,
+            args,
+            ScoreExtras {
                 experimental,
-                include_imports,
                 badge,
             },
             trend,
@@ -601,28 +593,25 @@ fn main() {
                     format,
                     include_tests,
                     exclude_args,
-                    bottom,
-                    min_lines,
-                    include_imports,
-                    model,
+                    args,
                 }),
             ..
         } => {
             let kcfg = config::KimunConfig::load();
-            let min_lines = kcfg.dups.resolve_min_lines(min_lines);
-            let model = kcfg.score.resolve_model(model);
+            let min_lines = kcfg.dups.resolve_min_lines(args.min_lines);
+            let model = kcfg.score.resolve_model(args.model);
             let filter = exclude_args.exclude_filter();
             maybe_list_excluded(&path, include_tests, &filter, exclude_args.list_excluded);
             run_command(path, |t| {
                 let cfg = WalkConfig {
-                    include_imports,
+                    include_imports: args.include_imports,
                     ..WalkConfig::new(t, include_tests, &filter)
                 };
                 score::run_diff(
                     &cfg,
                     &git_ref,
                     format,
-                    bottom,
+                    args.bottom,
                     min_lines,
                     &model,
                     score::ScoreGate::default(),

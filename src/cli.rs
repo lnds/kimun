@@ -13,6 +13,7 @@ use crate::docs::DocsCommands;
 use crate::impact::ImpactArgs;
 use crate::infra::InfraCommands;
 pub use crate::options::{CommonArgs, ExcludeArgs, GateScope, OutputMode};
+use crate::score::ScoreArgs;
 
 fn parse_non_negative_f64(s: &str) -> Result<f64, String> {
     match s.parse::<f64>() {
@@ -393,23 +394,8 @@ pub enum Commands {
         #[command(flatten)]
         common: CommonArgs,
 
-        /// Number of worst files to show in "needs attention" (default: 10)
-        #[arg(long, default_value = "10")]
-        bottom: usize,
-
-        /// Minimum lines for a duplicate block (default: 6, overridable via .kimun.toml)
-        #[arg(long)]
-        min_lines: Option<usize>,
-
-        /// Count import declarations as duplicate code (left out by default)
-        #[arg(long)]
-        include_imports: bool,
-
-        /// Scoring model: cogcom (default), cogcom-0.35 (the weights up to v0.35)
-        /// or legacy (MI + cyclomatic, v0.13).
-        /// Overridable via .kimun.toml [score] model.
-        #[arg(long, value_parser = ["cogcom", "cogcom-0.35", "legacy"])]
-        model: Option<String>,
+        #[command(flatten)]
+        args: ScoreArgs,
 
         /// Score with the experimental model: the Maintainability Index
         /// (Visual Studio variant) in place of Halstead Effort, shown against
@@ -582,23 +568,8 @@ pub enum ScoreCommands {
         #[command(flatten)]
         exclude_args: ExcludeArgs,
 
-        /// Number of worst files to show in "needs attention" (default: 10)
-        #[arg(long, default_value = "10")]
-        bottom: usize,
-
-        /// Minimum lines for a duplicate block (default: 6, overridable via .kimun.toml)
-        #[arg(long)]
-        min_lines: Option<usize>,
-
-        /// Count import declarations as duplicate code (left out by default)
-        #[arg(long)]
-        include_imports: bool,
-
-        /// Scoring model: cogcom (default), cogcom-0.35 (the weights up to v0.35)
-        /// or legacy (MI + cyclomatic, v0.13).
-        /// Overridable via .kimun.toml [score] model.
-        #[arg(long, value_parser = ["cogcom", "cogcom-0.35", "legacy"])]
-        model: Option<String>,
+        #[command(flatten)]
+        args: ScoreArgs,
     },
 }
 
@@ -710,6 +681,38 @@ mod tests {
             panic!("not the loc command");
         };
         assert!(!common.exclude_args.submodules);
+    }
+
+    #[test]
+    fn score_and_score_diff_measure_with_the_same_arguments() {
+        let measure = [
+            "--bottom",
+            "3",
+            "--min-lines",
+            "8",
+            "--include-imports",
+            "--model",
+            "legacy",
+        ];
+        for command in [&["km", "score"][..], &["km", "score", "diff"]] {
+            let cli = Cli::try_parse_from([command, &measure].concat()).expect("valid arguments");
+            let Commands::Score {
+                subcommand, args, ..
+            } = cli.command
+            else {
+                panic!("not the score command");
+            };
+            let args = match subcommand {
+                Some(ScoreCommands::Diff { args, .. }) => args,
+                None => args,
+            };
+            assert_eq!((args.bottom, args.min_lines), (3, Some(8)));
+            assert!(args.include_imports);
+            assert_eq!(args.model.as_deref(), Some("legacy"));
+        }
+        assert!(
+            Cli::try_parse_from(["km", "score", "--experimental", "--model", "legacy"]).is_err()
+        );
     }
 
     #[test]
