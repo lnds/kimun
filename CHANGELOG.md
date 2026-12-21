@@ -1,9 +1,31 @@
-## Unreleased
+## v0.54.0 (2026-12-20)
 
 ### Notes
 
 - `km impact --format json` gives each changed file it cannot narrow a `cause` beside its `reason`: a code (`new_file`, `deleted`, `language`, `no_lines`, `outside`, `compile_time`, `unread`, `routes`) that stays the same when the words of `reason` change, so a tool need not match the sentence.
 - `--trend`, `km score diff` and `km dups --fail-on-increase` read the ref with its `.gitignore`, as the working tree is read: a file tracked under an ignored path no longer moves them on a tree that did not change. `--no-gitignore`, or `gitignore = false` under `[walk]` in `.kimun.toml`, reads what `.gitignore` leaves out, on both sides, though untracked files it matches, such as build output, only the working tree has.
+- `km knowledge`, `km authors` and `km loc --by-author` take `--no-copies`, and `.kimun.toml` takes `copies = false` under `[blame]`, which `km map --color-by knowledge` also reads: `git blame` then runs without `-C`, several times faster on a large repository, and lines moved from another file count for whoever moved them. The default and its output do not change.
+
+### Feat
+
+- **git**: --no-copies blames without following code between files
+- **impact**: a file every use counts for names its cause as a code
+
+### Fix
+
+- **impact**: read the PR base commit from the REST API so --pr works with gh 2.45
+- **walk**: a ref is read with its .gitignore, as the working tree is
+
+### Refactor
+
+- **impact**: the index of edits has a module of its own
+
+### Perf
+
+- **git**: the files of a command are blamed several at a time
+- **impact**: a group is compared only with the edits it may copy
+- **score**: the measures of a file share the view of its code
+- **lang**: the classifier of lines runs over the bytes that open nothing
 
 ## v0.53.0 (2026-11-25)
 
