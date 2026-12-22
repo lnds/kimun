@@ -1722,6 +1722,19 @@ km docs context --max-tokens 8000   # in CI
 | Dead | the references [`km docs refs`](#km-docs-refs----dead-references-in-documentation) finds dead |
 | Commits, Changed | how often each file changed and when last, in a git repository |
 
+To simulate project instructions for a Codex session, use
+`km docs context --agent codex --from src --format json`. Start the walk at the
+project root. The starting directory defaults to `.` and must be inside that walk.
+At each level the first existing guide wins, in order `AGENTS.override.md` then
+`AGENTS.md`. A blank override shadows its sibling but spends no bytes. Files share a
+32 KiB budget from the root down. Use `--max-bytes N` to model another limit.
+The result reports bytes consumed and approximate tokens for the selected prefixes.
+JSON schema 1 includes each path and its status (loaded, truncated, budget_exhausted,
+empty, shadowed or excluded). Ignored files and symlinks can make the estimate partial.
+A truncated blank prefix spends no bytes. Short output counts exclusions and budget limits.
+The simulator excludes global settings, custom fallback names and other environments.
+It does not invoke Codex. Use the ordinary inventory separately for `--max-tokens`.
+
 `--max-tokens N` exits with code 1 when a load goes over N tokens. Files ignored by git are not read, and `.claude/` often is; `--kind` does not apply, the exclude flags do.
 
 | Flag | Description |

@@ -37,6 +37,9 @@ pub enum DocsCommands {
         /// over N tokens (for CI)
         #[arg(long, value_name = "N")]
         max_tokens: Option<usize>,
+
+        #[command(flatten)]
+        simulation: super::session::Options,
     },
 
     /// The links between documents as a graph: broken links, orphan

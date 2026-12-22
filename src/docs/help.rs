@@ -113,7 +113,14 @@ No model is called. Files ignored by git are not read: .claude/ often is.
 
 --max-tokens N fails when a load goes over N tokens.
 
+--agent codex simulates a project session from --from DIR (relative to
+the analysis root). At each level AGENTS.override.md takes precedence
+over AGENTS.md. Selected files share --max-bytes N (default 32768).
+Excluded guides can make the estimate incomplete. Personal settings,
+fallback names and other environments are outside this simulation.
+
 Examples:
   km docs context
   km docs context --max-tokens 8000
-  km docs context --format json";
+  km docs context --format json
+  km docs context --agent codex --from src --format json";

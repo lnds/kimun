@@ -15,6 +15,7 @@ mod links_report;
 pub mod markdown;
 pub mod refs;
 mod report;
+mod session;
 pub mod stale;
 mod stale_report;
 
@@ -89,8 +90,9 @@ pub fn dispatch(command: DocsCommands) {
             common,
             top,
             max_tokens,
+            simulation,
         } => crate::on_kind::run(Kind::Docs, common, |cfg, output| {
-            context_report::run(cfg, output, top, max_tokens)
+            session::run(cfg, output, top, max_tokens, simulation)
         }),
     }
 }
