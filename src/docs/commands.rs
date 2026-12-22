@@ -33,8 +33,7 @@ pub enum DocsCommands {
         #[arg(long)]
         top: Option<usize>,
 
-        /// Exit with code 1 when what an agent reads in a directory goes
-        /// over N tokens (for CI)
+        /// Exit with code 1 when a direct load exceeds N tokens (for CI)
         #[arg(long, value_name = "N")]
         max_tokens: Option<usize>,
     },

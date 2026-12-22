@@ -1716,11 +1716,34 @@ km docs context --max-tokens 8000   # en CI
 | Medida | Qué |
 |--------|-----|
 | Tokens | aproximados: caracteres / 4 |
-| Cargas | lo que lee junto un agente que trabaja en un directorio: las instrucciones de su familia (`claude`, `agents`, `gemini`) desde el directorio analizado hasta él, así un directorio profundo muestra su presupuesto real |
+| Cargas | estimaciones por familia en el recorrido desde la raíz analizada hasta cada directorio con instrucciones |
 | Reglas | líneas de prosa que piden algo (`must`, `never`, `always`, `do not`, `should`, `debe`, `nunca`, `siempre`, …): una medida gruesa de cuánto se pide |
 | Repetidas | líneas de prosa presentes en más de un archivo de contexto; un enlace como `AGENTS.md → CLAUDE.md` no repite nada |
 | Muertas | las referencias que [`km docs refs`](#km-docs-refs----referencias-muertas-en-la-documentación) encuentra muertas |
 | Commits, Cambio | cuántas veces cambió cada archivo y cuándo fue la última, en un repositorio git |
+
+En las cargas de Claude, una referencia relativa como `@AGENTS.md` en la prosa suma
+los tokens estimados del archivo. Un puente de 11 caracteres y una guía de 401 cuestan
+unos 3 + 101 = 104 tokens. Usa `km docs context --format json` para consultar el esquema
+versión 1. Cada carga conserva `tokens` y `files` directos y agrega `imported_tokens`,
+`imported_files`, `effective_tokens` (la suma) e `import_warnings` con origen, línea y
+motivo. Cada ruta cuenta una vez por carga, de forma independiente para cada
+directorio y familia.
+
+Se resuelven hasta cuatro saltos desde cada archivo de origen. Solo se importan archivos
+regulares `.md` en UTF-8 incluidos en el recorrido filtrado. Las páginas adicionales
+tienen un límite de 1 MiB cada una. Escapa los espacios con barra inversa. Se ignoran
+ejemplos de código y rutas entre comillas. Se informan ciclos, salidas del árbol,
+profundidad excesiva y destinos sin resolver. Las importaciones ausentes, excluidas,
+enlazadas e ilegibles comparten motivo. Se omiten enlaces directos fuera del inventario
+Markdown. La estimación excluye preferencias, reglas condicionales, configuración
+personal y contexto dinámico. Las demás familias muestran solo costes directos.
+Se reconocen menciones tras un espacio o un paréntesis de apertura. Un nombre
+como `@README` se ignora. JSON lista archivos directos ilegibles y enlaces que
+no puede seguir en `unmeasured`. Si falta una instrucción directa, `--max-tokens`
+falla. El formato corto cuenta `unmeasured` e `import_warnings` (sumadas por carga).
+`max_effective` en formato corto incluye importaciones. Los errores de límite indican familia y directorio (`.` para la raíz). El límite de CI, `max_load`
+y el formato terse mantienen la carga directa.
 
 `--max-tokens N` termina con código 1 cuando una carga pasa de N tokens. Los archivos ignorados por git no se leen, y `.claude/` suele estarlo; `--kind` no aplica, los flags de exclusión sí.
 

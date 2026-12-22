@@ -204,6 +204,7 @@ pub struct Load {
     /// Indexes of the files, from the root down.
     pub files: Vec<usize>,
     pub tokens: usize,
+    pub(super) expansion: super::imports::Expansion,
 }
 
 /// The loads of every directory that holds instructions, for each family,
@@ -230,6 +231,7 @@ pub fn loads(files: &[(PathBuf, Role, usize)]) -> Vec<Load> {
                 .collect();
             read.sort_by_key(|&i| (files[i].0.components().count(), i));
             Load {
+                expansion: Default::default(),
                 dir: dir.to_path_buf(),
                 family: fam,
                 tokens: read.iter().map(|&i| files[i].2).sum(),

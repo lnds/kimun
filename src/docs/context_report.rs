@@ -1,37 +1,17 @@
 //! `km docs context`: the context files read, and the output of the files,
 //! the loads and the repeated lines.
 
-use std::collections::HashSet;
 use std::error::Error;
-use std::path::PathBuf;
 
 use chrono::DateTime;
 use serde::Serialize;
 
-use super::context::{Load, Repeated, Role};
-use crate::git::GitRepo;
+use super::context::{Load, Role};
+use super::context_files::{ContextReport, Unmeasured, collect};
+use super::imports::Expansion;
 use crate::options::OutputMode;
 use crate::report_helpers::{self, table};
 use crate::walk::WalkConfig;
-
-/// A context file and what is measured of it.
-pub struct ContextFile {
-    /// As walked, for display.
-    pub path: PathBuf,
-    pub role: Role,
-    pub tokens: usize,
-    pub rules: usize,
-    pub dead: usize,
-    /// Commits and last change, in a git repository.
-    pub commits: Option<usize>,
-    pub changed: Option<i64>,
-}
-
-pub struct ContextReport {
-    pub files: Vec<ContextFile>,
-    pub loads: Vec<Load>,
-    pub repeated: Vec<Repeated>,
-}
 
 impl ContextReport {
     /// A file as reports show it, under its own name though it links to
@@ -58,60 +38,7 @@ pub fn run(
     top: Option<usize>,
     max_tokens: Option<usize>,
 ) -> Result<(), Box<dyn Error>> {
-    let root = super::repository_root(cfg.path)?;
-    let repository = super::repository(&root);
-    let history = GitRepo::open(&root)
-        .ok()
-        .and_then(|git| git.commits_by_file().ok());
-    let mut files = Vec::new();
-    let mut texts = Vec::new();
-    let mut roles = Vec::new();
-    let mut read = HashSet::new();
-    let mut unique = Vec::new();
-    for entry in crate::walk::walk(cfg.path, cfg.exclude_tests(), cfg.filter).flatten() {
-        let path = entry.path();
-        let relative = path.strip_prefix(cfg.path).unwrap_or(path);
-        let Some(role) = super::context::role(relative).filter(|_| path.is_file()) else {
-            continue;
-        };
-        let full = path.canonicalize()?;
-        // A link to a file already read, such as AGENTS.md to CLAUDE.md,
-        // repeats nothing.
-        if read.insert(full.clone()) {
-            unique.push(files.len());
-        }
-        let text = std::fs::read_to_string(&full).unwrap_or_default();
-        let commits = history
-            .as_ref()
-            .map(|h| h.get(full.strip_prefix(&root).unwrap_or(&full)));
-        files.push(ContextFile {
-            path: path.to_path_buf(),
-            role,
-            tokens: super::context::tokens(&text),
-            rules: super::context::rules(&text),
-            dead: super::refs::check(&full, &text, &repository).dead.len(),
-            commits: commits.map(|c| c.map_or(0, Vec::len)),
-            changed: commits.flatten().and_then(|c| c.iter().map(|c| c.1).max()),
-        });
-        roles.push((relative.to_path_buf(), role, super::context::tokens(&text)));
-        texts.push(text);
-    }
-    let report = ContextReport {
-        loads: super::context::loads(&roles),
-        repeated: super::context::repeated(
-            &unique
-                .iter()
-                .map(|&i| texts[i].as_str())
-                .collect::<Vec<_>>(),
-        )
-        .into_iter()
-        .map(|mut r| {
-            r.places.iter_mut().for_each(|p| p.0 = unique[p.0]);
-            r
-        })
-        .collect(),
-        files,
-    };
+    let report = collect(cfg)?;
     match output {
         OutputMode::Json => print_json(&report)?,
         OutputMode::Short => print_short(&report),
@@ -121,15 +48,44 @@ pub fn run(
         }
         OutputMode::Table => print_report(&report, top),
     }
+    for file in &report.unmeasured {
+        eprintln!(
+            "warning: context file {} not measured ({})",
+            file.path.display(),
+            file.reason
+        );
+    }
+    if max_tokens.is_some()
+        && report
+            .unmeasured
+            .iter()
+            .any(|f| f.role == Role::Instructions)
+    {
+        return Err("cannot check --max-tokens: a direct instruction was not measured".into());
+    }
     let over: Vec<String> = report
         .loads
         .iter()
         .filter(|l| max_tokens.is_some_and(|max| l.tokens > max))
-        .map(|l| format!("{} ({} tokens)", l.dir.display(), l.tokens))
+        .map(|l| {
+            format!(
+                "{} [{}] ({} direct tokens)",
+                directory(l),
+                l.family,
+                l.tokens
+            )
+        })
         .collect();
     match over.is_empty() {
         true => Ok(()),
         false => Err(format!("loads over --max-tokens: {}", over.join(", ")).into()),
+    }
+}
+
+fn directory(load: &Load) -> String {
+    match load.dir.as_os_str().is_empty() {
+        true => ".".to_string(),
+        false => load.dir.display().to_string(),
     }
 }
 
@@ -171,26 +127,54 @@ pub fn print_report(report: &ContextReport, top: Option<usize>) {
         ],
         &files,
     );
-    let loads: Vec<[String; 4]> = report.loads[..limit(report.loads.len())]
+    let loads: Vec<[String; 6]> = report.loads[..limit(report.loads.len())]
         .iter()
         .map(|l| {
-            let dir = match l.dir.as_os_str().is_empty() {
-                true => ".".to_string(),
-                false => l.dir.display().to_string(),
-            };
             [
-                dir,
+                directory(l),
                 l.family.to_string(),
                 l.tokens.to_string(),
+                l.expansion.imported_tokens.to_string(),
+                (l.tokens + l.expansion.imported_tokens).to_string(),
                 report.load_files(l).join(", "),
             ]
         })
         .collect();
     table(
-        "Loads — the instructions an agent working in a directory reads together",
-        ["Directory", "Agent", "Tokens", "Files"],
+        "Estimated loads — local Markdown imports for Claude only",
+        [
+            "Directory",
+            "Agent",
+            "Direct",
+            "Imported",
+            "Estimated",
+            "Direct files",
+        ],
         &loads,
     );
+    let warnings: std::collections::BTreeSet<_> = report
+        .loads
+        .iter()
+        .flat_map(|load| &load.expansion.import_warnings)
+        .collect();
+    if !warnings.is_empty() {
+        let rows: Vec<_> = warnings
+            .iter()
+            .take(limit(warnings.len()))
+            .map(|w| {
+                [
+                    w.file.display().to_string(),
+                    w.line.to_string(),
+                    w.reason.to_owned(),
+                ]
+            })
+            .collect();
+        table(
+            "Unresolved Claude imports",
+            ["Source", "Line", "Reason"],
+            &rows,
+        );
+    }
     let repeated: Vec<[String; 2]> = report.repeated[..limit(report.repeated.len())]
         .iter()
         .map(|r| {
@@ -224,7 +208,10 @@ struct JsonFile {
 }
 
 #[derive(Serialize)]
-struct JsonLoad {
+struct JsonLoad<'a> {
+    effective_tokens: usize,
+    #[serde(flatten)]
+    expansion: &'a Expansion,
     directory: String,
     agent: &'static str,
     tokens: usize,
@@ -244,14 +231,22 @@ struct JsonRepeated {
 }
 
 #[derive(Serialize)]
-struct JsonContext {
+struct JsonContext<'a> {
+    unmeasured: &'a [Unmeasured],
+    schema_version: u8,
     files: Vec<JsonFile>,
-    loads: Vec<JsonLoad>,
+    loads: Vec<JsonLoad<'a>>,
     repeated: Vec<JsonRepeated>,
 }
 
 pub fn print_json(report: &ContextReport) -> Result<(), Box<dyn Error>> {
-    let json = JsonContext {
+    report_helpers::print_json_stdout(&json(report))
+}
+
+fn json(report: &ContextReport) -> JsonContext<'_> {
+    JsonContext {
+        unmeasured: &report.unmeasured,
+        schema_version: 1,
         files: report
             .files
             .iter()
@@ -272,6 +267,8 @@ pub fn print_json(report: &ContextReport) -> Result<(), Box<dyn Error>> {
             .map(|l| JsonLoad {
                 directory: l.dir.display().to_string(),
                 agent: l.family,
+                effective_tokens: l.tokens + l.expansion.imported_tokens,
+                expansion: &l.expansion,
                 tokens: l.tokens,
                 files: report.load_files(l),
             })
@@ -291,18 +288,33 @@ pub fn print_json(report: &ContextReport) -> Result<(), Box<dyn Error>> {
                     .collect(),
             })
             .collect(),
-    };
-    report_helpers::print_json_stdout(&json)
+    }
 }
 
 pub fn print_short(report: &ContextReport) {
     println!(
-        "context files:{} tokens:{} max_load:{} rules:{} repeated:{} dead:{}",
+        "context files:{} tokens:{} max_load:{} rules:{} repeated:{} dead:{} max_effective:{} import_warnings:{} unmeasured:{}",
         report.files.len(),
         report.files.iter().map(|f| f.tokens).sum::<usize>(),
         report.loads.first().map_or(0, |l| l.tokens),
         report.files.iter().map(|f| f.rules).sum::<usize>(),
         report.repeated.len(),
         report.files.iter().map(|f| f.dead).sum::<usize>(),
+        report
+            .loads
+            .iter()
+            .map(|l| l.tokens + l.expansion.imported_tokens)
+            .max()
+            .unwrap_or_default(),
+        report
+            .loads
+            .iter()
+            .map(|l| l.expansion.import_warnings.len())
+            .sum::<usize>(),
+        report.unmeasured.len(),
     );
 }
+
+#[cfg(test)]
+#[path = "context_report_test.rs"]
+mod tests;

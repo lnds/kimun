@@ -1716,11 +1716,33 @@ km docs context --max-tokens 8000   # in CI
 | Measure | What |
 |---------|------|
 | Tokens | approximate: characters / 4 |
-| Loads | what an agent working in a directory reads together: the instructions of its family (`claude`, `agents`, `gemini`) from the analyzed directory down to it, so a deep directory shows its real budget |
+| Loads | estimates for each family along the path from the analysis root to a directory with instructions |
 | Rules | lines of prose that ask (`must`, `never`, `always`, `do not`, `should`, `debe`, `nunca`, `siempre`, …): a rough measure of how much is asked |
 | Repeated | lines of prose found in more than one context file; a link such as `AGENTS.md → CLAUDE.md` repeats nothing |
 | Dead | the references [`km docs refs`](#km-docs-refs----dead-references-in-documentation) finds dead |
 | Commits, Changed | how often each file changed and when last, in a git repository |
+
+For Claude loads, a relative `@AGENTS.md` in prose adds that file's estimated tokens.
+For example, an 11-character bridge and a 401-character guide cost about 3 + 101 = 104 tokens.
+Run `km docs context --format json` to inspect schema version 1. Each load keeps direct
+`tokens` and `files`. It adds `imported_tokens`, `imported_files`, `effective_tokens`
+(the sum) and `import_warnings` with source, line and reason. Each relative file counts
+once per load. Shared files count separately for each directory and family.
+
+Imports resolve relative to each source through four hops. Only regular UTF-8 `.md`
+files in the filtered walk qualify. Additional pages are limited to 1 MiB each.
+Use backslash for spaces. Code examples and quoted paths are ignored. Cycles, attempts
+to leave the root, depth limits and unresolved targets are reported. Missing, filtered,
+linked and unreadable imports share one reason. Direct links outside the Markdown
+inventory are skipped. This estimate excludes client preferences, conditional rules,
+personal configuration and runtime context. Other families show direct costs only.
+The scanner considers mentions after whitespace or an opening parenthesis.
+A bare name such as `@README` is ignored. JSON lists unreadable direct files and
+links it cannot follow in `unmeasured`. A direct instruction there prevents
+`--max-tokens` from passing. Short output gives counts for `unmeasured` and
+`import_warnings` (summed over loads).
+`max_effective` in short output includes imports. Limit errors name the family and directory (`.` for the root). The CI limit, `max_load` and terse
+output still use direct loads.
 
 `--max-tokens N` exits with code 1 when a load goes over N tokens. Files ignored by git are not read, and `.claude/` often is; `--kind` does not apply, the exclude flags do.
 
