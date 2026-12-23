@@ -187,10 +187,16 @@ or architectural issues \u{2014} consider extracting shared abstractions.
 
 Only files that still exist and are code are paired. Commits touching
 more than --max-changeset files, and a revert with the commit it reverts,
-are no evidence, on either side of the strength. Path filters apply to
-the paths of history; a path pairs only the files under it.
+are no evidence, on either side of the strength. The files of a commit
+are counted before renames are detected in it, so a sweep of moves is
+still the sweep left out. Path filters apply to the paths of history;
+a path pairs only the files under it.
 
-Requires a git repository. File renames are not tracked across history.
+Requires a git repository. Files are followed across the renames detected
+in history: the commits of a file before it was moved count for it under
+its name at HEAD, and a move that leaves the content as it was is no
+evidence. A rename is detected by how similar the file stays, so a move
+in the commit of a heavy rewrite can be missed.
 
 Examples:
   km tc                          # default: min 3 shared commits

@@ -1303,3 +1303,227 @@ fn an_exclude_file_that_cannot_be_read_does_not_stop_the_extraction() {
     assert!(written.is_ok(), "{:?}", written.err());
     assert!(out.path().join("a.rs").is_file());
 }
+
+/// Three commits editing `a.rs` and `b.rs` together, at 1, 2 and 3
+/// million seconds.
+fn paired_edits(repo: &Repository) {
+    for i in 1..=3_i64 {
+        make_commit_at(
+            repo,
+            &[
+                (
+                    "a.rs",
+                    &format!(
+                        "fn a() {{\n    let x = {i};\n    let y = x + 1;\n    println!(\"{{y}}\");\n}}\n"
+                    ),
+                ),
+                ("b.rs", &format!("fn b() {{ let z = {i}; }}\n")),
+            ],
+            "edit both",
+            i * 1_000_000,
+        );
+    }
+}
+
+/// The commits of [`paired_edits`], then a pure move of `a.rs` to
+/// `moved.rs`. Returns the id of the last edit, before the move.
+fn repo_with_move() -> (tempfile::TempDir, Repository, git2::Oid) {
+    let (dir, repo) = create_test_repo();
+    paired_edits(&repo);
+    let last = repo.head().unwrap().peel_to_commit().unwrap().id();
+    move_at(&repo, "a.rs", "moved.rs", 4_000_000);
+    (dir, repo, last)
+}
+
+/// Stage the removal of `a.rs`, so the commit `make_commit_at` writes
+/// next holds the move of it to `moved.rs`.
+fn stage_removal_of_a(repo: &Repository) {
+    let mut index = repo.index().unwrap();
+    index.remove_path(Path::new("a.rs")).unwrap();
+    index.write().unwrap();
+}
+
+#[test]
+fn co_changes_follow_renames() {
+    let (dir, _repo, _last) = repo_with_move();
+    let git_repo = GitRepo::open(dir.path()).unwrap();
+    let history = git_repo.coupling_history(None, 30).unwrap();
+
+    assert_eq!(history.commits[Path::new("moved.rs")], 3);
+    assert_eq!(history.commits[Path::new("b.rs")], 3);
+    assert!(
+        !history.commits.contains_key(Path::new("a.rs")),
+        "the old name is no entry of its own"
+    );
+    assert_eq!(history.co_changes.len(), 3);
+    for pair in &history.co_changes {
+        assert_eq!(
+            pair.as_slice(),
+            [Path::new("b.rs"), Path::new("moved.rs")],
+            "every edit pairs the two files, under the new name"
+        );
+    }
+}
+
+#[test]
+fn co_change_history_follows_renames_in_both_directions() {
+    let (dir, _repo, _last) = repo_with_move();
+    let git_repo = GitRepo::open(dir.path()).unwrap();
+
+    for (target, other) in [("moved.rs", "b.rs"), ("b.rs", "moved.rs")] {
+        let targets: HashSet<PathBuf> = [PathBuf::from(target)].into();
+        let history = git_repo
+            .co_change_history((None, "HEAD"), None, &targets, 30)
+            .unwrap();
+        assert_eq!(history.commits[Path::new(target)], 3);
+        assert_eq!(history.shared[Path::new(target)][Path::new(other)], 3);
+        assert_eq!(history.shared[Path::new(target)].len(), 1);
+    }
+}
+
+#[test]
+fn co_changes_after_the_move_exclude_the_old_edits() {
+    let (dir, _repo, _last) = repo_with_move();
+    let git_repo = GitRepo::open(dir.path()).unwrap();
+    // The cutoff passes only the pure move, which is no evidence.
+    let history = git_repo.coupling_history(Some(3_500_000), 30).unwrap();
+    assert!(history.commits.is_empty());
+    assert!(history.co_changes.is_empty());
+}
+
+#[test]
+fn history_ending_before_the_move_uses_the_old_name() {
+    let (dir, _repo, last) = repo_with_move();
+    let git_repo = GitRepo::open(dir.path()).unwrap();
+    let targets: HashSet<PathBuf> = [PathBuf::from("a.rs")].into();
+    let history = git_repo
+        .co_change_history((None, &last.to_string()), None, &targets, 30)
+        .unwrap();
+    assert_eq!(history.commits[Path::new("a.rs")], 3);
+    assert_eq!(history.shared[Path::new("a.rs")][Path::new("b.rs")], 3);
+
+    let coupling = git_repo.coupling_history(None, 30).unwrap();
+    assert!(
+        !coupling.commits.contains_key(Path::new("a.rs")),
+        "over the whole history the edits count under the new name"
+    );
+}
+
+#[test]
+fn a_name_reused_after_a_move_is_not_the_moved_file() {
+    let (dir, repo, _last) = repo_with_move();
+    make_commit_at(&repo, &[("a.rs", "fn other() {}\n")], "new a", 5_000_000);
+
+    let git_repo = GitRepo::open(dir.path()).unwrap();
+    let history = git_repo.coupling_history(None, 30).unwrap();
+    assert_eq!(history.commits[Path::new("a.rs")], 1);
+    assert_eq!(history.commits[Path::new("moved.rs")], 3);
+}
+
+/// A repo where a sweep commit holds the pure move of `a.rs` and a filler
+/// file: 3 raw deltas, 1 file of evidence. Edits of `a.rs` and `b.rs`
+/// come before it, and one edit of `moved.rs` and `b.rs` after.
+fn repo_with_sweep() -> (tempfile::TempDir, Repository) {
+    let (dir, repo) = create_test_repo();
+    paired_edits(&repo);
+    stage_removal_of_a(&repo);
+    make_commit_at(
+        &repo,
+        &[
+            (
+                "moved.rs",
+                &fs::read_to_string(dir.path().join("a.rs")).unwrap(),
+            ),
+            ("filler0.rs", "fn f0() {}\n"),
+        ],
+        "sweep",
+        4_000_000,
+    );
+    make_commit_at(
+        &repo,
+        &[
+            (
+                "moved.rs",
+                "fn a() {\n    let x = 4;\n    let y = x + 1;\n    println!(\"{y} end\");\n}\n",
+            ),
+            ("b.rs", "fn b() { let z = 4; }\n"),
+        ],
+        "edit both",
+        5_000_000,
+    );
+    (dir, repo)
+}
+
+#[test]
+fn moves_are_learned_in_a_commit_skipped_as_a_sweep() {
+    let (dir, _repo) = repo_with_sweep();
+    let git_repo = GitRepo::open(dir.path()).unwrap();
+    // Cap of 2: the sweep (move + filler) is 3 raw deltas, over it, though
+    // the files of evidence in it are one.
+    let history = git_repo.coupling_history(None, 2).unwrap();
+    assert_eq!(
+        history.commits[Path::new("moved.rs")],
+        4,
+        "the three edits before the move count under the new name"
+    );
+    assert_eq!(history.commits[Path::new("b.rs")], 4);
+    assert!(
+        history
+            .commits
+            .keys()
+            .all(|p| !p.display().to_string().starts_with("filler")),
+        "the sweep is no evidence: {:?}",
+        history.commits.keys().collect::<Vec<_>>()
+    );
+    assert_eq!(history.co_changes.len(), 4);
+}
+
+#[test]
+fn impact_pairs_are_learned_through_a_skipped_sweep() {
+    let (dir, _repo) = repo_with_sweep();
+    let git_repo = GitRepo::open(dir.path()).unwrap();
+    let targets: HashSet<PathBuf> = [PathBuf::from("moved.rs")].into();
+    let history = git_repo
+        .co_change_history((None, "HEAD"), None, &targets, 2)
+        .unwrap();
+    assert_eq!(history.commits[Path::new("moved.rs")], 4);
+    assert_eq!(history.shared[Path::new("moved.rs")][Path::new("b.rs")], 4);
+    assert!(
+        history.shared[Path::new("moved.rs")]
+            .keys()
+            .all(|p| !p.display().to_string().starts_with("filler")),
+        "the sweep is no evidence"
+    );
+}
+
+#[test]
+fn a_rename_with_an_edit_counts_once() {
+    let (dir, repo) = create_test_repo();
+    paired_edits(&repo);
+    // Move a.rs changing one line: similar enough to read as a rename.
+    stage_removal_of_a(&repo);
+    make_commit_at(
+        &repo,
+        &[
+            (
+                "moved.rs",
+                "fn a() {\n    let x = 4;\n    let y = x + 1;\n    println!(\"{y} end\");\n}\n",
+            ),
+            ("b.rs", "fn b() { let z = 4; }\n"),
+        ],
+        "move with edit",
+        4_000_000,
+    );
+
+    let git_repo = GitRepo::open(dir.path()).unwrap();
+    let history = git_repo.coupling_history(None, 30).unwrap();
+    assert_eq!(
+        history.commits[Path::new("moved.rs")],
+        4,
+        "the rename with an edit is one more commit of the one file"
+    );
+    assert!(
+        !history.commits.contains_key(Path::new("a.rs")),
+        "no invented change under the old name"
+    );
+}

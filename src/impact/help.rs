@@ -103,7 +103,11 @@ A changed file with no history (new, or outside --since) predicts nothing
 and is listed apart. Test files are part of the analysis: a test that usually
 changes with the code is a change worth expecting.
 
-Requires a git repository. File renames are not tracked across history.
+Requires a git repository. Files are followed across the renames detected
+in history: the commits of a file before it was moved count for it under
+its name where the history ends, and a move that leaves the content as it
+was is no evidence. A rename is detected by how similar the file stays,
+so a move in the commit of a heavy rewrite can be missed.
 
 Examples:
   km impact --since-ref origin/main          # impact of the branch
