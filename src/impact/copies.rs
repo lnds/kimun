@@ -26,6 +26,11 @@ const MIN_VALUES: usize = 3;
 /// taken for a copy.
 const MIN_SHARE: f64 = 0.6;
 
+/// Fewest values a group elsewhere must share with a changed group to be
+/// taken for a copy, or all of them when the changed group holds fewer:
+/// three values out of five are met by chance in tests and fixtures.
+const MIN_SHARED: usize = 4;
+
 /// Words that, in a comment near a group, say it mirrors another.
 const MIRRORS: [&str; 7] = [
     "mirror",
@@ -252,9 +257,12 @@ fn copy_of(edit: &Edit, group: &Group, file: &Path, lines: &[&str]) -> Option<Co
 
 impl Edit {
     /// How many of the values before the change a group must hold to be
-    /// taken for a copy.
+    /// taken for a copy: `MIN_SHARE` of them, and no fewer than
+    /// `MIN_SHARED` unless they are fewer, when it must hold them all.
     pub(super) fn needed(&self) -> usize {
-        MIN_VALUES.max((self.before.len() as f64 * MIN_SHARE).ceil() as usize)
+        let held = self.before.len();
+        let share = (held as f64 * MIN_SHARE).ceil() as usize;
+        share.max(MIN_SHARED.min(held))
     }
 }
 
