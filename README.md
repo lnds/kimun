@@ -1722,33 +1722,35 @@ km docs context --max-tokens 8000   # in CI
 | Dead | the references [`km docs refs`](#km-docs-refs----dead-references-in-documentation) finds dead |
 | Commits, Changed | how often each file changed and when last, in a git repository |
 
-For Claude loads, a relative `@AGENTS.md` in prose adds that file's estimated tokens.
-For example, an 11-character bridge and a 401-character guide cost about 3 + 101 = 104 tokens.
-Run `km docs context --format json` to inspect schema version 1. Each load keeps direct
-`tokens` and `files`. It adds `imported_tokens`, `imported_files`, `effective_tokens`
-(the sum) and `import_warnings` with source, line and reason. Each relative file counts
-once per load. Shared files count separately for each directory and family.
+For Claude loads, a relative `@AGENTS.md` or `@package.json` in prose adds that file's
+estimated tokens. For example, an 11-character bridge and a 401-character guide cost about
+3 + 101 = 104 tokens. Run `km docs context --format json` to inspect schema version 1.
+Each load keeps direct `tokens` and `files`. It adds `imported_tokens`, `imported_files`,
+`effective_tokens` (the sum) and `import_warnings` with source, line and reason. Each
+repository-relative file counts once per load. Shared files count separately for each
+directory and family.
 
-Imports resolve relative to each source through four hops. Only regular UTF-8 `.md`
-files in the filtered walk qualify. Additional pages are limited to 1 MiB each.
-Use backslash for spaces. Code examples and quoted paths are ignored. Cycles, attempts
-to leave the root, depth limits and unresolved targets are reported. Missing, filtered,
-linked and unreadable imports share one reason. Direct links outside the Markdown
-inventory are skipped. This estimate excludes client preferences, conditional rules,
-personal configuration and runtime context. Other families show direct costs only.
-The scanner considers mentions after whitespace or an opening parenthesis.
-A bare name such as `@README` is ignored. JSON lists unreadable direct files and
-links it cannot follow in `unmeasured`. A direct instruction there prevents
-`--max-tokens` from passing. Short output gives counts for `unmeasured` and
-`import_warnings` (summed over loads).
-`max_effective` in short output includes imports. Limit errors name the family and directory (`.` for the root). The CI limit, `max_load` and terse
-output still use direct loads.
+Imports resolve relative to each source within the repository through four hops. Regular
+UTF-8 files kept by the filtered walk qualify (including non-Markdown files such as
+`@package.json`); nested `@` mentions are followed only inside Markdown files. Additional
+files are limited to 1 MiB each. Use backslash for spaces. Code examples, quoted paths and
+prose tokens such as `@types/node` or `@pytest.fixture` are ignored. Cycles, attempts to
+leave the repository, depth limits and unresolved imports are reported. Direct symlinks
+whose targets stay inside the repository continue to be measured; only links leaving the
+repository or unreadable direct files appear in `unmeasured`. A direct instruction in
+`unmeasured` prevents `--max-tokens` from passing. With `--with-imports`, `--max-tokens`
+checks `effective_tokens` instead and also fails if an existing in-repo import could not be
+measured. Short output gives counts for `unmeasured`, `import_warnings` (summed over loads)
+and `max_effective`. `max_load` and terse output keep using direct loads. This estimate
+excludes client preferences, conditional rules, personal configuration and runtime context.
+Other families show direct costs only.
 
 `--max-tokens N` exits with code 1 when a load goes over N tokens. Files ignored by git are not read, and `.claude/` often is; `--kind` does not apply, the exclude flags do.
 
 | Flag | Description |
 |------|-------------|
-| `--max-tokens N` | Exit with code 1 when a load goes over N tokens |
+| `--max-tokens N` | Exit with code 1 when a direct load goes over N tokens |
+| `--with-imports` | Count local Claude imports in the `--max-tokens` check (requires `--max-tokens`) |
 | `--top N` | Rows of each table (default: 20); JSON lists every entry |
 | `--format {table,json,short,terse}` | Output format (default: table). `terse` prints the tokens of the largest load |
 

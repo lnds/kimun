@@ -1722,34 +1722,36 @@ km docs context --max-tokens 8000   # en CI
 | Muertas | las referencias que [`km docs refs`](#km-docs-refs----referencias-muertas-en-la-documentación) encuentra muertas |
 | Commits, Cambio | cuántas veces cambió cada archivo y cuándo fue la última, en un repositorio git |
 
-En las cargas de Claude, una referencia relativa como `@AGENTS.md` en la prosa suma
-los tokens estimados del archivo. Un puente de 11 caracteres y una guía de 401 cuestan
-unos 3 + 101 = 104 tokens. Usa `km docs context --format json` para consultar el esquema
-versión 1. Cada carga conserva `tokens` y `files` directos y agrega `imported_tokens`,
-`imported_files`, `effective_tokens` (la suma) e `import_warnings` con origen, línea y
-motivo. Cada ruta cuenta una vez por carga, de forma independiente para cada
-directorio y familia.
+En las cargas de Claude, una referencia relativa como `@AGENTS.md` o `@package.json` en la
+prosa suma los tokens estimados del archivo. Un puente de 11 caracteres y una guía de 401
+cuestan unos 3 + 101 = 104 tokens. Usa `km docs context --format json` para consultar el
+esquema versión 1. Cada carga conserva `tokens` y `files` directos y agrega
+`imported_tokens`, `imported_files`, `effective_tokens` (la suma) e `import_warnings` con
+origen, línea y motivo. Cada ruta relativa al repositorio cuenta una vez por carga, de
+forma independiente para cada directorio y familia.
 
-Se resuelven hasta cuatro saltos desde cada archivo de origen. Solo se importan archivos
-regulares `.md` en UTF-8 incluidos en el recorrido filtrado. Las páginas adicionales
-tienen un límite de 1 MiB cada una. Escapa los espacios con barra inversa. Se ignoran
-ejemplos de código y rutas entre comillas. Se informan ciclos, salidas del árbol,
-profundidad excesiva y destinos sin resolver. Las importaciones ausentes, excluidas,
-enlazadas e ilegibles comparten motivo. Se omiten enlaces directos fuera del inventario
-Markdown. La estimación excluye preferencias, reglas condicionales, configuración
-personal y contexto dinámico. Las demás familias muestran solo costes directos.
-Se reconocen menciones tras un espacio o un paréntesis de apertura. Un nombre
-como `@README` se ignora. JSON lista archivos directos ilegibles y enlaces que
-no puede seguir en `unmeasured`. Si falta una instrucción directa, `--max-tokens`
-falla. El formato corto cuenta `unmeasured` e `import_warnings` (sumadas por carga).
-`max_effective` en formato corto incluye importaciones. Los errores de límite indican familia y directorio (`.` para la raíz). El límite de CI, `max_load`
-y el formato terse mantienen la carga directa.
+Las importaciones se resuelven desde cada archivo de origen dentro del repositorio hasta
+cuatro saltos. Califican los archivos regulares en UTF-8 aceptados por el recorrido
+filtrado (incluidos archivos no Markdown como `@package.json`); las menciones `@` anidadas
+solo se siguen dentro de archivos Markdown. Cada archivo adicional tiene un límite de
+1 MiB. Escapa los espacios con barra inversa. Se ignoran ejemplos de código, rutas entre
+comillas y menciones de prosa como `@types/node` o `@pytest.fixture`. Se informan ciclos,
+salidas del repositorio, profundidad excesiva e importaciones sin resolver. Los enlaces
+directos cuyo destino sigue dentro del repositorio continúan midiéndose; solo los enlaces
+que salen del repositorio o archivos directos ilegibles aparecen en `unmeasured`. Si falta
+una instrucción directa, `--max-tokens` falla. Con `--with-imports`, `--max-tokens`
+comprueba `effective_tokens` y también falla si una importación existente dentro del
+repositorio no pudo medirse. El formato corto cuenta `unmeasured`, `import_warnings`
+(sumadas por carga) y `max_effective`. `max_load` y el formato terse mantienen la carga
+directa. La estimación excluye preferencias, reglas condicionales, configuración personal y
+contexto dinámico. Las demás familias muestran solo costes directos.
 
 `--max-tokens N` termina con código 1 cuando una carga pasa de N tokens. Los archivos ignorados por git no se leen, y `.claude/` suele estarlo; `--kind` no aplica, los flags de exclusión sí.
 
 | Flag | Descripción |
 |------|-------------|
-| `--max-tokens N` | Termina con código 1 cuando una carga pasa de N tokens |
+| `--max-tokens N` | Termina con código 1 cuando una carga directa pasa de N tokens |
+| `--with-imports` | Cuenta las importaciones locales de Claude en `--max-tokens` (requiere `--max-tokens`) |
 | `--top N` | Filas de cada tabla (por defecto: 20); el JSON lista todas las entradas |
 | `--format {table,json,short,terse}` | Formato de salida (por defecto: table). `terse` imprime los tokens de la carga mayor |
 

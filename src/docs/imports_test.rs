@@ -3,10 +3,17 @@ use super::*;
 fn expand(pages: &[(&str, &str)]) -> Expansion {
     let mut catalog = Catalog::default();
     for (file, text) in pages {
-        catalog.include(Path::new(file));
-        catalog.instruction(Path::new(file), text);
+        if *file == "CLAUDE.md" {
+            catalog.include(Path::new(file));
+            catalog.instruction(Path::new(file), text);
+        } else {
+            catalog.seed(Path::new(file), text);
+        }
     }
-    catalog.expand(Path::new("."), vec!["CLAUDE.md".into()])
+    catalog.expand(
+        Path::new("__in_memory_test_root__"),
+        vec!["CLAUDE.md".into()],
+    )
 }
 
 #[test]
@@ -94,4 +101,36 @@ fn prose_can_enclose_a_mention_in_parentheses() {
     ]);
     assert_eq!(result.imported_tokens, 2);
     assert!(result.import_warnings.is_empty());
+}
+
+#[test]
+fn prose_tokens_do_not_warn_at_any_depth() {
+    let prose = "Use @types/node, @pytest.fixture, @/components/Button, \
+                 @https://example.com/guide.md and @std::path.";
+    let result = expand(&[
+        ("CLAUDE.md", &format!("{prose}\n@a.md")),
+        ("a.md", "@b.md"),
+        ("b.md", "@c.md"),
+        ("c.md", "@d.md"),
+        ("d.md", prose),
+    ]);
+    assert_eq!(result.imported_files.len(), 4);
+    assert!(result.import_warnings.is_empty(), "{result:?}");
+}
+
+#[test]
+fn non_markdown_files_are_measured_without_scanning_nested_mentions() {
+    let result = expand(&[
+        ("CLAUDE.md", "@package.json"),
+        (
+            "package.json",
+            r#"{"dependencies":{"@types/node":"^20","@missing.md":"1.0"}}"#,
+        ),
+    ]);
+    assert_eq!(
+        result.imported_files,
+        [PathBuf::from("package.json")].into()
+    );
+    assert!(result.imported_tokens > 0);
+    assert!(result.import_warnings.is_empty(), "{result:?}");
 }

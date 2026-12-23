@@ -1,4 +1,4 @@
-//! Inventory the walk once. Imports can only refer to regular Markdown files it kept.
+//! Inventory the walk once. Imports can only refer to regular files the walk kept.
 use super::{
     context::{Load, Repeated, Role},
     imports::Catalog,
@@ -37,14 +37,14 @@ pub struct ContextReport {
     pub repeated: Vec<Repeated>,
 }
 
-fn inventory(cfg: &WalkConfig<'_>, catalog: &mut Catalog) -> Vec<(PathBuf, Role)> {
+fn inventory(cfg: &WalkConfig<'_>, prefix: &Path, catalog: &mut Catalog) -> Vec<(PathBuf, Role)> {
     crate::walk::walk(cfg.path, cfg.exclude_tests(), cfg.filter)
         .flatten()
         .filter_map(|entry| {
             let path = entry.path();
             let relative = path.strip_prefix(cfg.path).ok()?;
             if entry.file_type()?.is_file() {
-                catalog.include(relative);
+                catalog.include(&prefix.join(relative));
             }
             let role = super::context::role(relative)?;
             (path.is_symlink() || path.is_file()).then(|| (path.to_owned(), role))
@@ -52,27 +52,44 @@ fn inventory(cfg: &WalkConfig<'_>, catalog: &mut Catalog) -> Vec<(PathBuf, Role)
         .collect()
 }
 
-fn read_context(
-    path: &Path,
-    base: &Path,
-    catalog: &Catalog,
-) -> Result<(PathBuf, String), &'static str> {
-    let full = path.canonicalize().map_err(|_| "unreadable")?;
-    let source = full.strip_prefix(base).map_err(|_| "outside-root")?;
-    if path.is_symlink() && !catalog.contains(source) {
-        return Err("outside-inventory");
+/// Add regular files from the rest of the repository outside `base` so Claude
+/// imports like `@../../AGENTS.md` resolve from a subdirectory analysis.
+/// Entries under `base` were already filtered with walk-root-anchored globs.
+fn include_repository(cfg: &WalkConfig<'_>, root: &Path, base: &Path, catalog: &mut Catalog) {
+    let filter = cfg.filter.without_globs();
+    for entry in crate::walk::walk(root, cfg.exclude_tests(), &filter).flatten() {
+        let path = entry.path();
+        if path.starts_with(base) {
+            continue;
+        }
+        if entry.file_type().is_some_and(|ft| ft.is_file())
+            && let Ok(relative) = path.strip_prefix(root)
+        {
+            catalog.include(relative);
+        }
     }
+}
+
+fn read_context(path: &Path, root: &Path) -> Result<(PathBuf, String), &'static str> {
+    let full = path.canonicalize().map_err(|_| "unreadable")?;
+    full.strip_prefix(root).map_err(|_| "outside-root")?;
     let text = std::fs::read_to_string(&full).map_err(|_| "unreadable")?;
     Ok((full, text))
 }
 
 pub(super) fn collect(cfg: &WalkConfig<'_>) -> Result<ContextReport, Box<dyn Error>> {
-    let root = super::repository_root(cfg.path)?;
+    let base = cfg.path.canonicalize()?;
+    let discovered = super::repository_root(cfg.path)?;
+    let root = if base.starts_with(&discovered) {
+        discovered
+    } else {
+        base.clone()
+    };
+    let prefix = base.strip_prefix(&root).unwrap_or(Path::new(""));
     let repository = super::repository(&root);
     let history = GitRepo::open(&root)
         .ok()
         .and_then(|git| git.commits_by_file().ok());
-    let base = cfg.path.canonicalize()?;
     let mut catalog = Catalog::default();
     let mut files = Vec::new();
     let mut unmeasured = Vec::new();
@@ -81,9 +98,9 @@ pub(super) fn collect(cfg: &WalkConfig<'_>) -> Result<ContextReport, Box<dyn Err
     let mut sources = Vec::new();
     let mut read = HashSet::new();
     let mut unique = Vec::new();
-    for (path, role) in inventory(cfg, &mut catalog) {
+    for (path, role) in inventory(cfg, prefix, &mut catalog) {
         let relative = path.strip_prefix(cfg.path)?;
-        let (full, text) = match read_context(&path, &base, &catalog) {
+        let (full, text) = match read_context(&path, &root) {
             Ok(read) => read,
             Err(reason) => {
                 unmeasured.push(Unmeasured {
@@ -100,14 +117,12 @@ pub(super) fn collect(cfg: &WalkConfig<'_>) -> Result<ContextReport, Box<dyn Err
             unique.push(files.len());
         }
         let tokens = super::context::tokens(&text);
-        let source = full.strip_prefix(&base)?;
+        let source = full.strip_prefix(&root)?;
         sources.push(source.to_owned());
         if role == Role::Instructions {
             catalog.instruction(source, &text);
         }
-        let commits = history
-            .as_ref()
-            .map(|h| h.get(full.strip_prefix(&root).unwrap_or(&full)));
+        let commits = history.as_ref().map(|h| h.get(source));
         files.push(ContextFile {
             path: path.clone(),
             role,
@@ -120,7 +135,7 @@ pub(super) fn collect(cfg: &WalkConfig<'_>) -> Result<ContextReport, Box<dyn Err
         roles.push((relative.to_path_buf(), role, tokens));
         texts.push(text);
     }
-    let loads = expanded_loads(&mut catalog, &base, &roles, &sources);
+    let loads = expanded_loads(cfg, &mut catalog, &root, &base, &roles, &sources);
     Ok(ContextReport {
         unmeasured,
         loads,
@@ -130,15 +145,20 @@ pub(super) fn collect(cfg: &WalkConfig<'_>) -> Result<ContextReport, Box<dyn Err
 }
 
 fn expanded_loads(
+    cfg: &WalkConfig<'_>,
     catalog: &mut Catalog,
+    root: &Path,
     base: &Path,
     roles: &[(PathBuf, Role, usize)],
     sources: &[PathBuf],
 ) -> Vec<Load> {
     let mut loads = super::context::loads(roles);
+    if base != root && loads.iter().any(|load| load.family == "claude") {
+        include_repository(cfg, root, base, catalog);
+    }
     for load in loads.iter_mut().filter(|load| load.family == "claude") {
         let direct = load.files.iter().map(|&i| sources[i].clone()).collect();
-        load.expansion = catalog.expand(base, direct);
+        load.expansion = catalog.expand(root, direct);
     }
     loads
 }

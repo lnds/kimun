@@ -37,6 +37,7 @@ pub fn run(
     output: OutputMode,
     top: Option<usize>,
     max_tokens: Option<usize>,
+    with_imports: bool,
 ) -> Result<(), Box<dyn Error>> {
     let report = collect(cfg)?;
     match output {
@@ -55,31 +56,68 @@ pub fn run(
             file.reason
         );
     }
-    if max_tokens.is_some()
-        && report
-            .unmeasured
-            .iter()
-            .any(|f| f.role == Role::Instructions)
+    match max_tokens {
+        Some(max) => check_budget(&report, max, with_imports),
+        None => Ok(()),
+    }
+}
+
+fn check_budget(
+    report: &ContextReport,
+    max: usize,
+    with_imports: bool,
+) -> Result<(), Box<dyn Error>> {
+    if report
+        .unmeasured
+        .iter()
+        .any(|f| f.role == Role::Instructions)
     {
         return Err("cannot check --max-tokens: a direct instruction was not measured".into());
     }
+    if with_imports {
+        check_unmeasured_imports(report)?;
+    }
+    let kind = if with_imports { "estimated" } else { "direct" };
     let over: Vec<String> = report
         .loads
         .iter()
-        .filter(|l| max_tokens.is_some_and(|max| l.tokens > max))
-        .map(|l| {
-            format!(
-                "{} [{}] ({} direct tokens)",
-                directory(l),
-                l.family,
-                l.tokens
-            )
+        .filter_map(|l| {
+            let count = load_tokens(l, with_imports);
+            (count > max)
+                .then(|| format!("{} [{}] ({count} {kind} tokens)", directory(l), l.family))
         })
         .collect();
-    match over.is_empty() {
-        true => Ok(()),
-        false => Err(format!("loads over --max-tokens: {}", over.join(", ")).into()),
+    if over.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("loads over --max-tokens: {}", over.join(", ")).into())
     }
+}
+
+fn load_tokens(load: &Load, with_imports: bool) -> usize {
+    if with_imports {
+        load.tokens + load.expansion.imported_tokens
+    } else {
+        load.tokens
+    }
+}
+
+fn check_unmeasured_imports(report: &ContextReport) -> Result<(), Box<dyn Error>> {
+    let missing: std::collections::BTreeSet<String> = report
+        .loads
+        .iter()
+        .flat_map(|l| &l.expansion.unmeasured_imports)
+        .map(|w| format!("{}:{} ({})", w.file.display(), w.line, w.reason))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let list: Vec<String> = missing.into_iter().collect();
+    Err(format!(
+        "cannot check --max-tokens --with-imports: an existing import was not measured ({})",
+        list.join(", ")
+    )
+    .into())
 }
 
 fn directory(load: &Load) -> String {
@@ -141,7 +179,7 @@ pub fn print_report(report: &ContextReport, top: Option<usize>) {
         })
         .collect();
     table(
-        "Estimated loads — local Markdown imports for Claude only",
+        "Estimated loads — local imports for Claude only",
         [
             "Directory",
             "Agent",
