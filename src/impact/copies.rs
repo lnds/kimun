@@ -26,6 +26,11 @@ const MIN_VALUES: usize = 3;
 /// taken for a copy.
 const MIN_SHARE: f64 = 0.6;
 
+/// Fewest values a group elsewhere must share with a changed group to be
+/// taken for a copy, or all of them when the changed group holds fewer:
+/// three values out of five are met by chance in tests and fixtures.
+const MIN_SHARED: usize = 4;
+
 /// Words that, in a comment near a group, say it mirrors another.
 const MIRRORS: [&str; 7] = [
     "mirror",
@@ -79,6 +84,13 @@ fn comment_lines(path: &Path, text: &str) -> Vec<bool> {
         .collect()
 }
 
+impl Group {
+    /// Whether a change at `line` falls on the group or right below it.
+    fn holds(&self, line: usize) -> bool {
+        (self.first..=self.last + 1).contains(&line)
+    }
+}
+
 /// The groups of values of a text, in order. Lines are numbered from 1.
 /// A comment holds no values: a number or a word written in one is prose,
 /// not part of a list. A file in no language km knows is read whole.
@@ -130,6 +142,29 @@ fn values_of(lines: &[String]) -> BTreeSet<String> {
     lines.iter().flat_map(|l| literals(l)).collect()
 }
 
+/// The values `change` took out of the file, each with where its line sits
+/// in `head`, in the order of the lines.
+fn taken_at(change: &FileDiffStat, head: &str, taken: &BTreeSet<String>) -> Vec<(usize, String)> {
+    change
+        .removed_in(head)
+        .into_iter()
+        .zip(&change.removed)
+        .flat_map(|(at, line)| literals(line).into_iter().map(move |v| (at, v)))
+        .filter(|(_, v)| taken.contains(v))
+        .collect()
+}
+
+/// What the change took out where `group` stands, not anywhere in the
+/// file: a value deleted from another group is no part of it.
+fn dropped_from(gone: &[(usize, String)], group: &Group) -> BTreeSet<String> {
+    let from = gone.partition_point(|(at, _)| *at < group.first);
+    let near = gone[from..].iter().take_while(|(at, _)| group.holds(*at));
+    near.map(|(_, v)| v)
+        .filter(|v| !group.values.contains(*v))
+        .cloned()
+        .collect()
+}
+
 /// The groups of values `change` modifies in `head`, the file after it,
 /// each with its values before and after. A group too small to be told
 /// apart by its values is left out.
@@ -142,14 +177,15 @@ pub fn edits(change: &FileDiffStat, head: &str) -> Vec<Edit> {
         return Vec::new();
     }
     let touched = change.lines_in(head);
+    let gone = taken_at(change, head, &taken);
     let names = names_of(&change.path, head);
     groups(&change.path, head)
         .into_iter()
-        .filter(|g| touched.iter().any(|&l| (g.first..=g.last + 1).contains(&l)))
+        .filter(|g| touched.iter().any(|&l| g.holds(l)))
         .filter_map(|g| {
             let added: BTreeSet<String> = brought.intersection(&g.values).cloned().collect();
             let mut before: BTreeSet<String> = g.values.difference(&added).cloned().collect();
-            let dropped: BTreeSet<String> = taken.difference(&g.values).cloned().collect();
+            let dropped = dropped_from(&gone, &g);
             before.extend(dropped.iter().cloned());
             let changed = !added.is_empty() || !dropped.is_empty();
             (changed && before.len() >= MIN_VALUES).then(|| Edit {
@@ -221,9 +257,12 @@ fn copy_of(edit: &Edit, group: &Group, file: &Path, lines: &[&str]) -> Option<Co
 
 impl Edit {
     /// How many of the values before the change a group must hold to be
-    /// taken for a copy.
+    /// taken for a copy: `MIN_SHARE` of them, and no fewer than
+    /// `MIN_SHARED` unless they are fewer, when it must hold them all.
     pub(super) fn needed(&self) -> usize {
-        MIN_VALUES.max((self.before.len() as f64 * MIN_SHARE).ceil() as usize)
+        let held = self.before.len();
+        let share = (held as f64 * MIN_SHARE).ceil() as usize;
+        share.max(MIN_SHARED.min(held))
     }
 }
 
