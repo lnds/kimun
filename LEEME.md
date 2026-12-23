@@ -147,6 +147,7 @@ Opciones:
 | `--show-all` | Muestra todos los grupos de duplicados (por defecto: los 20 primeros) |
 | `--min-lines N` | Mínimo de líneas para un bloque duplicado (por defecto: 6) |
 | `--include-tests` | Incluye los tests, ejemplos y benchmarks en el análisis (excluidos por defecto) |
+| `--include-imports` | Cuenta las [declaraciones de import](#declaraciones-de-import) como código duplicado (se omiten por defecto) |
 | `--max-duplicates N` | Termina con código 1 si los grupos de duplicados superan este límite (`--max-duplicates 0` falla con cualquier duplicado) |
 | `--max-dup-ratio PERCENT` | Termina con código 1 si la proporción de líneas duplicadas supera este porcentaje (p. ej. `--max-dup-ratio 5.0`) |
 | `--fail-on-increase REF` | Termina con código 1 si la proporción de duplicación actual es mayor que en la ref de git indicada (p. ej. `origin/main`). Evita que la deuda crezca en silencio en CI. La ref se lee con las mismas reglas que el árbol de trabajo: [submódulos](#submódulos) y [`.gitignore`](#gitignore) |
@@ -202,6 +203,20 @@ Ejemplo de salida detallada (`--report`):
        ...
 ────────────────────────────────────────────────────────────────────
 ```
+
+#### Declaraciones de import
+
+Los archivos que necesitan los mismos módulos escriben las mismas líneas sin repetir lógica alguna, así que la detección de duplicados deja fuera las declaraciones de import, en todas las líneas que ocupen:
+
+| Lenguaje | Se omite |
+|----------|----------|
+| Go | líneas `import` y bloques `import (…)` |
+| Rust | `use` y `extern crate`, incluido `pub use` |
+| Java, Kotlin | `import` |
+| Python | `import` y `from … import` |
+| JavaScript, TypeScript | declaraciones `import`, no la expresión `import()` ni `export … from` |
+
+Esas líneas no cuentan como duplicadas ni entran en el total de líneas de código de la proporción de duplicación. Los imports de otros lenguajes se siguen leyendo. Esto vale en todos los lugares donde se mide duplicación: `dups`, `score`, `report` e `init`. `--include-imports`, en `dups`, `score` y `score diff`, las lee como cualquier otra línea.
 
 #### Patrones de test excluidos
 
@@ -1502,6 +1517,7 @@ Opciones:
 | `--include-tests` | Incluye los tests, ejemplos y benchmarks en el análisis (excluidos por defecto) |
 | `--bottom N` | Cantidad de peores archivos que se muestran en "needs attention" (por defecto: 10) |
 | `--min-lines N` | Mínimo de líneas para un bloque duplicado (por defecto: 6) |
+| `--include-imports` | Cuenta las [declaraciones de import](#declaraciones-de-import) como código duplicado (se omiten por defecto) |
 
 Ejemplo de salida:
 
@@ -1572,6 +1588,7 @@ Opciones:
 | `--format {table,json,short,terse}` | Formato de salida (por defecto: table) |
 | `--bottom N` | Cantidad de peores archivos que se muestran (por defecto: 10) |
 | `--min-lines N` | Mínimo de líneas para un bloque duplicado (por defecto: 6) |
+| `--include-imports` | Cuenta las [declaraciones de import](#declaraciones-de-import) como código duplicado (se omiten por defecto) |
 
 ### `km map` -- Diagrama de círculos del código
 

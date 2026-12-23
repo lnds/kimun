@@ -1,19 +1,22 @@
 //! Duplicate code detection module.
 //!
 //! Finds repeated code blocks across files using content-hash based matching.
-//! Normalizes lines (strips whitespace, filters non-code) before comparison,
-//! optionally excluding inline `#[cfg(test)]` blocks. The detection algorithm
+//! Normalizes lines (strips whitespace, filters non-code and import
+//! declarations) before comparison, optionally excluding inline
+//! `#[cfg(test)]` blocks. The detection algorithm
 //! uses a sliding-window fingerprint to identify identical code sequences,
 //! then groups them by severity (Critical for 3+ occurrences, Tolerable for 2).
 pub(crate) mod detector;
 pub(crate) mod report;
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::error::Error;
 use std::path::Path;
 
 use crate::at_ref::RefTree;
 use crate::git::GitRepo;
+use crate::imports::without_imports;
 use crate::lang::counter::LineKind;
 use crate::lang::language::LanguageSpec;
 use crate::util::read_and_classify;
@@ -24,8 +27,19 @@ use report::{
     print_terse,
 };
 
-/// Normalize pre-read content (avoids re-reading the file).
-pub(crate) fn normalize_content(lines: &[String], kinds: &[LineKind]) -> Vec<NormalizedLine> {
+/// Normalize pre-read content (avoids re-reading the file). Import
+/// declarations are left out unless `include_imports`.
+pub(crate) fn normalize_content(
+    lines: &[String],
+    kinds: &[LineKind],
+    spec: &LanguageSpec,
+    include_imports: bool,
+) -> Vec<NormalizedLine> {
+    let kinds = if include_imports {
+        Cow::Borrowed(kinds)
+    } else {
+        Cow::Owned(without_imports(lines, kinds, spec))
+    };
     lines
         .iter()
         .zip(kinds.iter())
@@ -44,6 +58,7 @@ pub(crate) fn normalize_file(
     path: &Path,
     spec: &LanguageSpec,
     exclude_tests: bool,
+    include_imports: bool,
 ) -> Result<Option<NormalizedFile>, Box<dyn Error>> {
     let (lines, kinds) = match read_and_classify(path, spec, exclude_tests)? {
         Some(v) => v,
@@ -52,7 +67,7 @@ pub(crate) fn normalize_file(
 
     Ok(Some(NormalizedFile {
         path: path.to_path_buf(),
-        lines: normalize_content(&lines, &kinds),
+        lines: normalize_content(&lines, &kinds, spec, include_imports),
     }))
 }
 
@@ -63,7 +78,7 @@ pub(crate) fn compute_metrics(cfg: &WalkConfig<'_>, min_lines: usize) -> Duplica
     let mut total_code_lines: usize = 0;
 
     for (file_path, spec) in cfg.code_files() {
-        match normalize_file(&file_path, spec, exclude_tests) {
+        match normalize_file(&file_path, spec, exclude_tests, cfg.include_imports) {
             Ok(Some(nf)) => {
                 total_code_lines += nf.lines.len();
                 files.push(nf);
@@ -124,10 +139,17 @@ fn check_no_increase(
 ) -> Result<(), Box<dyn Error>> {
     let repo = GitRepo::open(cfg.path)?;
     let at_ref = RefTree::write(&repo, cfg, git_ref)?;
-    let ref_cfg = WalkConfig::new(&at_ref.path, cfg.include_tests, &at_ref.ref_filter);
+    let ref_cfg = WalkConfig {
+        path: &at_ref.path,
+        filter: &at_ref.ref_filter,
+        ..*cfg
+    };
     let before_ratio = duplication_ratio(&compute_metrics(&ref_cfg, min_lines));
     let after_ratio = if at_ref.left_out {
-        let cfg = WalkConfig::new(cfg.path, cfg.include_tests, &at_ref.filter);
+        let cfg = WalkConfig {
+            filter: &at_ref.filter,
+            ..*cfg
+        };
         duplication_ratio(&compute_metrics(&cfg, min_lines))
     } else {
         duplication_ratio(metrics)
@@ -203,7 +225,7 @@ pub fn run(
     let mut total_code_lines: usize = 0;
 
     for (file_path, spec) in cfg.code_files() {
-        match normalize_file(&file_path, spec, exclude_tests) {
+        match normalize_file(&file_path, spec, exclude_tests, cfg.include_imports) {
             Ok(Some(nf)) => {
                 total_code_lines += nf.lines.len();
                 files.push(nf);

@@ -147,6 +147,7 @@ Options:
 | `--show-all` | Show all duplicate groups (default: top 20) |
 | `--min-lines N` | Minimum lines for a duplicate block (default: 6) |
 | `--include-tests` | Include tests, examples and benchmarks in analysis (excluded by default) |
+| `--include-imports` | Count [import declarations](#import-declarations) as duplicate code (left out by default) |
 | `--max-duplicates N` | Exit with code 1 if duplicate groups exceed this limit (`--max-duplicates 0` fails on any duplicate) |
 | `--max-dup-ratio PERCENT` | Exit with code 1 if the duplicated-lines ratio exceeds this percentage (e.g. `--max-dup-ratio 5.0`) |
 | `--fail-on-increase REF` | Exit with code 1 if the current duplication ratio is higher than at the given git ref (e.g. `origin/main`). Prevents debt from growing silently in CI. The ref is read by the same rules as the working tree: [submodules](#submodules) and [`.gitignore`](#gitignore) |
@@ -202,6 +203,20 @@ Example detailed output (`--report`):
        ...
 ────────────────────────────────────────────────────────────────────
 ```
+
+#### Import declarations
+
+Files that need the same modules write the same lines without repeating any logic, so duplicate detection leaves import declarations out, over all the lines they take:
+
+| Language | Left out |
+|----------|----------|
+| Go | `import` lines and `import (…)` blocks |
+| Rust | `use` and `extern crate`, `pub use` included |
+| Java, Kotlin | `import` |
+| Python | `import` and `from … import` |
+| JavaScript, TypeScript | `import` declarations, not the `import()` expression nor `export … from` |
+
+Those lines count neither as duplicated nor in the total code lines of the duplication ratio. Imports of other languages are still read. This applies wherever duplication is measured: `dups`, `score`, `report` and `init`. `--include-imports`, on `dups`, `score` and `score diff`, reads them as any other line.
 
 #### Excluded test patterns
 
@@ -1502,6 +1517,7 @@ Options:
 | `--include-tests` | Include tests, examples and benchmarks in analysis (excluded by default) |
 | `--bottom N` | Number of worst files to show in "needs attention" (default: 10) |
 | `--min-lines N` | Minimum lines for a duplicate block (default: 6) |
+| `--include-imports` | Count [import declarations](#import-declarations) as duplicate code (left out by default) |
 
 Example output:
 
@@ -1572,6 +1588,7 @@ Options:
 | `--format {table,json,short,terse}` | Output format (default: table) |
 | `--bottom N` | Number of worst files to show (default: 10) |
 | `--min-lines N` | Minimum lines for a duplicate block (default: 6) |
+| `--include-imports` | Count [import declarations](#import-declarations) as duplicate code (left out by default) |
 
 ### `km map` -- Enclosure diagram of the code
 

@@ -67,7 +67,7 @@ pub fn analyze_file_for_report(
     // production code.
     let kinds = production_kinds(&lines, kinds, spec, exclude_tests);
 
-    let dup_normalized = crate::dups::normalize_content(&lines, &kinds);
+    let dup_normalized = crate::dups::normalize_content(&lines, &kinds, spec, false);
 
     let indent = indent::analyzer::analyze(&lines, &kinds, 4).map(|m| IndentEntry {
         path: crate::report_helpers::shown(file_path),
