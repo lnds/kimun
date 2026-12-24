@@ -113,7 +113,8 @@ Measured:
 No model is called. Files ignored by git are not read: .claude/ often is.
 
 --max-tokens N fails when a direct load goes over N tokens.
-Add --with-imports to check estimated loads instead.
+Add --with-imports to check estimated loads instead (also fails if an existing
+in-repo import could not be measured).
 
 Examples:
   km docs context

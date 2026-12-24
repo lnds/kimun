@@ -54,10 +54,10 @@ fn inventory(cfg: &WalkConfig<'_>, prefix: &Path, catalog: &mut Catalog) -> Vec<
 
 /// Add regular files from the rest of the repository outside `base` so Claude
 /// imports like `@../../AGENTS.md` resolve from a subdirectory analysis.
-/// Entries under `base` were already filtered with walk-root-anchored globs.
+/// Entries under `base` are already filtered relative to `cfg.path`; entries
+/// outside `base` are filtered relative to `root`.
 fn include_repository(cfg: &WalkConfig<'_>, root: &Path, base: &Path, catalog: &mut Catalog) {
-    let filter = cfg.filter.without_globs();
-    for entry in crate::walk::walk(root, cfg.exclude_tests(), &filter).flatten() {
+    for entry in crate::walk::walk(root, cfg.exclude_tests(), cfg.filter).flatten() {
         let path = entry.path();
         if path.starts_with(base) {
             continue;
