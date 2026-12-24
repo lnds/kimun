@@ -1198,6 +1198,28 @@ Un import que tiene la forma de un archivo del proyecto pero no resuelve a ningu
 
 El JSON lista las aristas en `edges`, cada una como `{"from", "to", "kind"}`, con `kind` igual a `load`, `compile`, `deferred` o `type`: las que salen de los archivos listados, así que `--top` y `--cycles-only` las acotan igual que a `files`.
 
+`--check FILE` convierte el grafo en una puerta de política en vez de un listado:
+
+```bash
+km deps --check boundaries.toml
+```
+
+El archivo TOML nombra reglas `[[forbid]]`, y el comando falla cuando el grafo muestra una dependencia prohibida. Cada regla tiene un `name` único, un glob `from` y un glob `to` sobre las rutas del grafo — relativas al directorio analizado y escritas con `/`; `*` no cruza componentes de ruta, `**` sí — y un `transitive` opcional (por defecto false).
+
+Sin `transitive`, cada arista de un archivo `from` a uno `to` es una infracción. Con él, un archivo `from` que llega a un archivo `to` — directamente o por una cadena más larga — lo es, y se informa la cadena más corta. Solo se comprueban las aristas internas resueltas, incluidas las `type` y `deferred`, ya que siguen siendo acoplamiento; lo que los extractores no pueden resolver se cuenta, no se comprueba.
+
+Las opciones de exclusión y `--include-tests` se aplican como siempre, así que un selector que no coincide con ningún archivo del grafo es un error, no un pase: una política no puede comprobar lo que el recorrido deja fuera. La tabla lista cada infracción bajo su regla como una cadena de `archivo -[tipo]-> archivo`, el JSON las pone en `violations` junto a `unresolved_count` y `unsupported`, el formato corto las cuenta (`deps violations:N unresolved:M unsupported:K`) y el terse imprime solo el número. Una ejecución limpia sale con 0 y las infracciones con 1.
+
+Un ejemplo de política:
+
+```toml
+[[forbid]]
+name = "no-domain-to-infra"
+from = "src/domain/**"
+to = "src/infra/**"
+transitive = true
+```
+
 Notas sobre Elixir:
 
 - Las dependencias son entre módulos, y la mayoría no necesita import, así que cada nombre de módulo en el código cuenta como una referencia: llamadas, structs, `use`, `import`, `require`, `@behaviour`, `defimpl`. Los comentarios, strings, heredocs y sigils se apartan primero, así que un doctest no es una dependencia.
@@ -1308,6 +1330,7 @@ Notas sobre Kaikai:
 | `--depth N` | Niveles de directorios que la matriz muestra expandidos (por defecto: 1) |
 | `--focus DIR` | Expande solo este directorio de la matriz y los que están sobre él |
 | `--html FILE` | Escribe la matriz como una página HTML interactiva en este archivo |
+| `--check FILE` | Comprueba el grafo contra un archivo TOML de dependencias prohibidas en vez de listarlo; falla si hay infracciones |
 
 Ejemplo de salida:
 
