@@ -1726,16 +1726,20 @@ For Claude loads, a relative `@AGENTS.md` or `@package.json` in prose adds that 
 estimated tokens. For example, an 11-character bridge and a 401-character guide cost about
 3 + 101 = 104 tokens. Run `km docs context --format json` to inspect schema version 1.
 Each load keeps direct `tokens` and `files`. It adds `imported_tokens`, `imported_files`,
-`effective_tokens` (the sum) and `import_warnings` with source, line and reason. Each
+`effective_tokens` (the sum) and `import_warnings` with source, line, import and reason. Each
 repository-relative file counts once per load. Shared files count separately for each
 directory and family.
 
 Imports resolve relative to each source within the repository through four hops. Regular
 UTF-8 files kept by the filtered walk qualify (including non-Markdown files such as
 `@package.json`); nested `@` mentions are followed only inside Markdown files. Additional
-files are limited to 1 MiB each. Use backslash for spaces. Code examples, quoted paths and
+files are limited to 1 MiB each (`too-large`); binary or non-UTF-8 files are reported as
+`unreadable`. Use backslash for spaces. Code examples, quoted paths and
 prose tokens such as `@types/node` or `@pytest.fixture` are ignored. Cycles, attempts to
-leave the repository, depth limits and unresolved imports are reported. Direct symlinks
+leave the repository, depth limits and unresolved imports are reported. When analyzing a
+subdirectory, `--exclude` patterns match relative to that directory inside it and relative
+to the repository root for imported files outside it; excluding an imported file causes
+`--with-imports` to fail as unmeasured. Direct symlinks
 whose targets stay inside the repository continue to be measured; only links leaving the
 repository or unreadable direct files appear in `unmeasured`. A direct instruction in
 `unmeasured` prevents `--max-tokens` from passing. With `--with-imports`, `--max-tokens`
