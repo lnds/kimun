@@ -445,7 +445,7 @@ pub fn weighted_mean(
             weight_sum += w;
         }
     }
-    (weight_sum > 0).then(|| weighted_sum / weight_sum as f64)
+    (weight_sum > 0).then_some(weighted_sum / weight_sum as f64)
 }
 
 #[cfg(test)]
