@@ -1,3 +1,9 @@
+## Unreleased
+
+### Notes
+
+- `km docs context --agent codex --from DIR` shows which project instructions fit in the byte budget from the root down to DIR, taking `AGENTS.override.md` before `AGENTS.md` at each level.
+
 ## v0.54.0 (2026-12-20)
 
 ### Notes

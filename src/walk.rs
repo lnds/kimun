@@ -533,6 +533,17 @@ pub fn collect_analysis<T>(
 /// Entries come by name, whatever order the file system keeps: what is
 /// counted once among copies (duplicated lines) is the same on every system.
 pub(crate) fn walk(path: &Path, exclude_tests: bool, filter: &ExcludeFilter) -> ignore::Walk {
+    walk_where(path, exclude_tests, filter, |_| true)
+}
+
+/// Narrow the normal walk before descending into unrelated directories.
+/// A predicate can only remove entries, never bypass the project's filters.
+pub(crate) fn walk_where(
+    path: &Path,
+    exclude_tests: bool,
+    filter: &ExcludeFilter,
+    include: impl Fn(&ignore::DirEntry) -> bool + Send + Sync + 'static,
+) -> ignore::Walk {
     let filter = filter.clone();
     let root = Root::of(path);
     let honor = filter.honors_gitignore();
@@ -548,7 +559,9 @@ pub(crate) fn walk(path: &Path, exclude_tests: bool, filter: &ExcludeFilter) -> 
         builder.current_dir(base);
     }
     builder
-        .filter_entry(move |entry| keeps_entry(entry, &root, exclude_tests, &filter))
+        .filter_entry(move |entry| {
+            include(entry) && keeps_entry(entry, &root, exclude_tests, &filter)
+        })
         .build()
 }
 
