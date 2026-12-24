@@ -163,9 +163,9 @@ fn context_measures_the_files_of_agents_and_fails_over_max_tokens() {
     let filter = docs_filter();
     let cfg = WalkConfig::new(dir.path(), true, &filter);
     for output in [OutputMode::Table, OutputMode::Json, OutputMode::Short] {
-        context_report::run(&cfg, output, None, None).unwrap();
+        context_report::run(&cfg, output, None, None, false).unwrap();
     }
-    context_report::run(&cfg, OutputMode::Terse, None, Some(1000)).unwrap();
-    let err = context_report::run(&cfg, OutputMode::Terse, None, Some(100)).unwrap_err();
+    context_report::run(&cfg, OutputMode::Terse, None, Some(1000), false).unwrap();
+    let err = context_report::run(&cfg, OutputMode::Terse, None, Some(100), false).unwrap_err();
     assert!(err.to_string().contains("apps/web"), "{err}");
 }

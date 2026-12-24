@@ -33,10 +33,14 @@ pub enum DocsCommands {
         #[arg(long)]
         top: Option<usize>,
 
-        /// Exit with code 1 when what an agent reads in a directory goes
-        /// over N tokens (for CI)
+        /// Exit with code 1 when a load exceeds N tokens (for CI); checks
+        /// direct loads unless --with-imports is given
         #[arg(long, value_name = "N")]
         max_tokens: Option<usize>,
+
+        /// Count local Claude imports in the --max-tokens budget check
+        #[arg(long, requires = "max_tokens")]
+        with_imports: bool,
     },
 
     /// The links between documents as a graph: broken links, orphan

@@ -146,6 +146,14 @@ impl ExcludeFilter {
         &self.kinds
     }
 
+    /// This filter without walk-root-relative globs, for a companion walk
+    /// rooted higher in the repository.
+    pub(crate) fn without_globs(&self) -> Self {
+        let mut copy = self.clone();
+        copy.globs = None;
+        copy
+    }
+
     /// Returns `true` if no filters have been configured.
     #[cfg(test)]
     pub fn is_empty(&self) -> bool {

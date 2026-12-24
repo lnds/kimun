@@ -1,3 +1,9 @@
+## Unreleased
+
+### Notes
+
+- `km docs context` shows how many tokens local imports (including non-Markdown files such as `@package.json`) add to each Claude load. `--max-tokens` checks direct loads by default; pass `--with-imports` to gate on estimated loads instead. It also fails if a direct instruction cannot be measured (including a symlink leaving the repository; links within the same repository keep being measured). JSON lists those files in `unmeasured`.
+
 ## v0.54.0 (2026-12-20)
 
 ### Notes

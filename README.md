@@ -1716,17 +1716,41 @@ km docs context --max-tokens 8000   # in CI
 | Measure | What |
 |---------|------|
 | Tokens | approximate: characters / 4 |
-| Loads | what an agent working in a directory reads together: the instructions of its family (`claude`, `agents`, `gemini`) from the analyzed directory down to it, so a deep directory shows its real budget |
+| Loads | estimates for each family along the path from the analysis root to a directory with instructions |
 | Rules | lines of prose that ask (`must`, `never`, `always`, `do not`, `should`, `debe`, `nunca`, `siempre`, …): a rough measure of how much is asked |
 | Repeated | lines of prose found in more than one context file; a link such as `AGENTS.md → CLAUDE.md` repeats nothing |
 | Dead | the references [`km docs refs`](#km-docs-refs----dead-references-in-documentation) finds dead |
 | Commits, Changed | how often each file changed and when last, in a git repository |
 
+For Claude loads, a relative `@AGENTS.md` or `@package.json` in prose adds that file's
+estimated tokens. For example, an 11-character bridge and a 401-character guide cost about
+3 + 101 = 104 tokens. Run `km docs context --format json` to inspect schema version 1.
+Each load keeps direct `tokens` and `files`. It adds `imported_tokens`, `imported_files`,
+`effective_tokens` (the sum) and `import_warnings` with source, line and reason. Each
+repository-relative file counts once per load. Shared files count separately for each
+directory and family.
+
+Imports resolve relative to each source within the repository through four hops. Regular
+UTF-8 files kept by the filtered walk qualify (including non-Markdown files such as
+`@package.json`); nested `@` mentions are followed only inside Markdown files. Additional
+files are limited to 1 MiB each. Use backslash for spaces. Code examples, quoted paths and
+prose tokens such as `@types/node` or `@pytest.fixture` are ignored. Cycles, attempts to
+leave the repository, depth limits and unresolved imports are reported. Direct symlinks
+whose targets stay inside the repository continue to be measured; only links leaving the
+repository or unreadable direct files appear in `unmeasured`. A direct instruction in
+`unmeasured` prevents `--max-tokens` from passing. With `--with-imports`, `--max-tokens`
+checks `effective_tokens` instead and also fails if an existing in-repo import could not be
+measured. Short output gives counts for `unmeasured`, `import_warnings` (summed over loads)
+and `max_effective`. `max_load` and terse output keep using direct loads. This estimate
+excludes client preferences, conditional rules, personal configuration and runtime context.
+Other families show direct costs only.
+
 `--max-tokens N` exits with code 1 when a load goes over N tokens. Files ignored by git are not read, and `.claude/` often is; `--kind` does not apply, the exclude flags do.
 
 | Flag | Description |
 |------|-------------|
-| `--max-tokens N` | Exit with code 1 when a load goes over N tokens |
+| `--max-tokens N` | Exit with code 1 when a direct load goes over N tokens |
+| `--with-imports` | Count local Claude imports in the `--max-tokens` check (requires `--max-tokens`) |
 | `--top N` | Rows of each table (default: 20); JSON lists every entry |
 | `--format {table,json,short,terse}` | Output format (default: table). `terse` prints the tokens of the largest load |
 

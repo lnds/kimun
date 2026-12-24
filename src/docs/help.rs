@@ -101,8 +101,9 @@ Files:
 
 Measured:
   Tokens     approximate: characters / 4
-  Loads      what an agent working in a directory reads together: the
-             instructions from the analyzed directory down to it
+  Loads      direct instructions from the analysis root down to a directory
+  Imported   Claude only, unique local @file imports, up to four hops
+  Estimated  direct + imported, excluding personal and runtime settings
   Rules      lines of prose that ask (must, never, always, do not, should,
              debe, nunca, siempre, ...): how much is being asked
   Repeated   lines of prose found in more than one context file
@@ -111,9 +112,11 @@ Measured:
 
 No model is called. Files ignored by git are not read: .claude/ often is.
 
---max-tokens N fails when a load goes over N tokens.
+--max-tokens N fails when a direct load goes over N tokens.
+Add --with-imports to check estimated loads instead.
 
 Examples:
   km docs context
   km docs context --max-tokens 8000
+  km docs context --max-tokens 8000 --with-imports
   km docs context --format json";

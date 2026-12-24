@@ -7,9 +7,11 @@
 
 mod commands;
 pub mod context;
+mod context_files;
 mod context_report;
 pub mod describes;
 mod help;
+mod imports;
 pub mod links;
 mod links_report;
 pub mod markdown;
@@ -89,8 +91,9 @@ pub fn dispatch(command: DocsCommands) {
             common,
             top,
             max_tokens,
+            with_imports,
         } => crate::on_kind::run(Kind::Docs, common, |cfg, output| {
-            context_report::run(cfg, output, top, max_tokens)
+            context_report::run(cfg, output, top, max_tokens, with_imports)
         }),
     }
 }

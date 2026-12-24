@@ -1716,17 +1716,42 @@ km docs context --max-tokens 8000   # en CI
 | Medida | Qué |
 |--------|-----|
 | Tokens | aproximados: caracteres / 4 |
-| Cargas | lo que lee junto un agente que trabaja en un directorio: las instrucciones de su familia (`claude`, `agents`, `gemini`) desde el directorio analizado hasta él, así un directorio profundo muestra su presupuesto real |
+| Cargas | estimaciones por familia en el recorrido desde la raíz analizada hasta cada directorio con instrucciones |
 | Reglas | líneas de prosa que piden algo (`must`, `never`, `always`, `do not`, `should`, `debe`, `nunca`, `siempre`, …): una medida gruesa de cuánto se pide |
 | Repetidas | líneas de prosa presentes en más de un archivo de contexto; un enlace como `AGENTS.md → CLAUDE.md` no repite nada |
 | Muertas | las referencias que [`km docs refs`](#km-docs-refs----referencias-muertas-en-la-documentación) encuentra muertas |
 | Commits, Cambio | cuántas veces cambió cada archivo y cuándo fue la última, en un repositorio git |
 
+En las cargas de Claude, una referencia relativa como `@AGENTS.md` o `@package.json` en la
+prosa suma los tokens estimados del archivo. Un puente de 11 caracteres y una guía de 401
+cuestan unos 3 + 101 = 104 tokens. Usa `km docs context --format json` para consultar el
+esquema versión 1. Cada carga conserva `tokens` y `files` directos y agrega
+`imported_tokens`, `imported_files`, `effective_tokens` (la suma) e `import_warnings` con
+origen, línea y motivo. Cada ruta relativa al repositorio cuenta una vez por carga, de
+forma independiente para cada directorio y familia.
+
+Las importaciones se resuelven desde cada archivo de origen dentro del repositorio hasta
+cuatro saltos. Califican los archivos regulares en UTF-8 aceptados por el recorrido
+filtrado (incluidos archivos no Markdown como `@package.json`); las menciones `@` anidadas
+solo se siguen dentro de archivos Markdown. Cada archivo adicional tiene un límite de
+1 MiB. Escapa los espacios con barra inversa. Se ignoran ejemplos de código, rutas entre
+comillas y menciones de prosa como `@types/node` o `@pytest.fixture`. Se informan ciclos,
+salidas del repositorio, profundidad excesiva e importaciones sin resolver. Los enlaces
+directos cuyo destino sigue dentro del repositorio continúan midiéndose; solo los enlaces
+que salen del repositorio o archivos directos ilegibles aparecen en `unmeasured`. Si falta
+una instrucción directa, `--max-tokens` falla. Con `--with-imports`, `--max-tokens`
+comprueba `effective_tokens` y también falla si una importación existente dentro del
+repositorio no pudo medirse. El formato corto cuenta `unmeasured`, `import_warnings`
+(sumadas por carga) y `max_effective`. `max_load` y el formato terse mantienen la carga
+directa. La estimación excluye preferencias, reglas condicionales, configuración personal y
+contexto dinámico. Las demás familias muestran solo costes directos.
+
 `--max-tokens N` termina con código 1 cuando una carga pasa de N tokens. Los archivos ignorados por git no se leen, y `.claude/` suele estarlo; `--kind` no aplica, los flags de exclusión sí.
 
 | Flag | Descripción |
 |------|-------------|
-| `--max-tokens N` | Termina con código 1 cuando una carga pasa de N tokens |
+| `--max-tokens N` | Termina con código 1 cuando una carga directa pasa de N tokens |
+| `--with-imports` | Cuenta las importaciones locales de Claude en `--max-tokens` (requiere `--max-tokens`) |
 | `--top N` | Filas de cada tabla (por defecto: 20); el JSON lista todas las entradas |
 | `--format {table,json,short,terse}` | Formato de salida (por defecto: table). `terse` imprime los tokens de la carga mayor |
 

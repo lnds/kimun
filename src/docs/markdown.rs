@@ -5,6 +5,8 @@ use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 
+mod at_file;
+
 /// How a document refers to something.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -32,6 +34,7 @@ pub struct Reference {
 #[derive(Debug, Default)]
 pub struct Scan {
     pub references: Vec<Reference>,
+    pub imports: Vec<(usize, String)>,
     pub anchors: HashSet<String>,
 }
 
@@ -292,6 +295,10 @@ fn inline(chars: &[char], lines: &[usize], scan: &mut Scan) {
             }
             '[' if chars.get(i + 1) == Some(&'[') => i = wikilink(chars, lines, i, scan),
             '[' => i = link(chars, lines, i, scan),
+            '@' => {
+                at_file::note_import(chars, i, lines[i], scan);
+                i += 1;
+            }
             '<' => i = html_tag(chars, lines, i, scan),
             _ => i += 1,
         }
