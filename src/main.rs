@@ -111,6 +111,8 @@ mod test_blocks;
 mod util;
 /// Filesystem walking with .gitignore support and test exclusion.
 mod walk;
+/// Function-level hotspots of one file, from `git log -L` line history.
+mod xray;
 
 use std::path::PathBuf;
 
@@ -421,15 +423,17 @@ fn main() {
             top,
             sort_by,
             since,
-        } => {
-            dispatch!(common, |cfg, output| churn::run(
-                &cfg,
-                output,
-                top,
-                &sort_by,
-                since.as_deref()
-            ))
-        }
+            velocity,
+            fixes,
+        } => dispatch!(common, |cfg, output| churn::history::select(
+            &cfg,
+            output,
+            top,
+            &sort_by,
+            since.as_deref(),
+            velocity,
+            fixes
+        )),
         Commands::Hotspots {
             common,
             top,
@@ -618,6 +622,14 @@ fn main() {
                 )
             })
         }
+        Commands::Xray {
+            file,
+            format,
+            top,
+            since,
+        } => run_command(Some(file), |path| {
+            xray::run(path, format, top, since.as_deref())
+        }),
         Commands::Docs { command } => docs::dispatch(command),
         Commands::Infra { command } => infra::dispatch(command),
         Commands::Ai { command } => dispatch_ai(command),

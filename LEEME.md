@@ -600,6 +600,39 @@ Score = Commits × Cyclomatic Complexity.
 High-score files are change-prone and complex — prime refactoring targets.
 ```
 
+### `km xray` -- Hotspots a nivel de función de un archivo
+
+`km hotspots` clasifica archivos; `km xray` baja un nivel para un solo archivo. Lee las funciones del archivo en HEAD, pondera la complejidad cognitiva de cada una por el número de commits que tocaron sus líneas (`git log -L`) y las ordena: `score = commits × complejidad`. El commit que añadió una función cuenta para ella, así que una función que nadie editó desde entonces muestra solo su commit de nacimiento; su puntuación es cero solo cuando `--since` excluye ese commit o su complejidad es cero, así que lo «frío» se distingue de lo «caliente».
+
+```bash
+km xray src/app.py
+km xray src/app.py --format json --top 5 --since 6m
+```
+
+El archivo debe estar seguido en HEAD; el análisis lee el blob confirmado, nunca el árbol de trabajo sucio, así que las ediciones sin confirmar no desplazan los rangos de líneas contra los que se mide el historial. Se ejecuta un proceso `git log -L` por función: bien para un archivo, no para un barrido del repositorio. Git sigue al archivo a través de los renombres, pero un movimiento que reescribe la mayor parte del archivo, o un historial reescrito por un rebase, hace que el recuento de líneas sea aproximado. Un archivo explícito se analiza entero: las funciones de prueba también cuentan. Los commits de merge se omiten.
+
+Opciones:
+
+| Flag | Descripción |
+|------|-------------|
+| `file` | El archivo a analizar (posicional, obligatorio); debe estar seguido en HEAD |
+| `--format {table,json,short,terse}` | Formato de salida (por defecto: table) |
+| `--top N` | Filas de la tabla (por defecto: 20); el JSON lista todas las funciones salvo que se indique `--top` |
+| `--since DURATION` | Cuenta solo los commits desde este momento (p. ej. `6m`, `1y`, `30d`) |
+
+Ejemplo de salida:
+
+```
+X-Ray — function hotspots of src/app.py
+Score = commits × cognitive complexity, from git line history at HEAD
+──────────────────────────────────────────────────
+ Function      Lines  Complexity   Commits Score
+──────────────────────────────────────────────────
+ hot             1-8           4         2     8
+ cold          11-12           0         1     0
+──────────────────────────────────────────────────
+```
+
 ### `km knowledge` -- Análisis de propiedad del código
 
 Analiza los patrones de propiedad del código con git blame (mapas de conocimiento). Se basa en el método de Adam Tornhill ("Your Code as a Crime Scene", capítulos 8 y 9).
@@ -1105,8 +1138,12 @@ Mide la frecuencia de cambio pura por archivo a partir del historial de git (sol
 
 La tasa son los commits por mes desde el primer commit del archivo hasta hoy, o desde el inicio de la ventana de `--since` hasta hoy, con un mínimo de un mes. Una ráfaga de commits de hace tiempo se reparte en el tiempo transcurrido desde entonces, así que no supera a un archivo que sigue cambiando. HIGH es más de 4 al mes, MEDIUM desde 1, LOW por debajo.
 
+Dos informes centrados comparten el mismo recorrido del historial. `km churn --velocity DAYS` compara los commits de cada archivo en los últimos DAYS días con los DAYS anteriores, ambos contados hacia atrás desde el instante del commit de HEAD: la tabla muestra las ventanas y la fecha de anclaje, `Delta/wk` es el ritmo semanal con signo del cambio entre ellas (positivo significa más commits recientemente), y un commit justo en el borde de una ventana cuenta para la ventana que cierra. `km churn --fixes` lista los commits cuyo asunto empieza con una etiqueta de corrección (`fix`, `fixes`, `fixed`, `bugfix`, `hotfix`, con un ámbito o `!` opcionales), por archivo: cuántos de sus commits llevan la etiqueta, su proporción y el id corto del más reciente — el JSON lista los hashes completos. Una etiqueta es una convención, no un defecto: dice lo que escribió el autor, no lo que el commit corrigió.
+
 ```bash
 km churn [path]
+km churn --velocity 14
+km churn --fixes --since 6m
 ```
 
 Opciones:
@@ -1116,6 +1153,8 @@ Opciones:
 | `--top N` | Filas de la tabla (por defecto: 20); el JSON lista todos los archivos salvo que se indique `--top` |
 | `--sort-by METRIC` | Ordena por `commits` (por defecto), `rate` (commits por mes) o `file` |
 | `--since DURATION` | Considera solo los commits desde este momento (p. ej. `6m`, `1y`, `30d`) |
+| `--velocity DAYS` | Velocidad de churn: commits por archivo en los últimos DAYS días frente a los DAYS anteriores, hacia atrás desde HEAD (incompatible con `--fixes`, `--sort-by`, `--since`) |
+| `--fixes` | Commits con etiqueta de corrección por archivo (incompatible con `--sort-by`) |
 | `--format {table,json,short,terse}` | Formato de salida (por defecto: table) |
 
 Ejemplo de salida:
@@ -1129,6 +1168,30 @@ Code Churn — Change Frequency
  src/loc/counter.rs           Rust        7      1.3    2025-01-10  2026-02-14
  src/dups/detector.rs         Rust        7      1.2    2025-02-01  2026-02-20
 ──────────────────────────────────────────────────────────────────────────────
+```
+
+`--velocity 14`:
+
+```
+Churn Velocity — commits per file, last 14 days vs the 14 before, anchored at HEAD
+Anchor 2026-01-05 (HEAD commit time) — previous 2025-12-08 → 2025-12-22, recent 2025-12-22 → 2026-01-05
+────────────────────────────────────────
+ File         Previous    Recent  Delta/wk
+────────────────────────────────────────
+ src/app.py          0         1     +0.50
+ src/a.py            1         1     +0.00
+────────────────────────────────────────
+```
+
+`--fixes`:
+
+```
+Fix-Labelled Commits — subjects starting with a fix prefix; a label is not a defect
+────────────────────────────────────────────
+ File      Commits        Fix  Share Latest fix
+────────────────────────────────────────────
+ src/a.py        2          1    50%    a5a43b7
+────────────────────────────────────────────
 ```
 
 ### `km smells` -- Detección de code smells

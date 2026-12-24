@@ -150,4 +150,29 @@ impl GitRepo {
 
         Ok(result)
     }
+
+    /// Visit every non-merge commit since `since` with the files it
+    /// changed, named as at HEAD and deduplicated, following renames.
+    /// One pass over the history for callers that bucket commits
+    /// themselves.
+    pub(crate) fn visit_changes(
+        &self,
+        since: Option<i64>,
+        mut visit: impl FnMut(&git2::Commit, Vec<PathBuf>),
+    ) -> Result<(), Box<dyn Error>> {
+        let mut renames = Renames::default();
+        self.walk_commits(since, |commit| {
+            let mut paths = self.changed_following(commit, &mut renames)?;
+            paths.sort_unstable();
+            paths.dedup();
+            visit(commit, paths);
+            Ok(ControlFlow::Continue(()))
+        })
+    }
+
+    /// The commit time of HEAD, the anchor history analyses measure
+    /// windows back from.
+    pub(crate) fn head_time(&self) -> Result<i64, Box<dyn Error>> {
+        Ok(self.repo.head()?.peel_to_commit()?.time().seconds())
+    }
 }
