@@ -1727,16 +1727,20 @@ prosa suma los tokens estimados del archivo. Un puente de 11 caracteres y una gu
 cuestan unos 3 + 101 = 104 tokens. Usa `km docs context --format json` para consultar el
 esquema versión 1. Cada carga conserva `tokens` y `files` directos y agrega
 `imported_tokens`, `imported_files`, `effective_tokens` (la suma) e `import_warnings` con
-origen, línea y motivo. Cada ruta relativa al repositorio cuenta una vez por carga, de
+origen, línea, importación y motivo. Cada ruta relativa al repositorio cuenta una vez por carga, de
 forma independiente para cada directorio y familia.
 
 Las importaciones se resuelven desde cada archivo de origen dentro del repositorio hasta
 cuatro saltos. Califican los archivos regulares en UTF-8 aceptados por el recorrido
 filtrado (incluidos archivos no Markdown como `@package.json`); las menciones `@` anidadas
 solo se siguen dentro de archivos Markdown. Cada archivo adicional tiene un límite de
-1 MiB. Escapa los espacios con barra inversa. Se ignoran ejemplos de código, rutas entre
+1 MiB (`too-large`); los archivos binarios o que no son UTF-8 se informan como `unreadable`.
+Escapa los espacios con barra inversa. Se ignoran ejemplos de código, rutas entre
 comillas y menciones de prosa como `@types/node` o `@pytest.fixture`. Se informan ciclos,
-salidas del repositorio, profundidad excesiva e importaciones sin resolver. Los enlaces
+salidas del repositorio, profundidad excesiva e importaciones sin resolver. Al analizar un
+subdirectorio, los patrones `--exclude` se evalúan respecto a ese directorio dentro de él y
+respecto a la raíz del repositorio para archivos importados fuera de él; excluir un archivo
+importado hace fallar `--with-imports` como no medido. Los enlaces
 directos cuyo destino sigue dentro del repositorio continúan midiéndose; solo los enlaces
 que salen del repositorio o archivos directos ilegibles aparecen en `unmeasured`. Si falta
 una instrucción directa, `--max-tokens` falla. Con `--with-imports`, `--max-tokens`

@@ -107,7 +107,15 @@ fn check_unmeasured_imports(report: &ContextReport) -> Result<(), Box<dyn Error>
         .loads
         .iter()
         .flat_map(|l| &l.expansion.unmeasured_imports)
-        .map(|w| format!("{}:{} ({})", w.file.display(), w.line, w.reason))
+        .map(|w| {
+            format!(
+                "{}:{} ({}: {})",
+                w.file.display(),
+                w.line,
+                w.import,
+                w.reason
+            )
+        })
         .collect();
     if missing.is_empty() {
         return Ok(());
@@ -203,13 +211,14 @@ pub fn print_report(report: &ContextReport, top: Option<usize>) {
                 [
                     w.file.display().to_string(),
                     w.line.to_string(),
+                    w.import.clone(),
                     w.reason.to_owned(),
                 ]
             })
             .collect();
         table(
             "Unresolved Claude imports",
-            ["Source", "Line", "Reason"],
+            ["Source", "Line", "Import", "Reason"],
             &rows,
         );
     }

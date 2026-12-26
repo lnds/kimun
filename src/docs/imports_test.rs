@@ -44,7 +44,9 @@ fn repeated_paths_are_counted_once_and_cycles_are_explained() {
     ]);
     assert_eq!(result.imported_tokens, 5);
     assert_eq!(result.imported_files.len(), 2);
-    assert_eq!(result.import_warnings.first().unwrap().reason, "cycle");
+    let warning = result.import_warnings.first().unwrap();
+    assert_eq!(warning.import, "CLAUDE.md");
+    assert_eq!(warning.reason, "cycle");
 }
 
 #[test]
@@ -59,10 +61,9 @@ fn four_hops_and_an_independent_shorter_path() {
     ];
     let result = expand(&chain);
     assert_eq!(result.imported_files.len(), 4);
-    assert_eq!(
-        result.import_warnings.first().unwrap().reason,
-        "depth-limit"
-    );
+    let warning = result.import_warnings.first().unwrap();
+    assert_eq!(warning.import, "e.md");
+    assert_eq!(warning.reason, "depth-limit");
     chain[0].1 = "@a.md @d.md";
     let shorter = expand(&chain);
     assert_eq!(shorter.imported_files.len(), 5);
@@ -83,11 +84,38 @@ fn absolute_and_parent_paths_cannot_alias_a_local_page() {
         ("local.md", "ignored"),
     ]);
     assert_eq!(result.imported_tokens, 0);
-    let reasons: Vec<_> = result.import_warnings.iter().map(|w| w.reason).collect();
+    let warnings: Vec<_> = result
+        .import_warnings
+        .iter()
+        .map(|w| (w.import.as_str(), w.reason))
+        .collect();
     assert_eq!(
-        reasons,
-        ["outside-root", "outside-root", "missing-or-excluded"]
+        warnings,
+        [
+            ("/local.md", "outside-root"),
+            ("../local.md", "outside-root"),
+            ("missing.md", "missing-or-excluded"),
+        ]
     );
+}
+
+#[test]
+fn sanitize_import_strips_control_and_bidi_chars_and_marks_truncation() {
+    let raw = format!(
+        "~/.claude/\x1b[31m\u{202E}{}\u{0}\n\t{}",
+        "a".repeat(130),
+        "b".repeat(10)
+    );
+    let sanitized = sanitize_import(&raw);
+    assert!(!sanitized.chars().any(is_unsafe_char));
+    assert_eq!(sanitized.chars().count(), MAX_IMPORT_CHARS);
+    assert!(sanitized.starts_with("~/.claude/[31m"));
+    assert!(sanitized.ends_with('…'));
+
+    let result = expand(&[("CLAUDE.md", "@\x1b[31m\u{202E}red.md")]);
+    let warning = result.import_warnings.first().unwrap();
+    assert_eq!(warning.import, "[31mred.md");
+    assert_eq!(warning.reason, "missing-or-excluded");
 }
 
 #[test]

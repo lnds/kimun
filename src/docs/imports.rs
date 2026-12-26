@@ -20,6 +20,7 @@ pub(super) struct Expansion {
 pub(super) struct Warning {
     pub file: PathBuf,
     pub line: usize,
+    pub import: String,
     pub reason: &'static str,
 }
 
@@ -47,10 +48,26 @@ fn is_markdown(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("md"))
 }
 
+const MAX_IMPORT_CHARS: usize = 120;
+
+fn is_unsafe_char(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+fn sanitize_import(name: &str) -> String {
+    let mut iter = name.chars().filter(|&c| !is_unsafe_char(c));
+    let mut clean: String = iter.by_ref().take(MAX_IMPORT_CHARS).collect();
+    if iter.next().is_some() {
+        clean.pop();
+        clean.push('…');
+    }
+    clean
+}
+
 #[derive(Default)]
 pub(super) struct Catalog {
     regular: HashSet<PathBuf>,
-    pages: HashMap<PathBuf, Option<Page>>,
+    pages: HashMap<PathBuf, Result<Page, &'static str>>,
 }
 
 enum Target {
@@ -69,14 +86,14 @@ impl Catalog {
 
     pub fn instruction(&mut self, path: &Path, text: &str) {
         self.pages
-            .insert(path.to_owned(), Some(Page::new(text, true)));
+            .insert(path.to_owned(), Ok(Page::new(text, true)));
     }
 
     #[cfg(test)]
     fn seed(&mut self, path: &Path, text: &str) {
         self.regular.insert(path.to_owned());
         self.pages
-            .insert(path.to_owned(), Some(Page::new(text, is_markdown(path))));
+            .insert(path.to_owned(), Ok(Page::new(text, is_markdown(path))));
     }
 
     fn has_accepted(&self, path: &Path) -> bool {
@@ -110,13 +127,19 @@ impl Catalog {
         }
     }
 
-    fn page(&mut self, root: &Path, path: &Path) -> Option<&Page> {
-        if self.pages.contains_key(path) {
-            return self.pages.get(path).and_then(Option::as_ref);
+    fn page(&mut self, root: &Path, path: &Path) -> Result<&Page, &'static str> {
+        if !self.pages.contains_key(path) {
+            let Some(key) = self.regular.get(path).cloned() else {
+                return Err("missing-or-excluded");
+            };
+            let loaded = load_page(root, &key);
+            self.pages.insert(key, loaded);
         }
-        let key = self.regular.get(path)?.clone();
-        let loaded = load_page(root, &key);
-        self.pages.entry(key).or_insert(loaded).as_ref()
+        self.pages
+            .get(path)
+            .ok_or("missing-or-excluded")?
+            .as_ref()
+            .map_err(|&reason| reason)
     }
 
     pub fn expand(&mut self, root: &Path, direct: Vec<PathBuf>) -> Expansion {
@@ -142,14 +165,26 @@ impl Catalog {
     }
 }
 
-fn load_page(root: &Path, key: &Path) -> Option<Page> {
+fn load_page(root: &Path, key: &Path) -> Result<Page, &'static str> {
     let full = root.join(key);
-    let info = full.symlink_metadata().ok()?;
-    if !info.is_file() || info.len() > MAX_BYTES || full.canonicalize().ok()? != full {
-        return None;
+    let info = full.symlink_metadata().map_err(|err| {
+        if err.kind() == std::io::ErrorKind::NotFound {
+            "missing-or-excluded"
+        } else {
+            "unreadable"
+        }
+    })?;
+    if !info.is_file() {
+        return Err("unreadable");
     }
-    let text = std::fs::read_to_string(full).ok()?;
-    Some(Page::new(&text, is_markdown(key)))
+    if info.len() > MAX_BYTES {
+        return Err("too-large");
+    }
+    if full.canonicalize().map_err(|_| "unreadable")? != full {
+        return Err("unreadable");
+    }
+    let text = std::fs::read_to_string(full).map_err(|_| "unreadable")?;
+    Ok(Page::new(&text, is_markdown(key)))
 }
 
 /// Confirm exact casing on case-insensitive filesystems so a wrong-case
@@ -268,7 +303,7 @@ impl Traversal {
         if self.depths.get(file).is_some_and(|&seen| seen <= depth) {
             return;
         }
-        let Some(page) = catalog.page(root, file) else {
+        let Ok(page) = catalog.page(root, file) else {
             return;
         };
         self.depths.insert(file.to_owned(), depth);
@@ -280,10 +315,18 @@ impl Traversal {
         self.stack.pop();
     }
 
-    fn record_warning(&mut self, file: &Path, line: usize, reason: &'static str, unmeasured: bool) {
+    fn record_warning(
+        &mut self,
+        file: &Path,
+        line: usize,
+        name: &str,
+        reason: &'static str,
+        unmeasured: bool,
+    ) {
         let warning = Warning {
             file: file.to_owned(),
             line,
+            import: sanitize_import(name),
             reason,
         };
         if unmeasured {
@@ -292,12 +335,13 @@ impl Traversal {
         self.warnings.insert(warning);
     }
 
-    fn record_limited(&mut self, target: PathBuf, file: &Path, line: usize) {
+    fn record_limited(&mut self, target: PathBuf, file: &Path, line: usize, name: &str) {
         self.limited.push((
             target,
             Warning {
                 file: file.to_owned(),
                 line,
+                import: sanitize_import(name),
                 reason: "depth-limit",
             },
         ));
@@ -306,20 +350,20 @@ impl Traversal {
     fn follow(&mut self, catalog: &mut Catalog, root: &Path, file: &Path, line: usize, name: &str) {
         let Some(path) = target(file, name) else {
             if looks_like_import(name) {
-                self.record_warning(file, line, "outside-root", false);
+                self.record_warning(file, line, name, "outside-root", false);
             }
             return;
         };
         match catalog.classify(root, &path) {
             Target::Missing if looks_like_import(name) => {
-                self.record_warning(file, line, "missing-or-excluded", false);
+                self.record_warning(file, line, name, "missing-or-excluded", false);
             }
             Target::Missing => (),
             Target::Unmeasured(_) if self.stack.len() > MAX_DEPTH => {
-                self.record_limited(path, file, line);
+                self.record_limited(path, file, line, name);
             }
-            Target::Unmeasured(reason) => self.record_warning(file, line, reason, true),
-            Target::Known(resolved) => self.follow_known(catalog, root, file, line, resolved),
+            Target::Unmeasured(reason) => self.record_warning(file, line, name, reason, true),
+            Target::Known(resolved) => self.follow_known(catalog, root, file, line, name, resolved),
         }
     }
 
@@ -329,18 +373,19 @@ impl Traversal {
         root: &Path,
         file: &Path,
         line: usize,
+        name: &str,
         resolved: PathBuf,
     ) {
         if self.stack.contains(&resolved) {
-            self.record_warning(file, line, "cycle", false);
+            self.record_warning(file, line, name, "cycle", false);
             return;
         }
         if self.stack.len() > MAX_DEPTH {
-            self.record_limited(resolved, file, line);
+            self.record_limited(resolved, file, line, name);
             return;
         }
-        if catalog.page(root, &resolved).is_none() {
-            self.record_warning(file, line, "missing-or-excluded", true);
+        if let Err(reason) = catalog.page(root, &resolved) {
+            self.record_warning(file, line, name, reason, true);
             return;
         }
         self.visit(catalog, root, &resolved);
