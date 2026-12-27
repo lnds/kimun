@@ -2100,6 +2100,8 @@ cargo clippy             # lint (zero warnings required)
 cargo tarpaulin --out stdout  # coverage report
 ```
 
+`rust-toolchain.toml` pins the version of Rust, the same one CI and the releases use; `rustup` installs it on the first build.
+
 ## References
 
 The metrics and methodologies implemented in Kimün are based on the following sources:

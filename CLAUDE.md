@@ -78,7 +78,7 @@ Optional flags: `nested: true`, `sq: true` (single-quote strings), `tq: true` (t
 - Tests in `lang/counter.rs` use `count_reader(Cursor::new(...))` to test the FSM without touching the filesystem.
 - Tests in `loc/mod.rs` use `tempfile::tempdir()` for integration tests with real files.
 - Tests exist in all modules: `counter.rs`, `language.rs`, `report.rs`, `mod.rs`.
-- Edition 2024 Rust (requires recent toolchain).
+- Edition 2024 Rust, at the version `rust-toolchain.toml` pins; Dependabot proposes the upgrades.
 
 ### Module structure: `src/mi/`
 

@@ -42,10 +42,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: stable
-          targets: ${{ matrix.target }}
+        run: rustup toolchain install --no-self-update # the one of rust-toolchain.toml
+
+      - name: Add the target
+        run: rustup target add ${{ matrix.target }}
 
       - name: Install zig
         if: matrix.glibc
