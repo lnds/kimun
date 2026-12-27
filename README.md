@@ -600,6 +600,39 @@ Score = Commits × Cyclomatic Complexity.
 High-score files are change-prone and complex — prime refactoring targets.
 ```
 
+### `km xray` -- Function-level hotspots of one file
+
+`km hotspots` ranks files; `km xray` goes one level down for a single file. It reads the file's functions at HEAD, weights each one's cognitive complexity by the number of commits that touched its lines (`git log -L`), and ranks them: `score = commits × complexity`. The commit that added a function counts for it, so a function nobody edited since shows its birth commit alone; its score is zero only when `--since` excludes that commit or its complexity is zero, so "cold" is still told from "hot".
+
+```bash
+km xray src/app.py
+km xray src/app.py --format json --top 5 --since 6m
+```
+
+The file must be tracked at HEAD; the analysis reads the committed blob, never the dirty worktree, so uncommitted edits do not shift the line ranges the history is measured against. One `git log -L` process runs per function — fine for one file, not for a repository sweep. Git follows the file across renames, but a move that rewrites most of the file, or history rewritten by a rebase, makes the line counts approximate. An explicit file is analysed whole: test functions count too. Merge commits are skipped.
+
+Options:
+
+| Flag | Description |
+|------|-------------|
+| `file` | The file to analyse (positional, required); must be tracked at HEAD |
+| `--format {table,json,short,terse}` | Output format (default: table) |
+| `--top N` | Rows of the table (default: 20); JSON lists every function unless `--top` is given |
+| `--since DURATION` | Only count commits since this time (e.g. `6m`, `1y`, `30d`) |
+
+Example output:
+
+```
+X-Ray — function hotspots of src/app.py
+Score = commits × cognitive complexity, from git line history at HEAD
+──────────────────────────────────────────────────
+ Function      Lines  Complexity   Commits Score
+──────────────────────────────────────────────────
+ hot             1-8           4         2     8
+ cold          11-12           0         1     0
+──────────────────────────────────────────────────
+```
+
 ### `km knowledge` -- Code ownership analysis
 
 Analyzes code ownership patterns via git blame (knowledge maps). Based on Adam Tornhill's method ("Your Code as a Crime Scene" chapters 8-9).
@@ -1105,8 +1138,12 @@ Measures pure change frequency per file from git history (commit count only, no 
 
 The rate is commits per month from the file's first commit to now, or from the start of the `--since` window to now, at least one month. A burst of commits long ago is spread over the time since, so it does not outrank a file that keeps changing. HIGH is above 4 a month, MEDIUM from 1, LOW below.
 
+Two focused reports share the same history walk. `km churn --velocity DAYS` compares the commits of each file in the last DAYS days against the DAYS before them, both measured back from the HEAD commit's timestamp: the table shows the windows and the anchor date, `Delta/wk` is the signed weekly rate of change between them (positive means more commits recently), and a commit exactly on a window boundary counts for the window it closes. `km churn --fixes` lists the commits whose subject starts with a fix label (`fix`, `fixes`, `fixed`, `bugfix`, `hotfix`, with an optional scope or `!`), per file: how many of the file's commits carry the label, their share, and the newest one's short id — the JSON lists the full commit hashes. A label is a convention, not a defect — it says what the author wrote, not what the commit fixed.
+
 ```bash
 km churn [path]
+km churn --velocity 14
+km churn --fixes --since 6m
 ```
 
 Options:
@@ -1116,6 +1153,8 @@ Options:
 | `--top N` | Rows of the table (default: 20); JSON lists every file unless `--top` is given |
 | `--sort-by METRIC` | Sort by `commits` (default), `rate` (commits/month), or `file` |
 | `--since DURATION` | Only consider commits since this time (e.g. `6m`, `1y`, `30d`) |
+| `--velocity DAYS` | Churn velocity: commits per file in the last DAYS days vs the DAYS before, back from HEAD (conflicts with `--fixes`, `--sort-by`, `--since`) |
+| `--fixes` | Fix-labelled commits per file (conflicts with `--sort-by`) |
 | `--format {table,json,short,terse}` | Output format (default: table) |
 
 Example output:
@@ -1129,6 +1168,30 @@ Code Churn — Change Frequency
  src/loc/counter.rs           Rust        7      1.3    2025-01-10  2026-02-14
  src/dups/detector.rs         Rust        7      1.2    2025-02-01  2026-02-20
 ──────────────────────────────────────────────────────────────────────────────
+```
+
+`--velocity 14`:
+
+```
+Churn Velocity — commits per file, last 14 days vs the 14 before, anchored at HEAD
+Anchor 2026-01-05 (HEAD commit time) — previous 2025-12-08 → 2025-12-22, recent 2025-12-22 → 2026-01-05
+────────────────────────────────────────
+ File         Previous    Recent  Delta/wk
+────────────────────────────────────────
+ src/app.py          0         1     +0.50
+ src/a.py            1         1     +0.00
+────────────────────────────────────────
+```
+
+`--fixes`:
+
+```
+Fix-Labelled Commits — subjects starting with a fix prefix; a label is not a defect
+────────────────────────────────────────────
+ File      Commits        Fix  Share Latest fix
+────────────────────────────────────────────
+ src/a.py        2          1    50%    a5a43b7
+────────────────────────────────────────────
 ```
 
 ### `km smells` -- Code smell detection

@@ -12,6 +12,7 @@ fn make_metrics(path: &str, max: usize, total: usize) -> FileCogcomMetrics {
         functions: vec![FunctionCognitive {
             name: "foo".to_string(),
             start_line: 1,
+            end_line: 10,
             complexity: total,
             level: CognitiveLevel::from_complexity(total),
         }],

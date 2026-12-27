@@ -72,6 +72,8 @@ pub struct FunctionCognitive {
     pub name: String,
     /// 1-based line number where the function declaration starts.
     pub start_line: usize,
+    /// 1-based line number of the last line of the function, inclusive.
+    pub end_line: usize,
     pub complexity: usize,
     pub level: CognitiveLevel,
 }

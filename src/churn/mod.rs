@@ -5,6 +5,8 @@
 /// as High / Medium / Low. Unlike hotspots (churn × complexity), churn
 /// shows velocity alone — useful for finding "moving targets".
 pub mod analyzer;
+pub(crate) mod history;
+mod history_report;
 mod report;
 
 use std::cmp::Reverse;
