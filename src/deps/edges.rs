@@ -18,7 +18,7 @@ pub struct Edge {
 }
 
 /// JSON-serializable edge.
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct JsonEdge {
     pub from: String,
     pub to: String,
