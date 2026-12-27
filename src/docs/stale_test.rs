@@ -26,6 +26,7 @@ fn rules(covers: &[(&str, &str)]) -> Rules {
             .map(|(code, doc)| (code.to_string(), OneOrMany::One(doc.to_string())))
             .collect(),
         ignore: Vec::new(),
+        ..Default::default()
     };
     Rules::new(&config).unwrap()
 }

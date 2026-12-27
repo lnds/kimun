@@ -5,15 +5,19 @@
 //! code spans that the repository no longer has. `km docs stale` finds the
 //! documents whose code changed after them.
 
+mod agents;
 mod commands;
 pub mod context;
 mod context_files;
+mod context_gates;
 mod context_report;
 pub mod describes;
+mod guides;
 mod help;
 mod imports;
 pub mod links;
 mod links_report;
+mod loads;
 pub mod markdown;
 pub mod refs;
 mod report;
@@ -92,8 +96,14 @@ pub fn dispatch(command: DocsCommands) {
             top,
             max_tokens,
             with_imports,
+            fail_on_truncated,
         } => crate::on_kind::run(Kind::Docs, common, |cfg, output| {
-            context_report::run(cfg, output, top, max_tokens, with_imports)
+            let gates = context_gates::Gates {
+                max_tokens,
+                with_imports,
+                fail_on_truncated,
+            };
+            context_report::run(cfg, output, top, &gates)
         }),
     }
 }

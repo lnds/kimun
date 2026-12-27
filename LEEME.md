@@ -1705,18 +1705,19 @@ Con `--kind docs`, `km deps` construye el mismo grafo: fan-in y fan-out de cada 
 ```bash
 km docs context [ruta]
 km docs context --max-tokens 8000   # en CI
+km docs context lib/pkg --fail-on-truncated
 ```
 
 | Rol | Archivos |
 |-----|----------|
-| `instructions` | `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `GEMINI.md`, leídos en cada tarea bajo su directorio |
+| `instructions` | los archivos de cada [agente](#qué-lee-cada-agente), leídos en cada tarea bajo su directorio |
 | `rules` | `.cursorrules`, `.cursor/rules/`, `.windsurfrules`, `.github/copilot-instructions.md`, `.github/instructions/` |
 | `skill`, `agent`, `command` | `.claude/skills/` (y cualquier `SKILL.md`), `.claude/agents/`, `.claude/commands/` |
 
 | Medida | Qué |
 |--------|-----|
 | Tokens | aproximados: caracteres / 4 |
-| Cargas | estimaciones por familia en el recorrido desde la raíz analizada hasta cada directorio con instrucciones |
+| Cargas | estimaciones por agente en el recorrido desde la raíz del repositorio hasta cada directorio con instrucciones, y hasta el directorio analizado |
 | Reglas | líneas de prosa que piden algo (`must`, `never`, `always`, `do not`, `should`, `debe`, `nunca`, `siempre`, …): una medida gruesa de cuánto se pide |
 | Repetidas | líneas de prosa presentes en más de un archivo de contexto; un enlace como `AGENTS.md → CLAUDE.md` no repite nada |
 | Muertas | las referencias que [`km docs refs`](#km-docs-refs----referencias-muertas-en-la-documentación) encuentra muertas |
@@ -1728,7 +1729,7 @@ cuestan unos 3 + 101 = 104 tokens. Usa `km docs context --format json` para cons
 esquema versión 1. Cada carga conserva `tokens` y `files` directos y agrega
 `imported_tokens`, `imported_files`, `effective_tokens` (la suma) e `import_warnings` con
 origen, línea, importación y motivo. Cada ruta relativa al repositorio cuenta una vez por carga, de
-forma independiente para cada directorio y familia.
+forma independiente para cada directorio y agente.
 
 Las importaciones se resuelven desde cada archivo de origen dentro del repositorio hasta
 cuatro saltos. Califican los archivos regulares en UTF-8 aceptados por el recorrido
@@ -1748,7 +1749,41 @@ comprueba `effective_tokens` y también falla si una importación existente dent
 repositorio no pudo medirse. El formato corto cuenta `unmeasured`, `import_warnings`
 (sumadas por carga) y `max_effective`. `max_load` y el formato terse mantienen la carga
 directa. La estimación excluye preferencias, reglas condicionales, configuración personal y
-contexto dinámico. Las demás familias muestran solo costes directos.
+contexto dinámico. Los demás agentes muestran solo costes directos.
+
+#### Qué lee cada agente
+
+| Agente | Archivos | En un directorio | Bytes |
+|--------|----------|------------------|-------|
+| `agents` | `AGENTS.override.md`, `AGENTS.md` | el primero presente | 32768 |
+| `claude` | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` | todos | sin límite |
+| `gemini` | `GEMINI.md` | todos | sin límite |
+
+`agents` representa a las herramientas que leen `AGENTS.md`, con la precedencia y el presupuesto de Codex. `.kimun.toml`, en la raíz del repositorio, cambia un agente o agrega otro:
+
+```toml
+[docs.agents.agents]
+max_bytes = 65536                 # las demás claves conservan su valor por defecto
+
+[docs.agents.aider]
+files = ["CONVENTIONS.md"]        # nombres, o rutas bajo cada directorio
+
+[docs.agents.gemini]
+files = []                        # desactivado
+```
+
+`select` es `"first"`, el primero de `files` presente en cada directorio, o `"all"`, el valor por defecto de un agente nuevo. `max_bytes` lo comparten los archivos de una carga desde la raíz del repositorio hacia abajo. Un archivo en blanco no gasta nada. Un archivo que el recorrido deja fuera, como uno ignorado por git, no está presente y no gana a ninguno.
+
+Una carga empieza en la raíz del repositorio, también cuando se analiza un subdirectorio: con un `AGENTS.override.md` de 17 bytes y un `AGENTS.md` de 5 en la raíz, un `lib/AGENTS.md` de 7 y `max_bytes = 20`, `km docs context lib/pkg` muestra una carga de 7 tokens de los que se cargan 6, y por qué:
+
+```json
+"left_out": [
+  { "file": "AGENTS.md", "reason": "shadowed", "bytes": 5, "loaded_bytes": 0 },
+  { "file": "lib/AGENTS.md", "reason": "truncated", "bytes": 7, "loaded_bytes": 3 }
+]
+```
+
+El motivo es `shadowed` (ganó otro nombre del directorio), `truncated` (solo cabe su comienzo) u `over-budget` (no quedaba nada para él). `tokens` cuenta enteros los archivos que ganaron y es lo que comprueba `--max-tokens`; `loaded_tokens` cuenta lo que cabe. El presupuesto no cuenta las importaciones. `--fail-on-truncated` falla con los dos últimos motivos.
 
 `--max-tokens N` termina con código 1 cuando una carga pasa de N tokens. Los archivos ignorados por git no se leen, y `.claude/` suele estarlo; `--kind` no aplica, los flags de exclusión sí.
 
@@ -1756,6 +1791,7 @@ contexto dinámico. Las demás familias muestran solo costes directos.
 |------|-------------|
 | `--max-tokens N` | Termina con código 1 cuando una carga directa pasa de N tokens |
 | `--with-imports` | Cuenta las importaciones locales de Claude en `--max-tokens` (requiere `--max-tokens`) |
+| `--fail-on-truncated` | Termina con código 1 cuando el `max_bytes` de un agente corta un archivo de una carga o lo deja fuera |
 | `--top N` | Filas de cada tabla (por defecto: 20); el JSON lista todas las entradas |
 | `--format {table,json,short,terse}` | Formato de salida (por defecto: table). `terse` imprime los tokens de la carga mayor |
 
@@ -1909,6 +1945,11 @@ entry_points = ["**/endpoint.ex"]  # files run rather than used, besides tasks a
 [docs]
 covers = { "apps/payments/**" = "kb/payments/**", "lib/billing/**" = ["kb/billing.md"] }  # code and the documents that describe it
 ignore = ["docs/adr/**"]  # documents that never need to follow the code
+
+[docs.agents.agents]  # what a coding agent reads, for km docs context
+files     = ["AGENTS.override.md", "AGENTS.md"]
+select    = "first"  # the first one present in a directory, or "all"
+max_bytes = 32768    # shared from the repository root down
 
 [exclude]
 dirs       = ["vendor", "third_party"]  # directory names, at any depth (as --exclude-dir)

@@ -91,8 +91,10 @@ on every task: models use long contexts worse, and worst what sits in the
 middle (Liu et al., Lost in the Middle, 2024).
 
 Files:
-  instructions   CLAUDE.md, CLAUDE.local.md, AGENTS.md, GEMINI.md, read for
-                 every task under their directory
+  instructions   the files of each agent, read for every task under their
+                 directory: AGENTS.override.md or else AGENTS.md (agents),
+                 CLAUDE.md, .claude/CLAUDE.md and CLAUDE.local.md (claude),
+                 GEMINI.md (gemini)
   rules          .cursorrules, .cursor/rules/, .windsurfrules,
                  .github/copilot-instructions.md, .github/instructions/
   skill          .claude/skills/, SKILL.md
@@ -101,7 +103,10 @@ Files:
 
 Measured:
   Tokens     approximate: characters / 4
-  Loads      direct instructions from the analysis root down to a directory
+  Loads      direct instructions of an agent, from the repository root down to
+             a directory
+  Loaded     what fits in the max_bytes of the agent (agents: 32768), shared
+             from the root down; Direct counts the files whole
   Imported   Claude only, unique local @file imports, up to four hops
   Estimated  direct + imported, excluding personal and runtime settings
   Rules      lines of prose that ask (must, never, always, do not, should,
@@ -110,14 +115,21 @@ Measured:
   Dead       references km docs refs finds dead
   Commits    commits and last change of each file, in a git repository
 
+[docs.agents.<name>] in .kimun.toml changes an agent or adds one: files,
+select (\"first\" present in a directory, or \"all\") and max_bytes. A key given
+replaces that key alone; files = [] turns the agent off.
+
 No model is called. Files ignored by git are not read: .claude/ often is.
 
 --max-tokens N fails when a direct load goes over N tokens.
 Add --with-imports to check estimated loads instead (also fails if an existing
 in-repo import could not be measured).
+--fail-on-truncated fails when max_bytes cuts a file of a load or leaves it
+out. Both fail when a file of instructions cannot be read.
 
 Examples:
   km docs context
   km docs context --max-tokens 8000
   km docs context --max-tokens 8000 --with-imports
+  km docs context lib/pkg --fail-on-truncated
   km docs context --format json";

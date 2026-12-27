@@ -149,6 +149,13 @@ fn stale_needs_a_repository_and_runs_in_one() {
     }
 }
 
+fn budget(max_tokens: usize) -> context_gates::Gates {
+    context_gates::Gates {
+        max_tokens: Some(max_tokens),
+        ..Default::default()
+    }
+}
+
 #[test]
 fn context_measures_the_files_of_agents_and_fails_over_max_tokens() {
     let dir = tempfile::tempdir().unwrap();
@@ -163,9 +170,9 @@ fn context_measures_the_files_of_agents_and_fails_over_max_tokens() {
     let filter = docs_filter();
     let cfg = WalkConfig::new(dir.path(), true, &filter);
     for output in [OutputMode::Table, OutputMode::Json, OutputMode::Short] {
-        context_report::run(&cfg, output, None, None, false).unwrap();
+        context_report::run(&cfg, output, None, &Default::default()).unwrap();
     }
-    context_report::run(&cfg, OutputMode::Terse, None, Some(1000), false).unwrap();
-    let err = context_report::run(&cfg, OutputMode::Terse, None, Some(100), false).unwrap_err();
+    context_report::run(&cfg, OutputMode::Terse, None, &budget(1000)).unwrap();
+    let err = context_report::run(&cfg, OutputMode::Terse, None, &budget(100)).unwrap_err();
     assert!(err.to_string().contains("apps/web"), "{err}");
 }

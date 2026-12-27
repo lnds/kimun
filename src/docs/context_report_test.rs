@@ -2,6 +2,14 @@ use super::*;
 use crate::walk::ExcludeFilter;
 use std::{fs, path::Path};
 
+fn gates(max_tokens: Option<usize>, with_imports: bool) -> Gates {
+    Gates {
+        max_tokens,
+        with_imports,
+        ..Gates::default()
+    }
+}
+
 fn report(root: &Path) -> serde_json::Value {
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(root, true, &filter);
@@ -30,18 +38,18 @@ fn bridge_preserves_direct_budget_and_reports_imports_per_load() {
     assert_eq!(loads[2]["effective_tokens"], 104);
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(root, true, &filter);
-    run(&cfg, OutputMode::Short, None, Some(101), false).unwrap();
-    let err = run(&cfg, OutputMode::Short, None, Some(100), false).unwrap_err();
+    run(&cfg, OutputMode::Short, None, &gates(Some(101), false)).unwrap();
+    let err = run(&cfg, OutputMode::Short, None, &gates(Some(100), false)).unwrap_err();
     assert_eq!(
         err.to_string(),
         "loads over --max-tokens: . [agents] (101 direct tokens)"
     );
-    let err = run(&cfg, OutputMode::Short, None, Some(101), true).unwrap_err();
+    let err = run(&cfg, OutputMode::Short, None, &gates(Some(101), true)).unwrap_err();
     assert_eq!(
         err.to_string(),
         "loads over --max-tokens: api [claude] (108 estimated tokens), . [claude] (104 estimated tokens)"
     );
-    run(&cfg, OutputMode::Short, None, Some(108), true).unwrap();
+    run(&cfg, OutputMode::Short, None, &gates(Some(108), true)).unwrap();
 }
 
 #[test]
@@ -79,7 +87,7 @@ fn neither_direct_nor_imported_links_can_escape() {
     assert_eq!(result["unmeasured"][0]["reason"], "outside-root");
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(&root, true, &filter);
-    assert!(run(&cfg, OutputMode::Json, None, Some(10), false).is_err());
+    assert!(run(&cfg, OutputMode::Json, None, &gates(Some(10), false)).is_err());
     assert_eq!(result["loads"][0]["imported_tokens"], 0);
 }
 
@@ -110,8 +118,8 @@ fn an_unreadable_instruction_cannot_pass_a_direct_limit() {
     assert_eq!(result["loads"][0]["tokens"], 2);
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(root, true, &filter);
-    assert!(run(&cfg, OutputMode::Short, None, Some(100), false).is_err());
-    run(&cfg, OutputMode::Short, None, None, false).unwrap();
+    assert!(run(&cfg, OutputMode::Short, None, &gates(Some(100), false)).is_err());
+    run(&cfg, OutputMode::Short, None, &gates(None, false)).unwrap();
 }
 
 #[cfg(unix)]
@@ -144,11 +152,12 @@ fn direct_symlink_to_repo_file_is_measured_from_subdirectory() {
     assert_eq!(claude["tokens"], 21);
     assert_eq!(claude["imported_tokens"], 20);
     assert_eq!(claude["effective_tokens"], 41);
-    assert_eq!(agents["tokens"], 4);
+    // The root guide and the local one.
+    assert_eq!(agents["tokens"], 25);
 
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(&sub, true, &filter);
-    run(&cfg, OutputMode::Short, None, Some(1000), false).unwrap();
+    run(&cfg, OutputMode::Short, None, &gates(Some(1000), false)).unwrap();
 }
 
 #[cfg(unix)]
@@ -229,21 +238,41 @@ fn with_imports_measures_subdirectory_bridge_and_excludes_outside_root() {
         serde_json::json!(["AGENTS.md"])
     );
     assert_eq!(bridge_claude["effective_tokens"], 106);
-    run(&bridge_cfg, OutputMode::Short, None, Some(50), false).unwrap();
-    let err = run(&bridge_cfg, OutputMode::Short, None, Some(50), true).unwrap_err();
+    // The guides above the subdirectory count in the direct load of `agents`.
+    let bridge_agents = &bridge_val["loads"][0];
+    assert_eq!(bridge_agents["agent"], "agents");
+    assert_eq!(bridge_agents["tokens"], 106);
+    run(
+        &bridge_cfg,
+        OutputMode::Short,
+        None,
+        &gates(Some(106), false),
+    )
+    .unwrap();
+    let err = run(&bridge_cfg, OutputMode::Short, None, &gates(Some(50), true)).unwrap_err();
     assert_eq!(
         err.to_string(),
-        "loads over --max-tokens: . [claude] (106 estimated tokens)"
+        "loads over --max-tokens: . [agents] (106 estimated tokens), . [claude] (106 estimated tokens)"
     );
-    run(&bridge_cfg, OutputMode::Short, None, Some(106), true).unwrap();
+    run(
+        &bridge_cfg,
+        OutputMode::Short,
+        None,
+        &gates(Some(106), true),
+    )
+    .unwrap();
 
     // `--exclude AGENTS.md` excludes both `pkg/api/AGENTS.md` and root `AGENTS.md`.
     let filter = ExcludeFilter::new(&[], &[], &[], &["AGENTS.md".into()]);
     let cfg = WalkConfig::new(&sub, true, &filter);
     let rep = collect(&cfg).unwrap();
     let val = serde_json::to_value(json(&rep)).unwrap();
+    // The pattern leaves `pkg/AGENTS.md`, between the two.
     let loads = val["loads"].as_array().unwrap();
-    assert_eq!(loads.len(), 1);
+    assert_eq!(loads.len(), 2);
+    assert_eq!(loads[1]["agent"], "agents");
+    assert_eq!(loads[1]["files"].as_array().unwrap().len(), 1);
+    assert_eq!(loads[0]["agent"], "claude");
     assert_eq!(loads[0]["imported_files"], serde_json::json!([]));
     assert_eq!(loads[0]["imported_tokens"], 0);
     assert_eq!(
@@ -255,7 +284,7 @@ fn with_imports_measures_subdirectory_bridge_and_excludes_outside_root() {
             "reason": "missing-or-excluded",
         }])
     );
-    let err = run(&cfg, OutputMode::Short, None, Some(100), true).unwrap_err();
+    let err = run(&cfg, OutputMode::Short, None, &gates(Some(100), true)).unwrap_err();
     let msg = err.to_string();
     assert!(msg.contains("existing import was not measured"), "{msg}");
     assert!(
@@ -359,7 +388,7 @@ fn with_imports_distinguishes_unreadable_and_too_large_and_keeps_same_line_warni
             "reason": "unreadable",
         }])
     );
-    let err = run(&cfg, OutputMode::Short, None, Some(100), true).unwrap_err();
+    let err = run(&cfg, OutputMode::Short, None, &gates(Some(100), true)).unwrap_err();
     assert!(
         err.to_string()
             .contains("CLAUDE.md:1 (logo.png: unreadable)"),
@@ -377,8 +406,8 @@ fn with_imports_distinguishes_unreadable_and_too_large_and_keeps_same_line_warni
             "reason": "too-large",
         }])
     );
-    run(&cfg, OutputMode::Short, None, Some(100), false).unwrap();
-    let err = run(&cfg, OutputMode::Short, None, Some(100), true).unwrap_err();
+    run(&cfg, OutputMode::Short, None, &gates(Some(100), false)).unwrap();
+    let err = run(&cfg, OutputMode::Short, None, &gates(Some(100), true)).unwrap_err();
     assert!(
         err.to_string().contains("CLAUDE.md:1 (huge.md: too-large)"),
         "{err}"
@@ -393,7 +422,7 @@ fn with_imports_distinguishes_unreadable_and_too_large_and_keeps_same_line_warni
             {"file": "CLAUDE.md", "line": 1, "import": "b.png", "reason": "unreadable"},
         ])
     );
-    let err = run(&cfg, OutputMode::Short, None, Some(100), true).unwrap_err();
+    let err = run(&cfg, OutputMode::Short, None, &gates(Some(100), true)).unwrap_err();
     let msg = err.to_string();
     assert!(msg.contains("CLAUDE.md:1 (a.png: unreadable)"), "{msg}");
     assert!(msg.contains("CLAUDE.md:1 (b.png: unreadable)"), "{msg}");
@@ -409,8 +438,8 @@ fn with_imports_fails_on_excluded_existing_imports() {
     fs::write(root.join("CLAUDE.md"), "@secret.json\n").unwrap();
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(root, true, &filter);
-    run(&cfg, OutputMode::Short, None, Some(100), false).unwrap();
-    let err = run(&cfg, OutputMode::Short, None, Some(100), true).unwrap_err();
+    run(&cfg, OutputMode::Short, None, &gates(Some(100), false)).unwrap();
+    let err = run(&cfg, OutputMode::Short, None, &gates(Some(100), true)).unwrap_err();
     assert!(
         err.to_string()
             .contains("CLAUDE.md:1 (secret.json: missing-or-excluded)"),
@@ -439,7 +468,7 @@ fn imported_symlinks_resolve_inside_repo_and_fail_with_imports_when_escaping() {
         serde_json::json!(["docs/real.md"])
     );
     assert_eq!(val["loads"][0]["imported_tokens"], 20);
-    run(&cfg, OutputMode::Short, None, Some(100), true).unwrap();
+    run(&cfg, OutputMode::Short, None, &gates(Some(100), true)).unwrap();
 
     // Symlink to an unreadable binary reports the written mention, not the resolved target.
     let png = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0xff];
@@ -456,7 +485,7 @@ fn imported_symlinks_resolve_inside_repo_and_fail_with_imports_when_escaping() {
             "reason": "unreadable",
         }])
     );
-    let bin_err = run(&cfg, OutputMode::Short, None, Some(100), true).unwrap_err();
+    let bin_err = run(&cfg, OutputMode::Short, None, &gates(Some(100), true)).unwrap_err();
     assert!(
         bin_err
             .to_string()
@@ -479,8 +508,8 @@ fn imported_symlinks_resolve_inside_repo_and_fail_with_imports_when_escaping() {
             "reason": "outside-root",
         }])
     );
-    run(&cfg, OutputMode::Short, None, Some(100), false).unwrap();
-    let err = run(&cfg, OutputMode::Short, None, Some(100), true).unwrap_err();
+    run(&cfg, OutputMode::Short, None, &gates(Some(100), false)).unwrap();
+    let err = run(&cfg, OutputMode::Short, None, &gates(Some(100), true)).unwrap_err();
     let msg = err.to_string();
     assert!(
         msg.contains("CLAUDE.md:1 (escape.md: outside-root)"),
@@ -527,7 +556,7 @@ fn with_imports_warns_without_failing_on_missing_cycle_depth_and_personal_paths(
     );
     assert!(entries.contains(&("CLAUDE.md", "cycle")), "{entries:?}");
     assert!(entries.contains(&("e.md", "depth-limit")), "{entries:?}");
-    run(&cfg, OutputMode::Short, None, Some(100), true).unwrap();
+    run(&cfg, OutputMode::Short, None, &gates(Some(100), true)).unwrap();
 }
 
 #[test]
@@ -545,4 +574,114 @@ fn with_imports_cli_flag_requires_max_tokens() {
         ])
         .is_ok()
     );
+}
+
+/// The example of issue 339, with a budget of 20 bytes.
+fn shop() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    git2::Repository::init(root).unwrap();
+    fs::create_dir_all(root.join("lib/pkg")).unwrap();
+    fs::write(root.join("AGENTS.md"), "root\n").unwrap();
+    fs::write(root.join("AGENTS.override.md"), "root local guide\n").unwrap();
+    fs::write(root.join("lib/AGENTS.md"), "module\n").unwrap();
+    let limit = "[docs.agents.agents]\nmax_bytes = 20\n";
+    fs::write(root.join(".kimun.toml"), limit).unwrap();
+    dir
+}
+
+#[test]
+fn a_directory_without_guides_shows_what_reaches_it() {
+    let dir = shop();
+    let result = report(&dir.path().join("lib/pkg"));
+    assert_eq!(result["files"], serde_json::json!([]));
+    let load = &result["loads"][0];
+    assert_eq!(load["agent"], "agents");
+    assert_eq!(load["tokens"], 7);
+    assert_eq!(load["loaded_tokens"], 6);
+    assert_eq!(load["files"].as_array().unwrap().len(), 2);
+    let left_out = load["left_out"].as_array().unwrap();
+    assert_eq!(left_out[0]["reason"], "shadowed");
+    assert_eq!(left_out[1]["reason"], "truncated");
+    assert_eq!(left_out[1]["bytes"], 7);
+    assert_eq!(left_out[1]["loaded_bytes"], 3);
+}
+
+#[test]
+fn fail_on_truncated_fails_on_a_cut_and_max_tokens_reads_whole_files() {
+    let dir = shop();
+    let root = dir.path();
+    let filter = ExcludeFilter::default();
+    let sub = root.join("lib/pkg");
+    let cfg = WalkConfig::new(&sub, true, &filter);
+    let truncated = Gates {
+        fail_on_truncated: true,
+        ..Gates::default()
+    };
+    let err = run(&cfg, OutputMode::Short, None, &truncated).unwrap_err();
+    let msg = err.to_string();
+    assert!(
+        msg.starts_with("loads over the max_bytes of their agent: . [agents] ("),
+        "{msg}"
+    );
+    assert!(msg.ends_with("AGENTS.md: truncated)"), "{msg}");
+    run(&cfg, OutputMode::Short, None, &gates(Some(7), false)).unwrap();
+    assert!(run(&cfg, OutputMode::Short, None, &gates(Some(6), false)).is_err());
+
+    // A guide another wins over is no cut.
+    fs::write(root.join(".kimun.toml"), "").unwrap();
+    run(&cfg, OutputMode::Short, None, &truncated).unwrap();
+
+    fs::write(root.join("lib/AGENTS.md"), [0xff]).unwrap();
+    let err = run(&cfg, OutputMode::Short, None, &truncated).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "cannot check --fail-on-truncated: a direct instruction was not measured"
+    );
+    assert_eq!(report(&sub)["unmeasured"][0]["path"], "../../lib/AGENTS.md");
+}
+
+#[test]
+fn an_ignored_override_does_not_win() {
+    let dir = shop();
+    let root = dir.path();
+    fs::write(root.join(".gitignore"), "AGENTS.override.md\n").unwrap();
+    for path in [root.to_path_buf(), root.join("lib")] {
+        let result = report(&path);
+        let loads = result["loads"].as_array().unwrap();
+        assert!(!loads.is_empty());
+        for load in loads {
+            assert_eq!(load["left_out"], serde_json::json!([]));
+        }
+    }
+}
+
+#[test]
+fn a_directory_of_tests_reads_the_guides_above_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    git2::Repository::init(root).unwrap();
+    fs::create_dir_all(root.join("tests/api")).unwrap();
+    fs::write(root.join("AGENTS.md"), "root").unwrap();
+    fs::write(root.join("tests/AGENTS.md"), "tests").unwrap();
+    let filter = ExcludeFilter::default();
+    let sub = root.join("tests/api");
+    let cfg = WalkConfig::new(&sub, false, &filter);
+    assert_eq!(collect(&cfg).unwrap().loads[0].tokens, 3);
+}
+
+#[test]
+fn an_agent_of_the_configuration_has_loads() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("CONVENTIONS.md"), "text").unwrap();
+    fs::write(root.join("GEMINI.md"), "text").unwrap();
+    let config =
+        "[docs.agents.aider]\nfiles = [\"CONVENTIONS.md\"]\n[docs.agents.gemini]\nfiles = []\n";
+    fs::write(root.join(".kimun.toml"), config).unwrap();
+    let result = report(root);
+    assert_eq!(result["files"].as_array().unwrap().len(), 1);
+    assert_eq!(result["files"][0]["role"], "instructions");
+    assert_eq!(result["loads"].as_array().unwrap().len(), 1);
+    assert_eq!(result["loads"][0]["agent"], "aider");
 }

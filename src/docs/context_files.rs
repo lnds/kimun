@@ -1,14 +1,13 @@
 //! Inventory the walk once. Imports can only refer to regular files the walk kept.
 use super::{
-    context::{Load, Repeated, Role},
+    agents::Agents,
+    context::{Repeated, Role},
+    guides::{Place, Unmeasured, guides_above, is_file_or_link, page, read_context},
     imports::Catalog,
+    loads::{Guide, Load},
 };
-use crate::{git::GitRepo, walk::WalkConfig};
-use std::{
-    collections::HashSet,
-    error::Error,
-    path::{Path, PathBuf},
-};
+use crate::{config::KimunConfig, git::GitRepo, walk::WalkConfig};
+use std::{collections::HashSet, error::Error, path::PathBuf};
 
 /// A context file and what is measured of it.
 pub struct ContextFile {
@@ -23,86 +22,66 @@ pub struct ContextFile {
     pub changed: Option<i64>,
 }
 
-#[derive(serde::Serialize)]
-pub struct Unmeasured {
-    pub path: PathBuf,
-    pub role: Role,
-    pub reason: &'static str,
-}
-
 pub struct ContextReport {
     pub unmeasured: Vec<Unmeasured>,
     pub files: Vec<ContextFile>,
+    /// The instructions the loads name, above the analysed directory too.
+    pub guides: Vec<Guide>,
     pub loads: Vec<Load>,
     pub repeated: Vec<Repeated>,
 }
 
-fn inventory(cfg: &WalkConfig<'_>, prefix: &Path, catalog: &mut Catalog) -> Vec<(PathBuf, Role)> {
+fn inventory(
+    cfg: &WalkConfig<'_>,
+    place: &Place,
+    agents: &Agents,
+    catalog: &mut Catalog,
+) -> Vec<(PathBuf, Role)> {
     crate::walk::walk(cfg.path, cfg.exclude_tests(), cfg.filter)
         .flatten()
         .filter_map(|entry| {
             let path = entry.path();
             let relative = path.strip_prefix(cfg.path).ok()?;
+            let in_root = place.prefix.join(relative);
             if entry.file_type()?.is_file() {
-                catalog.include(&prefix.join(relative));
+                catalog.include(&in_root);
             }
-            let role = super::context::role(relative)?;
-            (path.is_symlink() || path.is_file()).then(|| (path.to_owned(), role))
+            let role = match agents.read(&in_root) {
+                true => Role::Instructions,
+                false => super::context::role(relative)?,
+            };
+            is_file_or_link(path).then(|| (path.to_owned(), role))
         })
         .collect()
 }
 
-/// Add regular files from the rest of the repository outside `base` so Claude
-/// imports like `@../../AGENTS.md` resolve from a subdirectory analysis.
-/// Entries under `base` are already filtered relative to `cfg.path`; entries
-/// outside `base` are filtered relative to `root`.
-fn include_repository(cfg: &WalkConfig<'_>, root: &Path, base: &Path, catalog: &mut Catalog) {
-    for entry in crate::walk::walk(root, cfg.exclude_tests(), cfg.filter).flatten() {
-        let path = entry.path();
-        if path.starts_with(base) {
-            continue;
-        }
-        if entry.file_type().is_some_and(|ft| ft.is_file())
-            && let Ok(relative) = path.strip_prefix(root)
-        {
-            catalog.include(relative);
-        }
-    }
-}
-
-fn read_context(path: &Path, root: &Path) -> Result<(PathBuf, String), &'static str> {
-    let full = path.canonicalize().map_err(|_| "unreadable")?;
-    full.strip_prefix(root).map_err(|_| "outside-root")?;
-    let text = std::fs::read_to_string(&full).map_err(|_| "unreadable")?;
-    Ok((full, text))
-}
-
 pub(super) fn collect(cfg: &WalkConfig<'_>) -> Result<ContextReport, Box<dyn Error>> {
-    let base = cfg.path.canonicalize()?;
-    let discovered = super::repository_root(cfg.path)?;
-    let root = if base.starts_with(&discovered) {
-        discovered
-    } else {
-        base.clone()
-    };
-    let prefix = base.strip_prefix(&root).unwrap_or(Path::new(""));
-    let repository = super::repository(&root);
-    let history = GitRepo::open(&root)
+    let place = Place::of(cfg.path)?;
+    let agents = Agents::new(&KimunConfig::load_from(&place.root).docs.agents);
+    let repository = super::repository(&place.root);
+    let history = GitRepo::open(&place.root)
         .ok()
         .and_then(|git| git.commits_by_file().ok());
     let mut catalog = Catalog::default();
     let mut files = Vec::new();
     let mut unmeasured = Vec::new();
     let mut texts = Vec::new();
-    let mut roles = Vec::new();
-    let mut sources = Vec::new();
+    let mut guides = Vec::new();
     let mut read = HashSet::new();
     let mut unique = Vec::new();
-    for (path, role) in inventory(cfg, prefix, &mut catalog) {
+    for (path, role) in inventory(cfg, &place, &agents, &mut catalog) {
         let relative = path.strip_prefix(cfg.path)?;
-        let (full, text) = match read_context(&path, &root) {
+        let guide = |page| Guide {
+            path: place.prefix.join(relative),
+            walked: path.clone(),
+            page,
+        };
+        let (source, text) = match read_context(&path, &place.root) {
             Ok(read) => read,
             Err(reason) => {
+                if role == Role::Instructions {
+                    guides.push(guide(None));
+                }
                 unmeasured.push(Unmeasured {
                     path: relative.to_owned(),
                     role,
@@ -113,54 +92,41 @@ pub(super) fn collect(cfg: &WalkConfig<'_>) -> Result<ContextReport, Box<dyn Err
         };
         // A link to a file already read, such as AGENTS.md to CLAUDE.md,
         // repeats nothing.
-        if read.insert(full.clone()) {
+        if read.insert(source.clone()) {
             unique.push(files.len());
         }
-        let tokens = super::context::tokens(&text);
-        let source = full.strip_prefix(&root)?;
-        sources.push(source.to_owned());
-        if role == Role::Instructions {
-            catalog.instruction(source, &text);
-        }
-        let commits = history.as_ref().map(|h| h.get(source));
+        let commits = history.as_ref().map(|h| h.get(&source));
+        let full = place.root.join(&source);
         files.push(ContextFile {
             path: path.clone(),
             role,
-            tokens,
+            tokens: super::context::tokens(&text),
             rules: super::context::rules(&text),
             dead: super::refs::check(&full, &text, &repository).dead.len(),
             commits: commits.map(|c| c.map_or(0, Vec::len)),
             changed: commits.flatten().and_then(|c| c.iter().map(|c| c.1).max()),
         });
-        roles.push((relative.to_path_buf(), role, tokens));
+        if role == Role::Instructions {
+            guides.push(guide(Some(page(&mut catalog, source, text.clone()))));
+        }
         texts.push(text);
     }
-    let loads = expanded_loads(cfg, &mut catalog, &root, &base, &roles, &sources);
+    guides.extend(guides_above(
+        cfg,
+        &place,
+        &agents,
+        &mut catalog,
+        &mut unmeasured,
+    ));
+    let mut loads = super::loads::loads(&guides, &agents, &place.prefix);
+    super::loads::expand(&mut loads, &guides, &mut catalog, &place.root);
     Ok(ContextReport {
         unmeasured,
         loads,
+        guides,
         repeated: repeated(&texts, &unique),
         files,
     })
-}
-
-fn expanded_loads(
-    cfg: &WalkConfig<'_>,
-    catalog: &mut Catalog,
-    root: &Path,
-    base: &Path,
-    roles: &[(PathBuf, Role, usize)],
-    sources: &[PathBuf],
-) -> Vec<Load> {
-    let mut loads = super::context::loads(roles);
-    if base != root && loads.iter().any(|load| load.family == "claude") {
-        include_repository(cfg, root, base, catalog);
-    }
-    for load in loads.iter_mut().filter(|load| load.family == "claude") {
-        let direct = load.files.iter().map(|&i| sources[i].clone()).collect();
-        load.expansion = catalog.expand(root, direct);
-    }
-    loads
 }
 
 fn repeated(texts: &[String], unique: &[usize]) -> Vec<Repeated> {

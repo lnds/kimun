@@ -41,6 +41,11 @@ pub enum DocsCommands {
         /// Count local Claude imports in the --max-tokens budget check
         #[arg(long, requires = "max_tokens")]
         with_imports: bool,
+
+        /// Exit with code 1 when the max_bytes of an agent cuts a file of a
+        /// load or leaves it out (for CI)
+        #[arg(long)]
+        fail_on_truncated: bool,
     },
 
     /// The links between documents as a graph: broken links, orphan
