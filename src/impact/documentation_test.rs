@@ -36,6 +36,7 @@ fn rules(covers: &[(&str, &str)], ignore: &[&str]) -> Rules {
             .map(|(code, doc)| (code.to_string(), OneOrMany::One(doc.to_string())))
             .collect(),
         ignore: ignore.iter().map(|s| s.to_string()).collect(),
+        ..Default::default()
     };
     Rules::new(&config).unwrap()
 }

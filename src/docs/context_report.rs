@@ -6,27 +6,23 @@ use std::error::Error;
 use chrono::DateTime;
 use serde::Serialize;
 
-use super::context::{Load, Role};
-use super::context_files::{ContextReport, Unmeasured, collect};
+use super::context::Role;
+use super::context_files::{ContextReport, collect};
+use super::context_gates::Gates;
+use super::guides::Unmeasured;
 use super::imports::Expansion;
+use super::loads::{Load, Reason, shown};
 use crate::options::OutputMode;
 use crate::report_helpers::{self, table};
 use crate::walk::WalkConfig;
 
 impl ContextReport {
-    /// A file as reports show it, under its own name though it links to
-    /// another.
     fn shown(&self, file: usize) -> String {
-        let path = &self.files[file].path;
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
-        match path.parent().map(report_helpers::shown) {
-            Some(dir) if !dir.is_empty() && dir != "." => format!("{dir}/{name}"),
-            _ => name.into_owned(),
-        }
+        shown(&self.files[file].path)
     }
 
     fn load_files(&self, load: &Load) -> Vec<String> {
-        load.files.iter().map(|&f| self.shown(f)).collect()
+        load.files.iter().map(|&f| self.guides[f].shown()).collect()
     }
 }
 
@@ -36,8 +32,7 @@ pub fn run(
     cfg: &WalkConfig<'_>,
     output: OutputMode,
     top: Option<usize>,
-    max_tokens: Option<usize>,
-    with_imports: bool,
+    gates: &Gates,
 ) -> Result<(), Box<dyn Error>> {
     let report = collect(cfg)?;
     match output {
@@ -56,83 +51,7 @@ pub fn run(
             file.reason
         );
     }
-    match max_tokens {
-        Some(max) => check_budget(&report, max, with_imports),
-        None => Ok(()),
-    }
-}
-
-fn check_budget(
-    report: &ContextReport,
-    max: usize,
-    with_imports: bool,
-) -> Result<(), Box<dyn Error>> {
-    if report
-        .unmeasured
-        .iter()
-        .any(|f| f.role == Role::Instructions)
-    {
-        return Err("cannot check --max-tokens: a direct instruction was not measured".into());
-    }
-    if with_imports {
-        check_unmeasured_imports(report)?;
-    }
-    let kind = if with_imports { "estimated" } else { "direct" };
-    let over: Vec<String> = report
-        .loads
-        .iter()
-        .filter_map(|l| {
-            let count = load_tokens(l, with_imports);
-            (count > max)
-                .then(|| format!("{} [{}] ({count} {kind} tokens)", directory(l), l.family))
-        })
-        .collect();
-    if over.is_empty() {
-        Ok(())
-    } else {
-        Err(format!("loads over --max-tokens: {}", over.join(", ")).into())
-    }
-}
-
-fn load_tokens(load: &Load, with_imports: bool) -> usize {
-    if with_imports {
-        load.tokens + load.expansion.imported_tokens
-    } else {
-        load.tokens
-    }
-}
-
-fn check_unmeasured_imports(report: &ContextReport) -> Result<(), Box<dyn Error>> {
-    let missing: std::collections::BTreeSet<String> = report
-        .loads
-        .iter()
-        .flat_map(|l| &l.expansion.unmeasured_imports)
-        .map(|w| {
-            format!(
-                "{}:{} ({}: {})",
-                w.file.display(),
-                w.line,
-                w.import,
-                w.reason
-            )
-        })
-        .collect();
-    if missing.is_empty() {
-        return Ok(());
-    }
-    let list: Vec<String> = missing.into_iter().collect();
-    Err(format!(
-        "cannot check --max-tokens --with-imports: an existing import was not measured ({})",
-        list.join(", ")
-    )
-    .into())
-}
-
-fn directory(load: &Load) -> String {
-    match load.dir.as_os_str().is_empty() {
-        true => ".".to_string(),
-        false => load.dir.display().to_string(),
-    }
+    gates.check(&report)
 }
 
 fn date(time: Option<i64>) -> String {
@@ -146,7 +65,7 @@ fn count(value: Option<usize>) -> String {
 }
 
 pub fn print_report(report: &ContextReport, top: Option<usize>) {
-    if report.files.is_empty() {
+    if report.files.is_empty() && report.loads.is_empty() {
         println!("No context files of coding agents found.");
         return;
     }
@@ -173,13 +92,14 @@ pub fn print_report(report: &ContextReport, top: Option<usize>) {
         ],
         &files,
     );
-    let loads: Vec<[String; 6]> = report.loads[..limit(report.loads.len())]
+    let loads: Vec<[String; 7]> = report.loads[..limit(report.loads.len())]
         .iter()
         .map(|l| {
             [
-                directory(l),
-                l.family.to_string(),
+                l.directory(),
+                l.agent.clone(),
                 l.tokens.to_string(),
+                l.loaded_tokens.to_string(),
                 l.expansion.imported_tokens.to_string(),
                 (l.tokens + l.expansion.imported_tokens).to_string(),
                 report.load_files(l).join(", "),
@@ -192,12 +112,14 @@ pub fn print_report(report: &ContextReport, top: Option<usize>) {
             "Directory",
             "Agent",
             "Direct",
+            "Loaded",
             "Imported",
             "Estimated",
             "Direct files",
         ],
         &loads,
     );
+    print_left_out(report, &limit);
     let warnings: std::collections::BTreeSet<_> = report
         .loads
         .iter()
@@ -243,6 +165,32 @@ pub fn print_report(report: &ContextReport, top: Option<usize>) {
     );
 }
 
+/// The files of the loads that are not read, or not whole.
+fn print_left_out(report: &ContextReport, limit: &dyn Fn(usize) -> usize) {
+    let rows: Vec<[String; 6]> = report
+        .loads
+        .iter()
+        .flat_map(|load| load.left_out.iter().map(move |left| (load, left)))
+        .map(|(load, left)| {
+            [
+                load.directory(),
+                load.agent.clone(),
+                report.guides[left.file].shown(),
+                left.reason.name().to_string(),
+                count(left.bytes),
+                left.loaded_bytes.to_string(),
+            ]
+        })
+        .collect();
+    if !rows.is_empty() {
+        table(
+            "Not loaded whole — another file won, or the bytes of the agent ran out",
+            ["Directory", "Agent", "File", "Reason", "Bytes", "Loaded"],
+            &rows[..limit(rows.len())],
+        );
+    }
+}
+
 #[derive(Serialize)]
 struct JsonFile {
     path: String,
@@ -260,9 +208,20 @@ struct JsonLoad<'a> {
     #[serde(flatten)]
     expansion: &'a Expansion,
     directory: String,
-    agent: &'static str,
+    agent: &'a str,
+    /// Of the files whole, whatever fits in the budget of the agent.
     tokens: usize,
+    loaded_tokens: usize,
     files: Vec<String>,
+    left_out: Vec<JsonLeftOut>,
+}
+
+#[derive(Serialize)]
+struct JsonLeftOut {
+    file: String,
+    reason: Reason,
+    bytes: Option<usize>,
+    loaded_bytes: usize,
 }
 
 #[derive(Serialize)]
@@ -313,11 +272,22 @@ fn json(report: &ContextReport) -> JsonContext<'_> {
             .iter()
             .map(|l| JsonLoad {
                 directory: l.dir.display().to_string(),
-                agent: l.family,
+                agent: &l.agent,
                 effective_tokens: l.tokens + l.expansion.imported_tokens,
                 expansion: &l.expansion,
                 tokens: l.tokens,
+                loaded_tokens: l.loaded_tokens,
                 files: report.load_files(l),
+                left_out: l
+                    .left_out
+                    .iter()
+                    .map(|left| JsonLeftOut {
+                        file: report.guides[left.file].shown(),
+                        reason: left.reason,
+                        bytes: left.bytes,
+                        loaded_bytes: left.loaded_bytes,
+                    })
+                    .collect(),
             })
             .collect(),
         repeated: report
@@ -340,7 +310,7 @@ fn json(report: &ContextReport) -> JsonContext<'_> {
 
 pub fn print_short(report: &ContextReport) {
     println!(
-        "context files:{} tokens:{} max_load:{} rules:{} repeated:{} dead:{} max_effective:{} import_warnings:{} unmeasured:{}",
+        "context files:{} tokens:{} max_load:{} rules:{} repeated:{} dead:{} max_effective:{} import_warnings:{} unmeasured:{} truncated:{}",
         report.files.len(),
         report.files.iter().map(|f| f.tokens).sum::<usize>(),
         report.loads.first().map_or(0, |l| l.tokens),
@@ -359,6 +329,12 @@ pub fn print_short(report: &ContextReport) {
             .map(|l| l.expansion.import_warnings.len())
             .sum::<usize>(),
         report.unmeasured.len(),
+        report
+            .loads
+            .iter()
+            .flat_map(|l| &l.left_out)
+            .filter(|left| left.reason.is_cut())
+            .count(),
     );
 }
 

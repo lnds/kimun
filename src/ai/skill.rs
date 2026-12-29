@@ -125,7 +125,7 @@ Links, images and anchors of Markdown documents that lead nowhere, and paths in 
 ```bash
 km docs context [PATH] --format json
 ```
-CLAUDE.md, AGENTS.md, rules, skills: `tokens` per file, `loads` (what an agent reads together in a directory, by `agent` family), `rules` (lines that ask), `repeated` lines across files, `dead_references`. Point at the largest loads and at what is repeated.
+CLAUDE.md, AGENTS.md, rules, skills: `tokens` per file, `loads` (what each `agent` reads together in a directory, from the repository root down: `tokens` of the files whole, `loaded_tokens` of what fits in its budget, `left_out` with the files shadowed, truncated or over budget), `rules` (lines that ask), `repeated` lines across files, `dead_references`. Point at the largest loads and at what is repeated.
 
 ### Links Between Notes
 ```bash

@@ -37,6 +37,11 @@
 /// inert = ["scripts/**"]  # changed files that reach nothing, besides documentation
 /// entry_points = ["**/endpoint.ex"]  # files run rather than used, besides tasks and scripts
 ///
+/// [docs.agents.agents]  # what a coding agent reads, for km docs context
+/// files     = ["AGENTS.override.md", "AGENTS.md"]
+/// select    = "first"  # the first one present in a directory, or "all" (default)
+/// max_bytes = 32768    # shared from the repository root down
+///
 /// [exclude]
 /// dirs       = ["vendor", "third_party"]  # directory names, at any depth (as --exclude-dir)
 /// extensions = ["sql", "proto"]          # file extensions (as --exclude-ext)
@@ -148,6 +153,30 @@ pub struct DocsConfig {
     /// Globs of documents that never need to follow the code.
     #[serde(default)]
     pub ignore: Vec<String>,
+    /// What each coding agent reads, for `km docs context`, by its name.
+    #[serde(default)]
+    pub agents: std::collections::BTreeMap<String, AgentConfig>,
+}
+
+/// What a coding agent reads. A key not given keeps the built-in value of
+/// that agent, if it has one.
+#[derive(Debug, Default, Deserialize)]
+pub struct AgentConfig {
+    /// Names, or paths under each directory. None turns the agent off.
+    pub files: Option<Vec<String>>,
+    /// Which of the files a directory holds are read. All when not given.
+    pub select: Option<Select>,
+    /// Bytes shared by the files of a load, from the root down.
+    pub max_bytes: Option<usize>,
+}
+
+/// Which of the files of an agent present in a directory it reads.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Select {
+    /// The first present, in the order they are listed.
+    First,
+    All,
 }
 
 /// A value of `.kimun.toml` given as one string or as a list of them.
@@ -551,6 +580,20 @@ mod tests {
         assert_eq!(KimunConfig::default().map.llm_thresholds(), (95.0, 70.0));
         let cfg = parse("[map]\nllm_friendly = 90\nllm_risk = 60\n");
         assert_eq!(cfg.map.llm_thresholds(), (90.0, 60.0));
+    }
+
+    #[test]
+    fn the_agents_of_the_docs_section_are_parsed() {
+        let cfg = parse(
+            "[docs.agents.codex]\nfiles = [\"A.md\"]\nselect = \"first\"\nmax_bytes = 9\n[docs.agents.gemini]\nfiles = []\n",
+        );
+        let codex = &cfg.docs.agents["codex"];
+        assert_eq!(codex.files.as_deref(), Some(&["A.md".to_string()][..]));
+        assert_eq!(codex.select, Some(Select::First));
+        assert_eq!(codex.max_bytes, Some(9));
+        let gemini = &cfg.docs.agents["gemini"];
+        assert_eq!(gemini.files.as_deref(), Some(&[][..]));
+        assert!(gemini.select.is_none() && gemini.max_bytes.is_none());
     }
 
     #[test]

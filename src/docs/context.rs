@@ -4,7 +4,7 @@
 //! they repeat have a cost.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::Serialize;
 
@@ -12,7 +12,8 @@ use serde::Serialize;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
-    /// Read for every task under its directory: `CLAUDE.md`, `AGENTS.md`.
+    /// Read for every task under its directory, by some agent of
+    /// `agents::Agents`: `CLAUDE.md`, `AGENTS.md`.
     Instructions,
     /// Rules of an editor: `.cursorrules`, `.cursor/rules/`, Copilot.
     Rules,
@@ -36,11 +37,10 @@ impl Role {
     }
 }
 
-const INSTRUCTIONS: [&str; 4] = ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "GEMINI.md"];
 const RULES: [&str; 3] = [".cursorrules", ".windsurfrules", "copilot-instructions.md"];
 
-/// The role of a file, by its path relative to the walk; none for a file
-/// that is no context of an agent.
+/// The role of a file besides instructions, which `agents` tells, by its
+/// path relative to the walk; none for a file that is no context of an agent.
 pub fn role(path: &Path) -> Option<Role> {
     let name = path.file_name()?.to_str()?;
     let dirs: Vec<&str> = path
@@ -51,9 +51,7 @@ pub fn role(path: &Path) -> Option<Role> {
         .collect();
     let under = |a: &str, b: &str| dirs.windows(2).any(|w| w == [a, b]);
     let markdown = name.ends_with(".md") || name.ends_with(".mdc");
-    if INSTRUCTIONS.contains(&name) {
-        Some(Role::Instructions)
-    } else if RULES.contains(&name)
+    if RULES.contains(&name)
         || (markdown && (under(".cursor", "rules") || under(".github", "instructions")))
     {
         Some(Role::Rules)
@@ -182,70 +180,6 @@ pub fn repeated(texts: &[&str]) -> Vec<Repeated> {
             .then_with(|| a.text.cmp(&b.text))
     });
     found
-}
-
-/// The agents whose instructions a file is: Claude reads `CLAUDE.md`,
-/// Codex and others `AGENTS.md`, Gemini `GEMINI.md`.
-fn family(path: &Path) -> &'static str {
-    match path.file_name().and_then(|n| n.to_str()) {
-        Some("AGENTS.md") => "agents",
-        Some("GEMINI.md") => "gemini",
-        _ => "claude",
-    }
-}
-
-/// What an agent working in a directory reads together: the instructions
-/// of its family from the root of the walk down to it.
-#[derive(Debug, PartialEq)]
-pub struct Load {
-    pub dir: PathBuf,
-    /// `claude`, `agents` or `gemini`.
-    pub family: &'static str,
-    /// Indexes of the files, from the root down.
-    pub files: Vec<usize>,
-    pub tokens: usize,
-    pub(super) expansion: super::imports::Expansion,
-}
-
-/// The loads of every directory that holds instructions, for each family,
-/// largest first. `files` are the paths relative to the walk, with their
-/// role and tokens.
-pub fn loads(files: &[(PathBuf, Role, usize)]) -> Vec<Load> {
-    let instructions: Vec<(usize, &Path, &'static str)> = files
-        .iter()
-        .enumerate()
-        .filter(|(_, (_, role, _))| *role == Role::Instructions)
-        .map(|(i, (path, _, _))| (i, path.parent().unwrap_or(Path::new("")), family(path)))
-        .collect();
-    let places: BTreeSet<(&Path, &'static str)> = instructions
-        .iter()
-        .map(|(_, dir, fam)| (*dir, *fam))
-        .collect();
-    let mut loads: Vec<Load> = places
-        .into_iter()
-        .map(|(dir, fam)| {
-            let mut read: Vec<usize> = instructions
-                .iter()
-                .filter(|(_, above, f)| *f == fam && dir.starts_with(above))
-                .map(|(i, _, _)| *i)
-                .collect();
-            read.sort_by_key(|&i| (files[i].0.components().count(), i));
-            Load {
-                expansion: Default::default(),
-                dir: dir.to_path_buf(),
-                family: fam,
-                tokens: read.iter().map(|&i| files[i].2).sum(),
-                files: read,
-            }
-        })
-        .collect();
-    loads.sort_by(|a, b| {
-        b.tokens
-            .cmp(&a.tokens)
-            .then_with(|| a.dir.cmp(&b.dir))
-            .then_with(|| a.family.cmp(b.family))
-    });
-    loads
 }
 
 #[cfg(test)]

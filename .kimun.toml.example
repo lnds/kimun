@@ -106,6 +106,17 @@ complexity = "indent"  # default: indent
 # Changelogs (CHANGELOG, CHANGES, HISTORY) always are.
 # ignore = ["docs/adr/**"]
 
+# What each coding agent reads, for km docs context. The built-in agents are
+# agents (as below), claude and gemini; a key given here replaces that key
+# alone, another name adds an agent and files = [] turns one off.
+# [docs.agents.agents]
+# Names, or paths such as ".claude/CLAUDE.md", under each directory.
+# files = ["AGENTS.override.md", "AGENTS.md"]
+# "first" reads the first one present in a directory, "all" (default) every one.
+# select = "first"
+# Bytes shared by the files of a load, from the repository root down.
+# max_bytes = 32768
+
 [exclude]
 # Files and directories every command leaves out, besides .gitignore. They add
 # to the --exclude-dir, --exclude-ext and --exclude flags; --list-excluded

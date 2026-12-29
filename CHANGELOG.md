@@ -4,6 +4,8 @@
 
 - `km docs context` shows how many tokens local imports (including non-Markdown files such as `@package.json`) add to each Claude load. `--max-tokens` checks direct loads by default; pass `--with-imports` to gate on estimated loads instead. It also fails if a direct instruction cannot be measured (including a symlink leaving the repository; links within the same repository keep being measured). JSON lists those files in `unmeasured`.
 - `km docs context` now names the written import in `import_warnings` and `--with-imports` failures (reporting `unreadable` for binary or non-UTF-8 files and `too-large` past 1 MiB), and applies `--exclude` patterns to imported files outside an analysed subdirectory (matched relative to the repository root).
+- `km docs context` reads what each agent loads from a table, which `[docs.agents]` in `.kimun.toml` changes or extends: its files, which of them wins in a directory and the bytes that fit. For `agents`, `AGENTS.override.md` now wins over `AGENTS.md` and 32 KiB are shared from the repository root down; JSON loads gain `loaded_tokens` and `left_out`, and `--fail-on-truncated` fails when a file is cut or left out by the budget. `tokens` and `--max-tokens` keep counting whole files.
+- `km docs context` starts each load at the repository root, also when a subdirectory is analyzed: the guides above it now count, so `km docs context pkg/api --max-tokens N` can go over a limit it passed before. `.claude/CLAUDE.md` counts for the directory that holds `.claude` and no longer has a load of its own.
 
 ## v0.54.0 (2026-12-20)
 

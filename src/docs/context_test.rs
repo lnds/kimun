@@ -3,8 +3,6 @@ use super::*;
 #[test]
 fn roles_by_path() {
     let role_of = |p: &str| role(Path::new(p));
-    assert_eq!(role_of("CLAUDE.md"), Some(Role::Instructions));
-    assert_eq!(role_of("apps/web/AGENTS.md"), Some(Role::Instructions));
     assert_eq!(role_of(".cursorrules"), Some(Role::Rules));
     assert_eq!(role_of(".cursor/rules/rust.mdc"), Some(Role::Rules));
     assert_eq!(
@@ -50,30 +48,5 @@ fn repeated_lines_across_files() {
     assert!(
         repeated(&[c]).is_empty(),
         "within one file it is no repetition"
-    );
-}
-
-#[test]
-fn a_load_is_the_instructions_from_the_root_down() {
-    let files = vec![
-        (PathBuf::from("CLAUDE.md"), Role::Instructions, 100),
-        (PathBuf::from("apps/web/CLAUDE.md"), Role::Instructions, 50),
-        (PathBuf::from("apps/web/AGENTS.md"), Role::Instructions, 20),
-        (PathBuf::from("apps/api/CLAUDE.md"), Role::Instructions, 10),
-        (PathBuf::from(".claude/skills/x/SKILL.md"), Role::Skill, 500),
-    ];
-    let loads = loads(&files);
-    let summary: Vec<(&str, &str, Vec<usize>, usize)> = loads
-        .iter()
-        .map(|l| (l.dir.to_str().unwrap(), l.family, l.files.clone(), l.tokens))
-        .collect();
-    assert_eq!(
-        summary,
-        [
-            ("apps/web", "claude", vec![0, 1], 150),
-            ("apps/api", "claude", vec![0, 3], 110),
-            ("", "claude", vec![0], 100),
-            ("apps/web", "agents", vec![2], 20),
-        ]
     );
 }

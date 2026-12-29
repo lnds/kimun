@@ -1705,18 +1705,19 @@ With `--kind docs`, `km deps` builds the same graph: fan-in and fan-out of each 
 ```bash
 km docs context [path]
 km docs context --max-tokens 8000   # in CI
+km docs context lib/pkg --fail-on-truncated
 ```
 
 | Role | Files |
 |------|-------|
-| `instructions` | `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `GEMINI.md`, read for every task under their directory |
+| `instructions` | the files of each [agent](#what-each-agent-reads), read for every task under their directory |
 | `rules` | `.cursorrules`, `.cursor/rules/`, `.windsurfrules`, `.github/copilot-instructions.md`, `.github/instructions/` |
 | `skill`, `agent`, `command` | `.claude/skills/` (and any `SKILL.md`), `.claude/agents/`, `.claude/commands/` |
 
 | Measure | What |
 |---------|------|
 | Tokens | approximate: characters / 4 |
-| Loads | estimates for each family along the path from the analysis root to a directory with instructions |
+| Loads | estimates for each agent along the path from the repository root to a directory with instructions, and to the analyzed directory |
 | Rules | lines of prose that ask (`must`, `never`, `always`, `do not`, `should`, `debe`, `nunca`, `siempre`, …): a rough measure of how much is asked |
 | Repeated | lines of prose found in more than one context file; a link such as `AGENTS.md → CLAUDE.md` repeats nothing |
 | Dead | the references [`km docs refs`](#km-docs-refs----dead-references-in-documentation) finds dead |
@@ -1728,7 +1729,7 @@ estimated tokens. For example, an 11-character bridge and a 401-character guide 
 Each load keeps direct `tokens` and `files`. It adds `imported_tokens`, `imported_files`,
 `effective_tokens` (the sum) and `import_warnings` with source, line, import and reason. Each
 repository-relative file counts once per load. Shared files count separately for each
-directory and family.
+directory and agent.
 
 Imports resolve relative to each source within the repository through four hops. Regular
 UTF-8 files kept by the filtered walk qualify (including non-Markdown files such as
@@ -1747,7 +1748,41 @@ checks `effective_tokens` instead and also fails if an existing in-repo import c
 measured. Short output gives counts for `unmeasured`, `import_warnings` (summed over loads)
 and `max_effective`. `max_load` and terse output keep using direct loads. This estimate
 excludes client preferences, conditional rules, personal configuration and runtime context.
-Other families show direct costs only.
+Other agents show direct costs only.
+
+#### What each agent reads
+
+| Agent | Files | In a directory | Bytes |
+|-------|-------|----------------|-------|
+| `agents` | `AGENTS.override.md`, `AGENTS.md` | the first one present | 32768 |
+| `claude` | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` | all | no limit |
+| `gemini` | `GEMINI.md` | all | no limit |
+
+`agents` stands for the tools that read `AGENTS.md`, with the precedence and the budget of Codex. `.kimun.toml`, at the root of the repository, changes an agent or adds one:
+
+```toml
+[docs.agents.agents]
+max_bytes = 65536                 # the other keys keep their defaults
+
+[docs.agents.aider]
+files = ["CONVENTIONS.md"]        # names, or paths under each directory
+
+[docs.agents.gemini]
+files = []                        # off
+```
+
+`select` is `"first"`, the first of `files` present in each directory, or `"all"`, the default of a new agent. `max_bytes` is shared by the files of a load from the repository root down. A file that is blank spends none of it. A file the walk leaves out, such as one git ignores, is not present and wins over nothing.
+
+A load starts at the root of the repository, also when a subdirectory is analyzed: with a 17-byte `AGENTS.override.md` and a 5-byte `AGENTS.md` at the root, a 7-byte `lib/AGENTS.md` and `max_bytes = 20`, `km docs context lib/pkg` shows a load of 7 tokens of which 6 are loaded, and why:
+
+```json
+"left_out": [
+  { "file": "AGENTS.md", "reason": "shadowed", "bytes": 5, "loaded_bytes": 0 },
+  { "file": "lib/AGENTS.md", "reason": "truncated", "bytes": 7, "loaded_bytes": 3 }
+]
+```
+
+The reason is `shadowed` (another name of the directory won), `truncated` (only its start fits) or `over-budget` (nothing was left for it). `tokens` counts the files that won whole and is what `--max-tokens` checks; `loaded_tokens` counts what fits. The budget does not count imports. `--fail-on-truncated` fails on the last two reasons.
 
 `--max-tokens N` exits with code 1 when a load goes over N tokens. Files ignored by git are not read, and `.claude/` often is; `--kind` does not apply, the exclude flags do.
 
@@ -1755,6 +1790,7 @@ Other families show direct costs only.
 |------|-------------|
 | `--max-tokens N` | Exit with code 1 when a direct load goes over N tokens |
 | `--with-imports` | Count local Claude imports in the `--max-tokens` check (requires `--max-tokens`) |
+| `--fail-on-truncated` | Exit with code 1 when the `max_bytes` of an agent cuts a file of a load or leaves it out |
 | `--top N` | Rows of each table (default: 20); JSON lists every entry |
 | `--format {table,json,short,terse}` | Output format (default: table). `terse` prints the tokens of the largest load |
 
@@ -1908,6 +1944,11 @@ entry_points = ["**/endpoint.ex"]  # files run rather than used, besides tasks a
 [docs]
 covers = { "apps/payments/**" = "kb/payments/**", "lib/billing/**" = ["kb/billing.md"] }  # code and the documents that describe it
 ignore = ["docs/adr/**"]  # documents that never need to follow the code
+
+[docs.agents.agents]  # what a coding agent reads, for km docs context
+files     = ["AGENTS.override.md", "AGENTS.md"]
+select    = "first"  # the first one present in a directory, or "all"
+max_bytes = 32768    # shared from the repository root down
 
 [exclude]
 dirs       = ["vendor", "third_party"]  # directory names, at any depth (as --exclude-dir)
