@@ -146,6 +146,42 @@ fn print_report_truncates_long_path() {
     print_report(&score, 10, None);
 }
 
+#[test]
+fn print_report_truncates_multibyte_path() {
+    let mut score = sample_score();
+    score.needs_attention[0].path = PathBuf::from(format!("{}b.rs", "\u{00f1}".repeat(30)));
+    print_report(&score, 10, None);
+}
+
+#[test]
+fn shorten_path_preserves_ascii_and_byte_limit() {
+    assert_eq!(shorten_path("a.rs".into(), 4), "a.rs");
+    assert_eq!(shorten_path("long/file.rs".into(), 10), "...file.rs");
+}
+
+#[test]
+fn shorten_path_preserves_whole_utf8_characters() {
+    assert_eq!(shorten_path("\u{00f1}a.rs".into(), 6), "\u{00f1}a.rs");
+    assert_eq!(
+        shorten_path("\u{00f1}\u{00f1}\u{00f1}b.rs".into(), 9),
+        "...\u{00f1}b.rs"
+    );
+    for (ch, remaining) in [('\u{00f1}', 0), ('\u{754c}', 1), ('\u{1f642}', 1)] {
+        let path = format!("{ch}{ch}{ch}b.rs");
+        let width = path.len() - 2;
+        let shortened = shorten_path(path, width);
+        assert!(shortened.len() <= width);
+        assert_eq!(
+            shortened,
+            format!("...{}b.rs", ch.to_string().repeat(remaining))
+        );
+    }
+    assert_eq!(
+        shorten_path(format!("{}b.rs", "\u{00f1}".repeat(30)), 40),
+        format!("...{}b.rs", "\u{00f1}".repeat(16))
+    );
+}
+
 /// A project with a score whose dimensions named have none.
 fn without_a_score(unmeasured: &[&str]) -> ProjectScore {
     let dimension = |name| DimensionScore {
