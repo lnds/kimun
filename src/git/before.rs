@@ -17,17 +17,13 @@ impl FileDiffStat {
             .map(|(_, line)| line);
         let mut deleted = self.removed_at.iter().zip(&self.removed).peekable();
         let mut lines: Vec<&str> = Vec::new();
-        loop {
-            let line = match deleted.peek() {
-                Some((at, _)) if **at == lines.len() + 1 => deleted.next().map(|(_, l)| l.as_str()),
-                _ => kept
-                    .next()
-                    .or_else(|| deleted.next().map(|(_, l)| l.as_str())),
-            };
-            match line {
-                Some(line) => lines.push(line),
-                None => break,
-            }
+        while let Some(line) = match deleted.peek() {
+            Some((at, _)) if **at == lines.len() + 1 => deleted.next().map(|(_, l)| l.as_str()),
+            _ => kept
+                .next()
+                .or_else(|| deleted.next().map(|(_, l)| l.as_str())),
+        } {
+            lines.push(line);
         }
         lines.iter().map(|l| format!("{l}\n")).collect()
     }

@@ -17,9 +17,8 @@ fn run_on_empty_dir() {
 #[test]
 fn run_detects_duplicates() {
     let dir = tempfile::tempdir().unwrap();
-    let code = "fn process() {\n    let x = read();\n    let y = transform(x);\n    write(y);\n    log(\"done\");\n    cleanup();\n}\n";
-    fs::write(dir.path().join("a.rs"), code).unwrap();
-    fs::write(dir.path().join("b.rs"), code).unwrap();
+    fs::write(dir.path().join("a.rs"), DUP_CODE).unwrap();
+    fs::write(dir.path().join("b.rs"), DUP_CODE).unwrap();
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
     run(&cfg, 6, false, false, OutputMode::Table, gate()).unwrap();
@@ -28,9 +27,8 @@ fn run_detects_duplicates() {
 #[test]
 fn run_with_report_flag() {
     let dir = tempfile::tempdir().unwrap();
-    let code = "fn process() {\n    let x = read();\n    let y = transform(x);\n    write(y);\n    log(\"done\");\n    cleanup();\n}\n";
-    fs::write(dir.path().join("a.rs"), code).unwrap();
-    fs::write(dir.path().join("b.rs"), code).unwrap();
+    fs::write(dir.path().join("a.rs"), DUP_CODE).unwrap();
+    fs::write(dir.path().join("b.rs"), DUP_CODE).unwrap();
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
     run(&cfg, 6, true, false, OutputMode::Table, gate()).unwrap();
@@ -89,9 +87,8 @@ fn normalize_file_binary_returns_none() {
 #[test]
 fn run_json_with_duplicates() {
     let dir = tempfile::tempdir().unwrap();
-    let code = "fn process() {\n    let x = read();\n    let y = transform(x);\n    write(y);\n    log(\"done\");\n    cleanup();\n}\n";
-    fs::write(dir.path().join("a.rs"), code).unwrap();
-    fs::write(dir.path().join("b.rs"), code).unwrap();
+    fs::write(dir.path().join("a.rs"), DUP_CODE).unwrap();
+    fs::write(dir.path().join("b.rs"), DUP_CODE).unwrap();
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
     run(&cfg, 6, false, false, OutputMode::Json, gate()).unwrap();
@@ -273,32 +270,6 @@ fn both_gates_checked_independently() {
     assert!(err.to_string().contains('%'), "ratio gate should trigger");
 }
 
-fn make_git_repo_with_files(files: &[(&str, &str)]) -> tempfile::TempDir {
-    let dir = tempfile::tempdir().unwrap();
-    let repo = git2::Repository::init(dir.path()).unwrap();
-    let mut config = repo.config().unwrap();
-    config.set_str("user.name", "Test").unwrap();
-    config.set_str("user.email", "test@test.com").unwrap();
-
-    let sig =
-        git2::Signature::new("Test", "test@test.com", &git2::Time::new(1_700_000_000, 0)).unwrap();
-
-    for (name, content) in files {
-        fs::write(dir.path().join(name), content).unwrap();
-    }
-
-    let mut index = repo.index().unwrap();
-    for (name, _) in files {
-        index.add_path(Path::new(name)).unwrap();
-    }
-    index.write().unwrap();
-    let tree_oid = index.write_tree().unwrap();
-    let tree = repo.find_tree(tree_oid).unwrap();
-    repo.commit(Some("HEAD"), &sig, &sig, "init", &tree, &[])
-        .unwrap();
-    dir
-}
-
 #[test]
 fn fail_on_increase_passes_when_duplication_decreased() {
     // HEAD has duplicates (high ratio); working tree adds a large block of unique
@@ -316,7 +287,7 @@ fn fail_on_increase_passes_when_duplication_decreased() {
             )
         })
         .collect();
-    let dir = make_git_repo_with_files(&[("a.rs", DUP_CODE), ("b.rs", DUP_CODE)]);
+    let dir = superproject(&[("a.rs", DUP_CODE), ("b.rs", DUP_CODE)]).0;
     fs::write(dir.path().join("extra.rs"), &unique).unwrap();
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
@@ -339,7 +310,7 @@ fn fail_on_increase_fails_when_duplication_increased() {
     // HEAD has zero duplication; working tree adds duplicates.
     let unique_a = "fn foo() {\n    let x = 1;\n    let y = 2;\n    let z = 3;\n    let w = 4;\n    let v = 5;\n}\n";
     let unique_b = "fn bar() {\n    let a = 10;\n    let b = 20;\n    let c = 30;\n    let d = 40;\n    let e = 50;\n}\n";
-    let dir = make_git_repo_with_files(&[("a.rs", unique_a), ("b.rs", unique_b)]);
+    let dir = superproject(&[("a.rs", unique_a), ("b.rs", unique_b)]).0;
     fs::write(dir.path().join("dup1.rs"), DUP_CODE).unwrap();
     fs::write(dir.path().join("dup2.rs"), DUP_CODE).unwrap();
     let filter = ExcludeFilter::default();
@@ -352,7 +323,6 @@ fn fail_on_increase_fails_when_duplication_increased() {
         OutputMode::Table,
         gate_fail_on_increase("HEAD"),
     );
-    assert!(result.is_err(), "increased duplication should trigger gate");
     let msg = result.unwrap_err().to_string();
     assert!(
         msg.contains("quality gate failed") && msg.contains("duplication increased"),
@@ -438,7 +408,7 @@ fn code_repeated_after_the_imports_is_still_a_duplicate() {
 #[test]
 fn a_new_file_with_shared_imports_passes_fail_on_increase() {
     let a = format!("package a\n\n{IMPORTS}\nfunc A() {{}}\n");
-    let dir = make_git_repo_with_files(&[("a.go", &a)]);
+    let dir = superproject(&[("a.go", &a)]).0;
     let b = format!("package a\n\n{IMPORTS}\nfunc B() {{}}\n");
     fs::write(dir.path().join("b.go"), b).unwrap();
     let filter = ExcludeFilter::default();

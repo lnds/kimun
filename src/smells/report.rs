@@ -17,16 +17,7 @@ pub struct FileSmellMetrics {
 
 /// Count how many smells of each kind a file has, in canonical column order.
 fn kind_counts(smells: &FileSmells) -> [usize; 5] {
-    let mut counts = [0usize; 5];
-    for s in &smells.smells {
-        for (i, kind) in SmellKind::all().iter().enumerate() {
-            if *kind == s.kind {
-                counts[i] += 1;
-                break;
-            }
-        }
-    }
-    counts
+    SmellKind::all().map(|kind| smells.smells.iter().filter(|s| s.kind == kind).count())
 }
 
 /// Print a table of per-file code smell counts with one column per smell kind.

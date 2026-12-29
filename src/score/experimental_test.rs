@@ -15,14 +15,22 @@ fn project() -> tempfile::TempDir {
     dir
 }
 
+/// The default and the experimental scores of `dir`, from one measurement.
+fn both_models(dir: &std::path::Path) -> (ProjectScore, ProjectScore) {
+    let filter = ExcludeFilter::default();
+    let cfg = WalkConfig::new(dir, false, &filter);
+    let measured = measure(&cfg, 6, &ScoringModel::ExperimentalMi);
+    let of = |model| snapshot_of(&measured, 5, &model).score;
+    (
+        of(ScoringModel::Cognitive),
+        of(ScoringModel::ExperimentalMi),
+    )
+}
+
 #[test]
 fn experimental_model_replaces_halstead_with_mi() {
     let dir = project();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let measured = measure(&cfg, 6, &ScoringModel::ExperimentalMi);
-    let baseline = snapshot_of(&measured, 5, &ScoringModel::Cognitive).score;
-    let experimental = snapshot_of(&measured, 5, &ScoringModel::ExperimentalMi).score;
+    let (baseline, experimental) = both_models(dir.path());
 
     let names = |s: &ProjectScore| s.dimensions.iter().map(|d| d.name).collect::<Vec<_>>();
     assert!(names(&baseline).contains(&"Halstead Effort"));
@@ -51,11 +59,7 @@ fn the_baseline_from_one_measurement_is_the_default_score() {
 #[test]
 fn comparison_names_both_scores_and_the_change() {
     let dir = project();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let measured = measure(&cfg, 6, &ScoringModel::ExperimentalMi);
-    let baseline = snapshot_of(&measured, 5, &ScoringModel::Cognitive).score;
-    let experimental = snapshot_of(&measured, 5, &ScoringModel::ExperimentalMi).score;
+    let (baseline, experimental) = both_models(dir.path());
     let text = comparison(&baseline, &experimental);
     assert!(text.contains("in place of Halstead Effort"), "{text}");
     let (b, e) = (baseline.graded.unwrap(), experimental.graded.unwrap());
@@ -100,11 +104,7 @@ fn the_mi_dimension_counts_each_file_once() {
 fn the_comparison_of_nothing_to_grade_shows_dashes() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("README.md"), "# Notes\n\nSome text.\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let measured = measure(&cfg, 6, &ScoringModel::ExperimentalMi);
-    let baseline = snapshot_of(&measured, 5, &ScoringModel::Cognitive).score;
-    let experimental = snapshot_of(&measured, 5, &ScoringModel::ExperimentalMi).score;
+    let (baseline, experimental) = both_models(dir.path());
     assert_eq!(
         comparison(&baseline, &experimental),
         "\n Experimental: Maintainability Index (Visual Studio) in place of Halstead Effort.\n \

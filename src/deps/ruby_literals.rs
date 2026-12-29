@@ -8,6 +8,8 @@
 //! is read as code. The lines a heredoc or a string spans after the first
 //! have no tokens of their own.
 
+use super::c_like::line_len;
+
 /// A token of code.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Tok {
@@ -249,8 +251,7 @@ impl Lexer<'_> {
     /// Whether the current line is `word` alone.
     fn line_is(&self, word: &[u8]) -> bool {
         let rest = &self.src[self.at..];
-        let end = rest.iter().position(|&c| c == b'\n').unwrap_or(rest.len());
-        rest[..end].trim_ascii_end() == word
+        rest[..line_len(rest)].trim_ascii_end() == word
     }
 
     fn block_comment(&mut self) {
@@ -293,8 +294,7 @@ impl Lexer<'_> {
     }
 
     fn comment(&mut self) {
-        let rest = &self.src[self.at..];
-        self.at += rest.iter().position(|&c| c == b'\n').unwrap_or(rest.len());
+        self.at += line_len(&self.src[self.at..]);
     }
 
     fn punct(&mut self, c: u8) {
@@ -473,10 +473,12 @@ impl Lexer<'_> {
                 break;
             } else {
                 if c == b'\n' {
-                    self.crossed_byte();
+                    // A line inside a literal has no tokens of its own.
+                    self.newline();
+                } else {
+                    self.at += 1;
                 }
                 text.push(c);
-                self.at += 1;
             }
         }
         if open == b'/' {
@@ -496,13 +498,6 @@ impl Lexer<'_> {
         self.before = Before::Operand;
         self.code(true);
         self.before = before;
-    }
-
-    /// A newline inside a literal: a line with no tokens of its own.
-    fn crossed_byte(&mut self) {
-        self.line += 1;
-        self.line_start = self.at + 1;
-        self.lines.push(Line::default());
     }
 
     /// A heredoc (`<<~ID`, `<<-'ID'`, `<<ID`), if one starts here. Its body
@@ -569,7 +564,7 @@ impl Lexer<'_> {
         let mut body = String::new();
         while self.at < self.src.len() {
             let rest = &self.src[self.at..];
-            let len = rest.iter().position(|&c| c == b'\n').unwrap_or(rest.len());
+            let len = line_len(rest);
             let text = &rest[..len];
             let text = text.strip_suffix(b"\r").unwrap_or(text);
             let ends = heredoc.ends_at(text);

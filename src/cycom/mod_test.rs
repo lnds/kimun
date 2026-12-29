@@ -70,33 +70,7 @@ fn run_top_limit() {
 }
 
 #[test]
-fn run_short_format() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("main.rs"),
-        "fn foo() {\n    if true {\n        println!(\"hi\");\n    }\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Short, 0, Some(20), false, "total").unwrap();
-}
-
-#[test]
-fn run_terse_format() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("main.rs"),
-        "fn foo() {\n    if true {\n        println!(\"hi\");\n    }\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Terse, 0, Some(20), false, "total").unwrap();
-}
-
-#[test]
-fn run_codeclimate_format() {
+fn run_other_formats() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(
         dir.path().join("main.rs"),
@@ -105,20 +79,14 @@ fn run_codeclimate_format() {
     .unwrap();
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Codeclimate, 1, Some(20), false, "total").unwrap();
-}
-
-#[test]
-fn run_github_format() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("main.rs"),
-        "fn foo() {\n    if x > 0 {\n        bar();\n    }\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Github, 1, Some(20), false, "total").unwrap();
+    for output in [
+        OutputMode::Short,
+        OutputMode::Terse,
+        OutputMode::Codeclimate,
+        OutputMode::Github,
+    ] {
+        run(&cfg, output, 1, Some(20), false, "total").unwrap();
+    }
 }
 
 #[test]

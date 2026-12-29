@@ -325,61 +325,17 @@ fn the_weights_up_to_v0_35_give_the_former_score() {
     assert!(score_with(ScoringModel::Cognitive) < former);
 }
 
-fn create_test_repo_with_rust_file() -> (tempfile::TempDir, Repository) {
-    let dir = tempfile::tempdir().unwrap();
-    let repo = Repository::init(dir.path()).unwrap();
-    let mut config = repo.config().unwrap();
-    config.set_str("user.name", "Test").unwrap();
-    config.set_str("user.email", "test@test.com").unwrap();
-
-    // Write a Rust file and commit it.
-    let rs_path = dir.path().join("main.rs");
-    fs::write(&rs_path, "fn main() {\n    let x = 1;\n}\n").unwrap();
-
-    let sig =
-        git2::Signature::new("Test", "test@test.com", &git2::Time::new(1_700_000_000, 0)).unwrap();
-    {
-        let mut index = repo.index().unwrap();
-        index.add_path(Path::new("main.rs")).unwrap();
-        index.write().unwrap();
-        let tree_oid = index.write_tree().unwrap();
-        let tree = repo.find_tree(tree_oid).unwrap();
-        repo.commit(Some("HEAD"), &sig, &sig, "initial", &tree, &[])
-            .unwrap();
-    }
-
-    (dir, repo)
-}
-
 fn make_git_repo_with_file(content: &str) -> tempfile::TempDir {
     make_git_repo_with_files(&[("main.rs", content)])
 }
 
 fn make_git_repo_with_files(files: &[(&str, &str)]) -> tempfile::TempDir {
-    let dir = tempfile::tempdir().unwrap();
-    let repo = git2::Repository::init(dir.path()).unwrap();
-    let mut config = repo.config().unwrap();
-    config.set_str("user.name", "Test").unwrap();
-    config.set_str("user.email", "test@test.com").unwrap();
-    let sig =
-        git2::Signature::new("Test", "test@test.com", &git2::Time::new(1_700_000_000, 0)).unwrap();
-    let mut index = repo.index().unwrap();
-    for (name, content) in files {
-        fs::write(dir.path().join(name), content).unwrap();
-        index.add_path(Path::new(name)).unwrap();
-    }
-    index.write().unwrap();
-    let tree_oid = index.write_tree().unwrap();
-    let tree = repo.find_tree(tree_oid).unwrap();
-    repo.commit(Some("HEAD"), &sig, &sig, "init", &tree, &[])
-        .unwrap();
-    drop(tree);
-    dir
+    superproject(files).0
 }
 
 #[test]
 fn run_diff_legacy_model_on_git_repo() {
-    let (dir, _repo) = create_test_repo_with_rust_file();
+    let dir = make_git_repo_with_file("fn main() {\n    let x = 1;\n}\n");
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), true, &filter);
     let result = run_diff(
@@ -524,11 +480,7 @@ fn run_diff_short_format() {
     let dir = make_git_repo_with_file("fn main() { let x = 1; }\n");
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let gate = ScoreGate {
-        max_drop: None,
-        fail_below: None,
-        ..ScoreGate::default()
-    };
+    let gate = ScoreGate::default();
     run_diff(&cfg, "HEAD", OutputMode::Short, 10, 6, "cogcom", gate).unwrap();
 }
 
@@ -537,11 +489,7 @@ fn run_diff_terse_format() {
     let dir = make_git_repo_with_file("fn main() { let x = 1; }\n");
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let gate = ScoreGate {
-        max_drop: None,
-        fail_below: None,
-        ..ScoreGate::default()
-    };
+    let gate = ScoreGate::default();
     run_diff(&cfg, "HEAD", OutputMode::Terse, 10, 6, "cogcom", gate).unwrap();
 }
 
@@ -593,10 +541,7 @@ fn changed_scope_passes_when_healthy_code_is_deleted() {
     )
     .unwrap();
 
-    let project = ScoreGate {
-        max_drop: Some(0.01),
-        ..ScoreGate::default()
-    };
+    let project = drop_gate();
     assert!(
         run_gate(dir.path(), project).is_err(),
         "the project aggregate drops when healthy code leaves the denominator"
@@ -813,14 +758,11 @@ fn a_link_to_a_code_file_changes_nothing_on_an_unchanged_tree() {
     index.add_path(Path::new("alias.rs")).unwrap();
     index.write().unwrap();
     let tree = repo.find_tree(index.write_tree().unwrap()).unwrap();
-    let sig = repo.signature().unwrap();
+    let sig = git2::Signature::now("Test", "test@test.com").unwrap();
     let head = repo.head().unwrap().peel_to_commit().unwrap();
     repo.commit(Some("HEAD"), &sig, &sig, "link", &tree, &[&head])
         .unwrap();
-    let project = ScoreGate {
-        max_drop: Some(0.01),
-        ..ScoreGate::default()
-    };
+    let project = drop_gate();
     run_gate(dir.path(), project).expect("the tree is the commit");
 }
 
@@ -850,10 +792,7 @@ fn the_first_code_in_a_target_is_held_to_fail_below() {
         .grade;
     assert!(grade.numeric_rank() < analyzer::Grade::APlusPlus.numeric_rank());
 
-    let drop_only = ScoreGate {
-        max_drop: Some(0.01),
-        ..ScoreGate::default()
-    };
+    let drop_only = drop_gate();
     run_gate(dir.path(), drop_only).expect("no score at the ref to drop from");
     let strict = ScoreGate {
         fail_below: Some(analyzer::Grade::APlusPlus),
@@ -1064,10 +1003,7 @@ fn moving_code_out_and_leaving_only_imports_passes_the_gates() {
     fs::write(dir.path().join("app.py"), IMPORTS_ONLY).unwrap();
     fs::write(dir.path().join("core.py"), PY_ADD).unwrap();
 
-    let project = ScoreGate {
-        max_drop: Some(0.01),
-        ..ScoreGate::default()
-    };
+    let project = drop_gate();
     run_gate(&dir.path().join("app.py"), project).expect("app.py is graded on what it has");
     run_gate(dir.path(), changed_scope_gate()).expect("no changed file got worse");
 }
@@ -1113,17 +1049,7 @@ fn drop_gate() -> ScoreGate {
 fn an_unchanged_tree_with_a_submodule_passes_fail_if_worse() {
     let (dir, outer) = superproject(&[("main.rs", "fn main() {}\n")]);
     add_submodule(&outer, "vendor/lib", &[("tangled.rs", TANGLED)]);
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run_diff(
-        &cfg,
-        "HEAD",
-        OutputMode::Table,
-        10,
-        6,
-        "cogcom",
-        drop_gate(),
-    );
+    let result = diff_head(dir.path(), &ExcludeFilter::default());
     assert!(result.is_ok(), "nothing changed: {result:?}");
 }
 
@@ -1162,17 +1088,7 @@ fn a_tracked_directory_that_holds_git_is_left_out_on_both_sides() {
     // stops at it, so the ref must not read it either.
     fs::create_dir_all(dir.path().join("tools/.git")).unwrap();
     fs::write(dir.path().join("tools/.git/HEAD"), "ref: refs/heads/main\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run_diff(
-        &cfg,
-        "HEAD",
-        OutputMode::Table,
-        10,
-        6,
-        "cogcom",
-        drop_gate(),
-    );
+    let result = diff_head(dir.path(), &ExcludeFilter::default());
     assert!(result.is_ok(), "nothing changed: {result:?}");
 }
 

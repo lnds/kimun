@@ -240,15 +240,8 @@ fn integration_author_filter_match() {
     let result = run(
         &cfg,
         &KnowledgeOptions {
-            output: OutputMode::Table,
-            top: Some(20),
-            sort_by: "concentration",
-            since: None,
-            risk_only: false,
-            summary: false,
-            bus_factor: false,
-            bus_factor_threshold: 50.0,
             author: Some("Fresia"),
+            ..opts(OutputMode::Table, 20, "concentration", None, false, false)
         },
     );
     assert!(result.is_ok(), "author filter should succeed");
@@ -265,15 +258,8 @@ fn integration_author_filter_no_match() {
     let result = run(
         &cfg,
         &KnowledgeOptions {
-            output: OutputMode::Table,
-            top: Some(20),
-            sort_by: "concentration",
-            since: None,
-            risk_only: false,
-            summary: false,
-            bus_factor: false,
-            bus_factor_threshold: 50.0,
             author: Some("nonexistent"),
+            ..opts(OutputMode::Table, 20, "concentration", None, false, false)
         },
     );
     assert!(
@@ -296,15 +282,8 @@ fn integration_bus_factor_table() {
     let result = run(
         &cfg,
         &KnowledgeOptions {
-            output: OutputMode::Table,
-            top: Some(20),
-            sort_by: "concentration",
-            since: None,
-            risk_only: false,
-            summary: false,
             bus_factor: true,
-            bus_factor_threshold: 50.0,
-            author: None,
+            ..opts(OutputMode::Table, 20, "concentration", None, false, false)
         },
     );
     assert!(
@@ -327,15 +306,8 @@ fn integration_bus_factor_json() {
     let result = run(
         &cfg,
         &KnowledgeOptions {
-            output: OutputMode::Json,
-            top: Some(20),
-            sort_by: "concentration",
-            since: None,
-            risk_only: false,
-            summary: false,
             bus_factor: true,
-            bus_factor_threshold: 50.0,
-            author: None,
+            ..opts(OutputMode::Json, 20, "concentration", None, false, false)
         },
     );
     assert!(result.is_ok(), "bus factor JSON should succeed: {result:?}");

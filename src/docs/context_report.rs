@@ -125,25 +125,23 @@ pub fn print_report(report: &ContextReport, top: Option<usize>) {
         .iter()
         .flat_map(|load| &load.expansion.import_warnings)
         .collect();
-    if !warnings.is_empty() {
-        let rows: Vec<_> = warnings
-            .iter()
-            .take(limit(warnings.len()))
-            .map(|w| {
-                [
-                    w.file.display().to_string(),
-                    w.line.to_string(),
-                    w.import.clone(),
-                    w.reason.to_owned(),
-                ]
-            })
-            .collect();
-        table(
-            "Unresolved Claude imports",
-            ["Source", "Line", "Import", "Reason"],
-            &rows,
-        );
-    }
+    let rows: Vec<_> = warnings
+        .iter()
+        .take(limit(warnings.len()))
+        .map(|w| {
+            [
+                w.file.display().to_string(),
+                w.line.to_string(),
+                w.import.clone(),
+                w.reason.to_owned(),
+            ]
+        })
+        .collect();
+    table(
+        "Unresolved Claude imports",
+        ["Source", "Line", "Import", "Reason"],
+        &rows,
+    );
     let repeated: Vec<[String; 2]> = report.repeated[..limit(report.repeated.len())]
         .iter()
         .map(|r| {
@@ -182,13 +180,11 @@ fn print_left_out(report: &ContextReport, limit: &dyn Fn(usize) -> usize) {
             ]
         })
         .collect();
-    if !rows.is_empty() {
-        table(
-            "Not loaded whole — another file won, or the bytes of the agent ran out",
-            ["Directory", "Agent", "File", "Reason", "Bytes", "Loaded"],
-            &rows[..limit(rows.len())],
-        );
-    }
+    table(
+        "Not loaded whole — another file won, or the bytes of the agent ran out",
+        ["Directory", "Agent", "File", "Reason", "Bytes", "Loaded"],
+        &rows[..limit(rows.len())],
+    );
 }
 
 #[derive(Serialize)]

@@ -51,15 +51,9 @@ pub fn install(project_root: &Path) -> Result<(), Box<dyn std::error::Error>> {
         .as_array_mut()
         .ok_or("permissions.allow is not an array")?;
 
-    // Collect existing entries for dedup.
-    let existing: std::collections::HashSet<String> = allow
-        .iter()
-        .filter_map(|v| v.as_str().map(String::from))
-        .collect();
-
     let mut added = 0usize;
     for &perm in KM_PERMISSIONS {
-        if !existing.contains(perm) {
+        if !allow.iter().any(|v| v.as_str() == Some(perm)) {
             allow.push(serde_json::Value::String(perm.to_string()));
             added += 1;
         }
@@ -83,7 +77,6 @@ pub fn install(project_root: &Path) -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
 
     #[test]
     fn install_creates_settings_from_scratch() {

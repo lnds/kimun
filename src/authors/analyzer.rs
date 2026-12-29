@@ -1,6 +1,6 @@
 /// Per-author summary computed from git blame across all source files.
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
 use crate::git::BlameInfo;
 
@@ -20,67 +20,38 @@ pub struct AuthorSummary {
     pub last_active: i64,
 }
 
-/// Accumulator used while walking files before finalizing summaries.
-struct AuthorAccum {
-    name: String,
-    email: String,
-    lines: usize,
-    languages: BTreeSet<String>,
-    last_active: i64,
-    owned_files: usize,
-}
-
-impl AuthorAccum {
-    fn new(blame: &BlameInfo) -> Self {
-        Self {
-            name: blame.author.clone(),
-            email: blame.email.clone(),
-            lines: 0,
-            languages: BTreeSet::new(),
-            last_active: 0,
-            owned_files: 0,
-        }
-    }
-
-    /// Add the lines of one file, which this author may own.
-    fn add(&mut self, blame: &BlameInfo, language: &str, owns_file: bool) {
-        self.lines += blame.lines;
-        self.languages.insert(language.to_string());
-        self.last_active = self.last_active.max(blame.last_commit_time);
-        self.owned_files += usize::from(owns_file);
-    }
-
-    fn summary(self) -> AuthorSummary {
-        AuthorSummary {
-            name: self.name,
-            email: self.email,
-            owned_files: self.owned_files,
-            lines: self.lines,
-            languages: self.languages.into_iter().collect(),
-            last_active: self.last_active,
-        }
-    }
-}
-
 /// Aggregate per-author blame data across all files into `AuthorSummary` records.
 ///
 /// For each file, the first author of its blame (most lines, ties as
 /// [`crate::git::GitRepo::blame_file`] breaks them) is its primary owner.
 /// Authors come by lines, most first, and with as many by identity.
-pub fn compute_authors(file_blames: &[(&str, &[BlameInfo])]) -> Vec<AuthorSummary> {
-    let mut accum: BTreeMap<String, AuthorAccum> = BTreeMap::new();
+pub fn compute_authors(file_blames: &[(&str, Vec<BlameInfo>)]) -> Vec<AuthorSummary> {
+    let mut authors: BTreeMap<String, AuthorSummary> = BTreeMap::new();
     for (language, blames) in file_blames {
         let primary = blames.first().map(BlameInfo::identity);
-        for blame in *blames {
+        for blame in blames {
             let identity = blame.identity();
             let owns_file = primary.as_ref() == Some(&identity);
-            accum
-                .entry(identity)
-                .or_insert_with(|| AuthorAccum::new(blame))
-                .add(blame, language, owns_file);
+            let author = authors.entry(identity).or_insert_with(|| AuthorSummary {
+                name: blame.author.clone(),
+                email: blame.email.clone(),
+                owned_files: 0,
+                lines: 0,
+                languages: Vec::new(),
+                last_active: 0,
+            });
+            author.lines += blame.lines;
+            if let Err(at) = author
+                .languages
+                .binary_search_by(|known| known.as_str().cmp(language))
+            {
+                author.languages.insert(at, language.to_string());
+            }
+            author.last_active = author.last_active.max(blame.last_commit_time);
+            author.owned_files += usize::from(owns_file);
         }
     }
-    let mut result: Vec<AuthorSummary> = accum.into_values().map(AuthorAccum::summary).collect();
+    let mut result: Vec<AuthorSummary> = authors.into_values().collect();
     result.sort_by_key(|a| Reverse(a.lines));
     result
 }

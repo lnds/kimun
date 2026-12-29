@@ -34,10 +34,6 @@ impl<'l> Cursor<'l> {
         &self.bytes[self.i..]
     }
 
-    pub fn left(&self) -> usize {
-        self.bytes.len() - self.i
-    }
-
     /// The byte at the cursor is code.
     pub fn keep(&mut self) {
         self.code |= !self.bytes[self.i].is_ascii_whitespace();

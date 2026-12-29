@@ -5,7 +5,7 @@
 use unicode_width::UnicodeWidthStr;
 
 use super::matrix::Matrix;
-use super::matrix_text::row_path;
+use super::matrix_text::digits;
 use crate::file_tree::Tree;
 
 /// The uses with both ends inside each row that is a directory, given the
@@ -47,10 +47,14 @@ fn hint(m: &Matrix) -> Vec<String> {
         "No dependencies between these rows; {total} {} inside them.",
         noun(total)
     );
-    let paths: Vec<String> = m.inside.iter().map(|&(row, _)| row_path(m, row)).collect();
+    let paths: Vec<String> = m
+        .inside
+        .iter()
+        .map(|&(row, _)| m.shown_path(m.rows[row]))
+        .collect();
     let path_width = paths.iter().map(|p| p.width()).max().unwrap_or(0);
-    let count_width = m.inside.iter().map(|&(_, n)| n.to_string().len()).max();
-    let count_width = count_width.unwrap_or(1);
+    // Most uses first, so the first count is the widest.
+    let count_width = digits(m.inside[0].1);
     let rows = paths.iter().zip(&m.inside).map(|(path, &(row, n))| {
         let pad = " ".repeat(path_width - path.width());
         let focus = m.node(row).path.display();

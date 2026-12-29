@@ -10,13 +10,6 @@ use super::analyzer::{
 };
 use super::markers::CognitiveMarkers;
 
-/// Extract the function name from a declaration line.
-/// Delegates to the shared detection module. Used by tests.
-#[cfg(test)]
-pub fn extract_function_name(trimmed: &str, markers: &CognitiveMarkers) -> String {
-    detection::extract_function_name(trimmed, markers)
-}
-
 /// Detect function boundaries and compute per-function cognitive
 /// complexity. The code outside the functions comes first as `<file>`
 /// when the file has no function or that code adds complexity.

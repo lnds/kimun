@@ -5,7 +5,6 @@
 /// checking whether adjacent shifted windows also exist in the lookup.
 use std::collections::{HashMap, HashSet};
 
-use super::hashing::hash_location_set;
 use super::{LocationSet, NormalizedFile};
 
 /// Whether the windows at `locs` all hold the same text, by their hash:
@@ -25,7 +24,7 @@ fn same_window(locs: &[(usize, usize)], window_hash: &HashMap<(usize, usize), u6
 pub fn extend_backward(
     locations: &[(usize, usize)],
     window_hash: &HashMap<(usize, usize), u64>,
-    consumed: &mut HashSet<u64>,
+    consumed: &mut HashSet<LocationSet>,
 ) -> (LocationSet, usize) {
     let mut start_locs = locations.to_vec();
     let mut backward_ext = 0usize;
@@ -34,7 +33,7 @@ pub fn extend_backward(
         if !same_window(&prev_locs, window_hash) {
             break;
         }
-        consumed.insert(hash_location_set(&prev_locs));
+        consumed.insert(prev_locs.clone());
         start_locs = prev_locs;
         backward_ext += 1;
     }
@@ -49,7 +48,7 @@ pub fn extend_backward(
 pub fn extend_forward(
     locations: &[(usize, usize)],
     window_hash: &HashMap<(usize, usize), u64>,
-    consumed: &mut HashSet<u64>,
+    consumed: &mut HashSet<LocationSet>,
 ) -> usize {
     let mut current_locs = locations.to_vec();
     let mut forward_ext = 0usize;
@@ -58,7 +57,7 @@ pub fn extend_forward(
         if !same_window(&next_locs, window_hash) {
             break;
         }
-        consumed.insert(hash_location_set(&next_locs));
+        consumed.insert(next_locs.clone());
         current_locs = next_locs;
         forward_ext += 1;
     }
@@ -67,7 +66,7 @@ pub fn extend_forward(
 
 /// Verify that the extended block has identical text content at all locations.
 ///
-/// This guards against hash collisions in `hash_location_set` during extension.
+/// This guards against window hash collisions during extension.
 /// If a collision caused a false extension, we shrink the block back to the
 /// largest verified size (at least `min_lines` from the original match).
 pub fn verify_extended_block(
@@ -75,9 +74,6 @@ pub fn verify_extended_block(
     start_locs: &[(usize, usize)],
     block_size: usize,
 ) -> usize {
-    if start_locs.len() < 2 {
-        return block_size;
-    }
     let (first_fi, first_off) = start_locs[0];
     let first_file = &files[first_fi];
     let first_end = (first_off + block_size).min(first_file.lines.len());

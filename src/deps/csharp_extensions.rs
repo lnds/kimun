@@ -39,44 +39,26 @@ impl Members {
     /// when it is in the body of a top-level type, where extension methods
     /// are declared.
     pub fn read(&mut self, tokens: &[Token], open: usize, namespace: Option<String>) {
-        match (parenthesis(tokens, open), namespace) {
-            (Some(Parenthesis::Call(call)), _) => {
-                self.called.insert(call);
+        let Some(name) = called_at(tokens, open) else {
+            return;
+        };
+        let Token::Word(method) = tokens[name] else {
+            return;
+        };
+        if name > 0 && tokens[name - 1] == Token::Punct(b'.') {
+            if let Some(count) = call_arguments(tokens, open) {
+                self.called.insert((method.to_string(), count));
             }
-            (Some(Parenthesis::Extension(method, arity)), Some(namespace)) => {
-                self.declared.push(Extension {
-                    namespace,
-                    method,
-                    arity,
-                });
-            }
-            _ => {}
+        } else if let Some(namespace) = namespace
+            && let Some(arity) = extension_arity(tokens, open, name)
+        {
+            self.declared.push(Extension {
+                namespace,
+                method: method.to_string(),
+                arity,
+            });
         }
     }
-}
-
-/// What a `(` after a word opens.
-#[derive(Debug, PartialEq)]
-pub enum Parenthesis {
-    /// The arguments of a call after a dot.
-    Call(Call),
-    /// The parameters of an extension method, with its arity.
-    Extension(String, Range<usize>),
-}
-
-/// What the `(` at `open` opens, when it is a call after a dot or the
-/// parameters of an extension method others can call.
-pub fn parenthesis(tokens: &[Token], open: usize) -> Option<Parenthesis> {
-    let name = called_at(tokens, open)?;
-    let Token::Word(method) = tokens[name] else {
-        return None;
-    };
-    if name > 0 && tokens[name - 1] == Token::Punct(b'.') {
-        let count = call_arguments(tokens, open)?;
-        return Some(Parenthesis::Call((method.to_string(), count)));
-    }
-    let arity = extension_arity(tokens, open, name)?;
-    Some(Parenthesis::Extension(method.to_string(), arity))
 }
 
 /// The word a `(` at `open` follows, past type arguments (`Cast<T>(`).
@@ -210,7 +192,6 @@ impl Extensions {
             .filter(|(e, _)| e.arity.contains(count) && seen.contains(&e.namespace))
             .map(|&(_, file)| file)
             .collect();
-        files.sort_unstable();
         files.dedup();
         files
     }

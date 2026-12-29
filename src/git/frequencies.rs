@@ -8,7 +8,7 @@ use std::error::Error;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
-use git2::{Delta, DiffFindOptions, DiffOptions};
+use git2::{Delta, DiffFindOptions};
 
 use super::{FileFrequency, GitRepo};
 
@@ -50,12 +50,9 @@ impl GitRepo {
             0 => None,
             _ => Some(commit.parent(0)?.tree()?),
         };
-        let mut opts = DiffOptions::new();
-        let mut diff = self.repo.diff_tree_to_tree(
-            parent_tree.as_ref(),
-            Some(&commit.tree()?),
-            Some(&mut opts),
-        )?;
+        let mut diff =
+            self.repo
+                .diff_tree_to_tree(parent_tree.as_ref(), Some(&commit.tree()?), None)?;
         let size = diff.deltas().len();
         diff.find_similar(Some(DiffFindOptions::new().renames(true)))?;
 

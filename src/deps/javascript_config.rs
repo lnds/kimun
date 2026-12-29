@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use super::c_like::{find, line_len};
+use super::c_like::{find, line_len, quoted_len};
 use super::javascript::normalize;
 
 /// The aliases that govern the files under a directory.
@@ -235,13 +235,11 @@ fn extended(dir: &Path, target: &str) -> Option<PathBuf> {
         return None;
     }
     let path = normalize(&dir.join(target))?;
-    if path.extension().is_some_and(|e| e == "json") {
-        Some(path)
+    Some(if path.extension().is_some_and(|e| e == "json") {
+        path
     } else {
-        let mut name = path.into_os_string();
-        name.push(".json");
-        Some(PathBuf::from(name))
-    }
+        path.with_added_extension("json")
+    })
 }
 
 /// JSON with its comments and trailing commas removed, strings untouched.
@@ -263,7 +261,7 @@ fn strict_json(text: &str) -> String {
 /// string, a comment, a comma or any other byte.
 fn piece(rest: &[u8]) -> (usize, bool) {
     match rest {
-        [b'"', ..] => (quoted_len(rest), true),
+        [b'"', ..] => (quoted_len(rest, b'"'), true),
         [b'/', b'/', ..] => (line_len(rest), false),
         [b'/', b'*', ..] => (find(rest, b"*/").map_or(rest.len(), |at| at + 2), false),
         [b',', tail @ ..] => {
@@ -272,15 +270,6 @@ fn piece(rest: &[u8]) -> (usize, bool) {
         }
         _ => (1, true),
     }
-}
-
-/// The length of the string literal `rest` starts with, quotes included.
-fn quoted_len(rest: &[u8]) -> usize {
-    let mut i = 1;
-    while i < rest.len() && rest[i] != b'"' {
-        i += if rest[i] == b'\\' { 2 } else { 1 };
-    }
-    (i + 1).min(rest.len())
 }
 
 #[cfg(test)]

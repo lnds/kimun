@@ -140,17 +140,17 @@ fn router_changes(stat: &FileDiffStat, head: Option<&str>) -> Vec<Concerned> {
 /// The routes of `routers` served by an action the change affects: the
 /// functions `narrowing` tells for each changed file, or all of a file's
 /// when they are not told.
-fn action_changes(
+fn action_changes<'a>(
     routers: &[(&Path, Vec<Declared>)],
     narrowing: &[Narrowing],
-    text_of: impl Fn(&Path) -> Option<String>,
+    text_of: impl Fn(&Path) -> Option<&'a str>,
 ) -> Vec<Concerned> {
     let mut found = Vec::new();
     for n in narrowing {
         let Some(text) = text_of(&n.file) else {
             continue;
         };
-        let modules = elixir_modules(&text);
+        let modules = elixir_modules(text);
         let affects = |route: &Declared| {
             modules.contains(&route.module)
                 && match (&n.functions, &route.action) {
@@ -249,9 +249,7 @@ impl Repository<'_> {
         });
         let mut all: Vec<Concerned> = in_routers
             .flat_map(|c| router_changes(c, self.text_of(&c.path)))
-            .chain(action_changes(&routers, narrowing, |p| {
-                self.text_of(p).map(str::to_string)
-            }))
+            .chain(action_changes(&routers, narrowing, |p| self.text_of(p)))
             .collect();
         all.sort_by(|a, b| {
             (&a.router, &a.route.path, &a.route.verb, a.change).cmp(&(

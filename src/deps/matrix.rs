@@ -124,12 +124,13 @@ impl Matrix {
                 Line::Group { .. } => None,
             })
             .collect();
-        let mut row_of = vec![0; files.len()];
-        for (r, &node) in rows.iter().enumerate() {
-            files_under(&tree, node)
-                .into_iter()
-                .for_each(|f| row_of[f] = r);
-        }
+        let row_at: HashMap<usize, usize> = rows.iter().zip(0..).map(|(&n, r)| (n, r)).collect();
+        let row = |n: &usize| row_at.get(n).copied();
+        let row_of: Vec<usize> = tree
+            .chains
+            .iter()
+            .map(|chain| chain.iter().find_map(row).unwrap_or(0))
+            .collect();
         let cyclic = cyclic(&edges, cycles);
         let between: Vec<(usize, usize)> =
             ends.iter().map(|&(f, t)| (row_of[f], row_of[t])).collect();
@@ -158,6 +159,14 @@ impl Matrix {
 
     pub fn node(&self, row: usize) -> &Node {
         &self.tree.nodes[self.rows[row]]
+    }
+
+    /// The name of a node as a path, so it reads without the tree; a
+    /// directory ends in `/`.
+    pub fn shown_path(&self, node: usize) -> String {
+        let n = &self.tree.nodes[node];
+        let slash = if n.is_dir() { "/" } else { "" };
+        format!("{}{slash}", n.path.display())
     }
 }
 
@@ -196,16 +205,6 @@ fn cells(
     cells
 }
 
-fn files_under(tree: &Tree, node: usize) -> Vec<usize> {
-    let mut found = Vec::new();
-    let mut pending = vec![node];
-    while let Some(n) = pending.pop() {
-        found.extend(tree.nodes[n].file);
-        pending.extend(&tree.nodes[n].children);
-    }
-    found
-}
-
 /// Whether a directory is shown expanded, given the path of its parent.
 fn expanded(expand: &Expand, node: &Node, level: usize, parent: &Path) -> bool {
     match expand {
@@ -223,7 +222,7 @@ fn expanded(expand: &Expand, node: &Node, level: usize, parent: &Path) -> bool {
 /// inside a merged one.
 fn found(tree: &Tree, focus: &Path) -> bool {
     let is = |n: &Node| n.is_dir() && n.path.starts_with(focus);
-    tree.nodes[ROOT].path.starts_with(focus) || tree.nodes.iter().any(is)
+    tree.nodes.iter().any(is)
 }
 
 /// The lines shown, given which directories are expanded.

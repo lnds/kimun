@@ -35,7 +35,7 @@ pub(super) fn indent_of(line: &str) -> usize {
 }
 
 /// The name and visibility a line defines, when it opens a definition.
-fn definition(line: &str) -> Option<(&str, bool)> {
+pub(super) fn definition(line: &str) -> Option<(&str, bool)> {
     let content = line.trim_start();
     DEFINITIONS.iter().find_map(|&(keyword, public)| {
         let name = ident_of(content.strip_prefix(keyword)?.trim_start());
@@ -195,10 +195,7 @@ pub fn changed_functions(source: &str, lines: &[usize]) -> Result<Narrowed, Unna
             for (attribute, by) in readers? {
                 read.entry(attribute).or_default().extend(by);
             }
-        } else if !is_neutral(
-            text[line - 1],
-            used.get(line - 1).copied().unwrap_or_default(),
-        ) {
+        } else if !is_neutral(text[line - 1], used[line - 1]) {
             return Err(attributes.outside(line));
         }
     }

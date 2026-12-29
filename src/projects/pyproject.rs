@@ -5,7 +5,7 @@
 //! the tool that installs it: `[tool.uv.sources]`, or a `path` in the
 //! dependency tables of Poetry.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use toml::{Table, Value};
@@ -212,13 +212,9 @@ pub fn import_roots(source: &str) -> Vec<PathBuf> {
         );
     }
 
-    let mut seen = Vec::new();
-    for root in roots {
-        if !seen.contains(&root) {
-            seen.push(root);
-        }
-    }
-    seen
+    let mut seen = HashSet::new();
+    roots.retain(|root| seen.insert(root.clone()));
+    roots
 }
 
 #[cfg(test)]

@@ -20,11 +20,6 @@ pub enum Reach {
     Functions(BTreeSet<String>),
 }
 
-/// `Module.function` split at its last dot.
-fn split(call: &str) -> Option<(&str, &str)> {
-    call.rsplit_once('.')
-}
-
 /// The levels of the radius, from distance 1, and whether `max_distance`
 /// cut it short.
 pub struct Levels {
@@ -73,7 +68,7 @@ impl<'a> Walk<'a> {
                 return Some(Reach::All);
             };
             let hits = |call: &String| {
-                split(call).is_some_and(|(module, function)| {
+                call.rsplit_once('.').is_some_and(|(module, function)| {
                     names.contains(function)
                         && self.graph.defining(module, file, self.related) == Some(used.to)
                 })
@@ -88,7 +83,7 @@ impl<'a> Walk<'a> {
             let elsewhere = used
                 .calls
                 .iter()
-                .any(|c| split(c).is_some_and(|(_, f)| names.contains(f)));
+                .any(|c| c.rsplit_once('.').is_some_and(|(_, f)| names.contains(f)));
             if found.is_empty() && elsewhere {
                 return Some(Reach::All);
             }

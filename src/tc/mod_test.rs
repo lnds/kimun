@@ -9,23 +9,15 @@ static NO_FILTER: std::sync::LazyLock<ExcludeFilter> =
     std::sync::LazyLock::new(ExcludeFilter::default);
 
 /// Options as the command line gives them, with any pair sharing one commit.
-fn opts<'a>(
-    output: OutputMode,
-    include_tests: bool,
-    top: usize,
-    sort_by: &'a str,
-    since: Option<&'a str>,
-    min_degree: usize,
-    min_strength: Option<f64>,
-) -> TcOptions<'a> {
+fn opts(output: OutputMode, min_degree: usize) -> TcOptions<'static> {
     TcOptions {
         output,
-        include_tests,
-        top: Some(top),
-        sort_by,
-        since,
+        include_tests: false,
+        top: Some(20),
+        sort_by: "strength",
+        since: None,
         min_degree,
-        min_strength,
+        min_strength: None,
         min_shared: 1,
         max_changeset: 30,
         filter: &NO_FILTER,
@@ -68,11 +60,7 @@ fn run_on_non_git_dir() {
     let dir = tempfile::tempdir().unwrap();
     let sub = dir.path().join("not_a_repo");
     fs::create_dir_all(&sub).unwrap();
-    let err = run(
-        &sub,
-        &opts(OutputMode::Table, false, 20, "strength", None, 3, None),
-    )
-    .unwrap_err();
+    let err = run(&sub, &opts(OutputMode::Table, 3)).unwrap_err();
     assert!(
         err.to_string().contains("not a git repository"),
         "should mention not a git repository, got: {err}"
@@ -81,11 +69,7 @@ fn run_on_non_git_dir() {
 
 #[test]
 fn run_min_degree_zero_rejected() {
-    let err = run(
-        StdPath::new("."),
-        &opts(OutputMode::Table, false, 20, "strength", None, 0, None),
-    )
-    .unwrap_err();
+    let err = run(StdPath::new("."), &opts(OutputMode::Table, 0)).unwrap_err();
     assert!(
         err.to_string().contains("--min-degree must be at least 1"),
         "should reject min_degree=0, got: {err}"
@@ -107,10 +91,7 @@ fn integration_basic() {
         );
     }
 
-    let result = run(
-        dir.path(),
-        &opts(OutputMode::Table, false, 20, "strength", None, 3, None),
-    );
+    let result = run(dir.path(), &opts(OutputMode::Table, 3));
     assert!(result.is_ok(), "basic coupling should succeed");
 }
 
@@ -127,10 +108,7 @@ fn integration_json() {
             &format!("commit {i}"),
         );
     }
-    let result = run(
-        dir.path(),
-        &opts(OutputMode::Json, false, 20, "strength", None, 3, None),
-    );
+    let result = run(dir.path(), &opts(OutputMode::Json, 3));
     assert!(result.is_ok(), "JSON output should succeed");
 }
 
@@ -152,10 +130,7 @@ fn integration_no_coupling() {
             &format!("commit b {i}"),
         );
     }
-    let result = run(
-        dir.path(),
-        &opts(OutputMode::Table, false, 20, "strength", None, 3, None),
-    );
+    let result = run(dir.path(), &opts(OutputMode::Table, 3));
     assert!(result.is_ok(), "no coupling should succeed");
 }
 
@@ -173,10 +148,7 @@ fn integration_min_degree_filter() {
         &[("a.rs", "fn a() { 2 }"), ("b.rs", "fn b() { 2 }")],
         "c2",
     );
-    let result = run(
-        dir.path(),
-        &opts(OutputMode::Table, false, 20, "strength", None, 3, None),
-    );
+    let result = run(dir.path(), &opts(OutputMode::Table, 3));
     assert!(result.is_ok(), "min_degree filter should not crash");
 }
 
@@ -237,7 +209,7 @@ fn pair_names(pairs: &[FileCoupling]) -> Vec<(String, String)> {
 fn only_files_under_the_path_are_paired() {
     let (dir, repo) = create_test_repo();
     changed_together(&repo, &["src/a.rs", "src/b.rs", "lib/c.rs"]);
-    let options = opts(OutputMode::Json, false, 20, "strength", None, 1, None);
+    let options = opts(OutputMode::Json, 1);
     let pairs = pairs(&dir.path().join("src"), &options).unwrap().unwrap();
     assert_eq!(
         pair_names(&pairs),
@@ -249,7 +221,7 @@ fn only_files_under_the_path_are_paired() {
 fn ties_come_out_by_path() {
     let (dir, repo) = create_test_repo();
     changed_together(&repo, &["d.rs", "c.rs", "b.rs", "a.rs"]);
-    let options = opts(OutputMode::Json, false, 20, "strength", None, 1, None);
+    let options = opts(OutputMode::Json, 1);
     for _ in 0..3 {
         let mut pairs = pairs(dir.path(), &options).unwrap().unwrap();
         sort_pairs(&mut pairs, "shared");
@@ -276,7 +248,7 @@ fn a_revert_leaves_both_sides_of_the_strength() {
         &[("a.rs", "fn f() { 1 }"), ("b.rs", "fn f() { 1 }")],
         &format!("Revert \"commit 2\"\n\nThis reverts commit {head}.\n"),
     );
-    let options = opts(OutputMode::Json, false, 20, "strength", None, 1, None);
+    let options = opts(OutputMode::Json, 1);
     let pairs = pairs(dir.path(), &options).unwrap().unwrap();
     assert_eq!(pairs[0].shared_commits, 2);
     assert_eq!((pairs[0].commits_a, pairs[0].commits_b), (2, 2));
@@ -294,19 +266,13 @@ fn test_is_test_path() {
 
 #[test]
 fn run_short_format() {
-    let result = run(
-        StdPath::new("."),
-        &opts(OutputMode::Short, false, 5, "strength", None, 3, None),
-    );
+    let result = run(StdPath::new("."), &opts(OutputMode::Short, 3));
     assert!(result.is_ok(), "tc short format should succeed on git repo");
 }
 
 #[test]
 fn run_terse_format() {
-    let result = run(
-        StdPath::new("."),
-        &opts(OutputMode::Terse, false, 5, "strength", None, 3, None),
-    );
+    let result = run(StdPath::new("."), &opts(OutputMode::Terse, 3));
     assert!(result.is_ok(), "tc terse format should succeed on git repo");
 }
 
@@ -322,9 +288,9 @@ fn path_filters_apply_to_history_paths() {
 fn across_kinds_reads_code_docs_and_infra_but_not_data() {
     let across = TcOptions {
         across: true,
-        ..opts(OutputMode::Json, false, 20, "strength", None, 1, None)
+        ..opts(OutputMode::Json, 1)
     };
-    let code = opts(OutputMode::Json, false, 20, "strength", None, 1, None);
+    let code = opts(OutputMode::Json, 1);
     for path in [
         "src/a.rs",
         "README.md",

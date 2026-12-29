@@ -117,18 +117,10 @@ pub fn print_short(files: &[FileMIMetrics]) {
     let count = files.len();
     let avg_mi =
         report_helpers::weighted_mi(files.iter().map(|f| (f.metrics.mi_score, f.metrics.loc)));
-    let green = files
-        .iter()
-        .filter(|f| f.metrics.level == MILevel::Green)
-        .count();
-    let yellow = files
-        .iter()
-        .filter(|f| f.metrics.level == MILevel::Yellow)
-        .count();
-    let red = files
-        .iter()
-        .filter(|f| f.metrics.level == MILevel::Red)
-        .count();
+    let at = |level: MILevel| files.iter().filter(|f| f.metrics.level == level).count();
+    let green = at(MILevel::Green);
+    let yellow = at(MILevel::Yellow);
+    let red = at(MILevel::Red);
     println!("mi files:{count} avg:{avg_mi:.1} green:{green} yellow:{yellow} red:{red}");
 }
 

@@ -13,7 +13,7 @@ fn blame(author: &str, email: &str, lines: usize, time: i64) -> BlameInfo {
 #[test]
 fn single_author_owns_file() {
     let blames = vec![blame("Alice", "alice@example.com", 100, 1000)];
-    let result = compute_authors(&[("Rust", &blames)]);
+    let result = compute_authors(&[("Rust", blames)]);
     assert_eq!(result.len(), 1);
     assert_eq!(result[0].name, "Alice");
     assert_eq!(result[0].owned_files, 1);
@@ -29,7 +29,7 @@ fn primary_owner_is_author_with_most_lines() {
         blame("Alice", "alice@example.com", 80, 2000),
         blame("Bob", "bob@example.com", 20, 1000),
     ];
-    let result = compute_authors(&[("Rust", &blames)]);
+    let result = compute_authors(&[("Rust", blames)]);
     let alice = result.iter().find(|a| a.name == "Alice").unwrap();
     let bob = result.iter().find(|a| a.name == "Bob").unwrap();
     assert_eq!(alice.owned_files, 1);
@@ -38,11 +38,11 @@ fn primary_owner_is_author_with_most_lines() {
 
 #[test]
 fn authors_with_as_many_lines_come_by_identity() {
-    let first = vec![blame("Zoe", "zoe@example.com", 10, 1000)];
-    let second = vec![blame("Ana", "ana@example.com", 10, 1000)];
+    let zoe = || vec![blame("Zoe", "zoe@example.com", 10, 1000)];
+    let ana = || vec![blame("Ana", "ana@example.com", 10, 1000)];
     for files in [
-        [("Rust", first.as_slice()), ("Rust", second.as_slice())],
-        [("Rust", second.as_slice()), ("Rust", first.as_slice())],
+        [("Rust", zoe()), ("Rust", ana())],
+        [("Rust", ana()), ("Rust", zoe())],
     ] {
         let names: Vec<String> = compute_authors(&files)
             .into_iter()
@@ -56,7 +56,7 @@ fn authors_with_as_many_lines_come_by_identity() {
 fn lines_accumulated_across_files() {
     let blames_a = vec![blame("Alice", "alice@example.com", 50, 1000)];
     let blames_b = vec![blame("Alice", "alice@example.com", 30, 2000)];
-    let result = compute_authors(&[("Rust", &blames_a), ("Python", &blames_b)]);
+    let result = compute_authors(&[("Rust", blames_a), ("Python", blames_b)]);
     assert_eq!(result.len(), 1);
     assert_eq!(result[0].lines, 80);
     assert_eq!(result[0].owned_files, 2);
@@ -67,11 +67,7 @@ fn languages_are_sorted_and_deduplicated() {
     let blames_a = vec![blame("Alice", "alice@example.com", 10, 1000)];
     let blames_b = vec![blame("Alice", "alice@example.com", 10, 1000)];
     let blames_c = vec![blame("Alice", "alice@example.com", 10, 1000)];
-    let result = compute_authors(&[
-        ("Rust", &blames_a),
-        ("Python", &blames_b),
-        ("Rust", &blames_c),
-    ]);
+    let result = compute_authors(&[("Rust", blames_a), ("Python", blames_b), ("Rust", blames_c)]);
     assert_eq!(result[0].languages, vec!["Python", "Rust"]);
 }
 
@@ -81,7 +77,7 @@ fn last_active_is_most_recent_commit() {
         blame("Alice", "alice@example.com", 50, 3000),
         blame("Alice", "alice@example.com", 50, 1000),
     ];
-    let result = compute_authors(&[("Rust", &blames)]);
+    let result = compute_authors(&[("Rust", blames)]);
     assert_eq!(result[0].last_active, 3000);
 }
 
@@ -89,20 +85,15 @@ fn last_active_is_most_recent_commit() {
 fn sorted_by_lines_descending() {
     let blames_alice = vec![blame("Alice", "alice@example.com", 200, 1000)];
     let blames_bob = vec![blame("Bob", "bob@example.com", 50, 1000)];
-    let result = compute_authors(&[("Rust", &blames_alice), ("Rust", &blames_bob)]);
+    let result = compute_authors(&[("Rust", blames_alice), ("Rust", blames_bob)]);
     assert_eq!(result[0].name, "Alice");
     assert_eq!(result[1].name, "Bob");
 }
 
 #[test]
 fn last_active_is_the_last_commit() {
-    let blames = [BlameInfo {
-        author: "Ana".to_string(),
-        email: "Ana@x.org".to_string(),
-        lines: 2,
-        last_commit_time: 100,
-    }];
-    let mut authors = compute_authors(&[("Rust", &blames[..])]);
+    let blames = vec![blame("Ana", "Ana@x.org", 2, 100)];
+    let mut authors = compute_authors(&[("Rust", blames)]);
     let last = HashMap::from([("ana@x.org".to_string(), 500)]);
     set_last_commits(&mut authors, &last);
     assert_eq!(authors[0].last_active, 500);

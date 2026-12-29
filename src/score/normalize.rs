@@ -20,9 +20,6 @@ fn piecewise(value: f64, curve: &[Breakpoint]) -> f64 {
         curve.windows(2).all(|w| w[0].input <= w[1].input),
         "Breakpoints must be sorted by input in ascending order"
     );
-    if curve.is_empty() {
-        return 0.0;
-    }
     if value <= curve[0].input {
         return curve[0].score;
     }

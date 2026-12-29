@@ -231,13 +231,11 @@ impl CSharpReader<'_> {
 
 /// A namespace and those around it: `A.B.C`, `A.B`, `A`.
 fn with_parents(namespace: &str) -> impl Iterator<Item = String> + '_ {
-    let mut cut = Some(namespace.len());
-    std::iter::from_fn(move || {
-        let end = cut?;
-        let name = &namespace[..end];
-        cut = name.rfind('.');
-        (!name.is_empty()).then(|| name.to_string())
+    std::iter::successors(Some(namespace), |name| {
+        name.rfind('.').map(|dot| &name[..dot])
     })
+    .filter(|name| !name.is_empty())
+    .map(str::to_string)
 }
 
 /// The C# files of a graph, read, and the types they declare.

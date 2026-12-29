@@ -77,10 +77,7 @@ fn max_distance_stops_the_radius_and_says_so() {
     let radius = radius(Some(2));
     assert_eq!(radius.by_distance, vec![1, 3]);
     assert_eq!(radius.cut_at, Some(2));
-    assert_eq!(
-        super::super::structural::compute(chain(), &[], &|_, _| false, Some(1)).cut_at,
-        None
-    );
+    assert_eq!(compute(chain(), &[], &|_, _| false, Some(1)).cut_at, None);
 }
 
 #[test]

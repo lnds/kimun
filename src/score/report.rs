@@ -255,15 +255,8 @@ struct JsonBaseline {
     graded: JsonGraded,
 }
 
-/// Serialize the project score to pretty-printed JSON and print to stdout.
-pub fn print_json(
-    score: &ProjectScore,
-    target: Option<&str>,
-) -> Result<(), Box<dyn std::error::Error>> {
-    print_json_against(score, target, None)
-}
-
-/// The same, with the score of the default model it is compared to.
+/// Serialize the project score to pretty-printed JSON and print to stdout,
+/// with the score of the default model it is compared to, if any.
 pub fn print_json_against(
     score: &ProjectScore,
     target: Option<&str>,

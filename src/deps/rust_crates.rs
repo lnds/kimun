@@ -243,10 +243,7 @@ impl<'a> Crates<'a> {
         let rest = &absolute[n..];
         let led = found
             .iter()
-            .flat_map(|&f| match self.re_export(f, rest, hops) {
-                Some(through) => through,
-                None => vec![f],
-            });
+            .flat_map(|&f| self.re_export(f, rest, hops).unwrap_or_else(|| vec![f]));
         Some(led.collect())
     }
 

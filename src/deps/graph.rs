@@ -154,22 +154,16 @@ pub struct Narrowed {
     pub attributes: BTreeMap<String, BTreeSet<String>>,
 }
 
-impl From<BTreeSet<String>> for Narrowed {
-    fn from(functions: BTreeSet<String>) -> Self {
-        Narrowed {
-            functions,
-            attributes: BTreeMap::new(),
-        }
-    }
-}
-
 /// Tells what a change to some lines of a source comes to, or why every
 /// function may be concerned.
 type Teller = fn(&str, &[usize]) -> Result<Narrowed, Unnarrowed>;
 
 fn python_teller(source: &str, lines: &[usize]) -> Result<Narrowed, Unnarrowed> {
     python_names::changed(source, lines)
-        .map(Narrowed::from)
+        .map(|functions| Narrowed {
+            functions,
+            ..Narrowed::default()
+        })
         .map_err(Unnarrowed::Outside)
 }
 
@@ -358,11 +352,9 @@ impl FileGraph {
 
         let mut graph = FileGraph {
             files,
-            modules,
             own_tests,
             ..Self::default()
         };
-        let modules = std::mem::take(&mut graph.modules);
         for (file, source) in sources.iter().enumerate() {
             let found = match (&parsed[file], rust_uses[file].take()) {
                 (Some(_), _) => graph.elixir_uses(file, &parsed, &modules, related),

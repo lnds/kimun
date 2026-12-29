@@ -4,16 +4,11 @@
 //! then computes per-function cyclomatic complexity.
 
 use crate::detection;
+#[cfg(test)]
+use crate::detection::extract_function_name;
 
 use super::analyzer::{CyclomaticLevel, FunctionComplexity, count_complexity_for_lines};
 use super::markers::ComplexityMarkers;
-
-/// Extract the function name from a declaration line.
-/// Delegates to the shared detection module. Used by tests.
-#[cfg(test)]
-pub fn extract_function_name(trimmed: &str, markers: &ComplexityMarkers) -> String {
-    detection::extract_function_name(trimmed, markers)
-}
 
 /// Detect function boundaries and compute per-function cyclomatic
 /// complexity. The code outside the functions comes first as `<file>`

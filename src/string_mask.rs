@@ -41,33 +41,6 @@ pub fn starts_in_string_mask(lines: &[String], spec: &LanguageSpec) -> Vec<bool>
         .collect()
 }
 
-/// Demote the interior lines of multi-line strings from `Code` to `Blank`.
-///
-/// Prose and data embedded in a triple-quoted literal are not control flow:
-/// counting them inflates complexity and smell metrics. Analyzers that select
-/// `LineKind::Code` call this first so those lines drop out.
-pub fn demote_multi_line_strings(
-    lines: &[String],
-    kinds: &[LineKind],
-    spec: &LanguageSpec,
-) -> Vec<LineKind> {
-    if !spec.triple_quote_strings {
-        return kinds.to_vec();
-    }
-    let mask = multi_line_string_mask(lines, spec);
-    kinds
-        .iter()
-        .enumerate()
-        .map(|(i, k)| {
-            if mask.get(i).copied().unwrap_or(false) {
-                LineKind::Blank
-            } else {
-                *k
-            }
-        })
-        .collect()
-}
-
 /// The lines and kinds an analysis of code reads: code lines without
 /// their comments and the text of their literals, read by the rules of the
 /// language (`code_text`), which is no code whatever it looks like; comment
@@ -81,10 +54,13 @@ pub fn code_view<'a>(
     spec: &LanguageSpec,
 ) -> (Cow<'a, [String]>, Vec<LineKind>) {
     if spec.case_insensitive || !spec.backslash_escapes {
-        let kinds = demote_multi_line_strings(lines, kinds, spec);
+        // Without their backslashes, so that readers that take one for an
+        // escape do not run a string such as `'\'` past its end. Neither
+        // Fortran nor Pascal has a backslash outside strings; a language
+        // that ignores case and does have escapes would need to keep them.
         let view = folded(lines, spec).into_iter();
-        let view = view.map(|line| as_escapes_read(line, spec)).collect();
-        return (Cow::Owned(view), kinds);
+        let view = view.map(|line| line.replace('\\', " ")).collect();
+        return (Cow::Owned(view), kinds.to_vec());
     }
     let read = crate::code_text::read(lines, spec);
     let kinds: Vec<LineKind> = kinds
@@ -112,18 +88,6 @@ fn as_code(kind: LineKind, line: &crate::code_text::CodeLine) -> LineKind {
         _ if line.inside => LineKind::Blank,
         LineKind::Code if !line.code && !line.literal => LineKind::Blank,
         _ => kind,
-    }
-}
-
-/// A line of a language where a backslash escapes nothing, without its
-/// backslashes, so that readers that take one for an escape do not run a
-/// string such as `'\'` past its end. Neither Fortran nor Pascal has a
-/// backslash outside strings.
-fn as_escapes_read(line: String, spec: &LanguageSpec) -> String {
-    if spec.backslash_escapes {
-        line
-    } else {
-        line.replace('\\', " ")
     }
 }
 

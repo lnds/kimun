@@ -32,9 +32,8 @@ pub fn calls(source: &str) -> Calls {
     let functions = functions(source);
     let mut bodies: BTreeMap<&str, String> = BTreeMap::new();
     for f in &functions {
-        let span = lines.get(f.first_line - 1..f.last_line.min(lines.len()));
         let body = bodies.entry(f.name.as_str()).or_default();
-        body.push_str(&span.unwrap_or_default().join("\n"));
+        body.push_str(&lines[f.first_line - 1..f.last_line].join("\n"));
         body.push('\n');
     }
     let direct: BTreeMap<&str, BTreeSet<String>> = bodies

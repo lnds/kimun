@@ -95,6 +95,15 @@ pub fn build_dimensions(
     }
 }
 
+/// A dimension, graded when it has a score.
+fn dim(name: &'static str, weight: f64, score: Option<f64>) -> DimensionScore {
+    DimensionScore {
+        name,
+        weight,
+        graded: score.map(Graded::of),
+    }
+}
+
 /// The dimensions of a project with nothing to grade: their names and
 /// weights, and no score.
 pub fn build_empty_dimensions(model: &ScoringModel) -> Vec<DimensionScore> {
@@ -188,12 +197,6 @@ fn build_cognitive_dimensions(
     });
     let dup_dim = Some(normalize_duplication(dup_percent));
 
-    let dim = |name, weight, score: Option<f64>| DimensionScore {
-        name,
-        weight,
-        graded: score.map(Graded::of),
-    };
-
     vec![
         dim("Cognitive Complexity", w.cogcom, cogcom_dim),
         dim("Duplication", w.dup, dup_dim),
@@ -218,19 +221,9 @@ fn score_file_cognitive(f: &FileMetrics, model: &ScoringModel) -> FileScore {
         |v| format!("Cognitive: {v}"),
         &mut issues,
     );
-    let indent_s = score_dim(
-        f.indent_stddev,
-        normalize_indent,
-        |v| format!("Indent: {v:.1}"),
-        &mut issues,
-    );
+    let indent_s = indent_score(f, &mut issues);
     let hal_s = match Effort::of(model) {
-        Effort::Halstead => score_dim(
-            f.halstead_effort,
-            |e| normalize_halstead(e, f.code_lines),
-            |v| format!("Effort: {v:.0}"),
-            &mut issues,
-        ),
+        Effort::Halstead => halstead_score(f, &mut issues),
         Effort::MaintainabilityIndex => score_dim(
             f.mi_vs,
             normalize_mi_vs,
@@ -269,20 +262,11 @@ fn build_legacy_dimensions(
     let indent_dim = weighted_mean(file_metrics, total_loc, |f| {
         f.indent_stddev.map(normalize_indent)
     });
-    let hal_dim = weighted_mean(file_metrics, total_loc, |f| {
-        f.halstead_effort
-            .map(|e| normalize_halstead(e, f.code_lines))
-    });
+    let hal_dim = Effort::Halstead.aggregate(file_metrics, total_loc);
     let size_dim = weighted_mean(file_metrics, total_loc, |f| {
         Some(normalize_file_size(f.code_lines))
     });
     let dup_dim = Some(normalize_duplication(dup_percent));
-
-    let dim = |name, weight, score: Option<f64>| DimensionScore {
-        name,
-        weight,
-        graded: score.map(Graded::of),
-    };
 
     vec![
         dim("Maintainability Index", W_MI, mi_dim),
@@ -314,18 +298,8 @@ fn score_file_legacy(f: &FileMetrics) -> FileScore {
         |v| format!("Complexity: {v}"),
         &mut issues,
     );
-    let indent_s = score_dim(
-        f.indent_stddev,
-        normalize_indent,
-        |v| format!("Indent: {v:.1}"),
-        &mut issues,
-    );
-    let hal_s = score_dim(
-        f.halstead_effort,
-        |e| normalize_halstead(e, f.code_lines),
-        |v| format!("Effort: {v:.0}"),
-        &mut issues,
-    );
+    let indent_s = indent_score(f, &mut issues);
+    let hal_s = halstead_score(f, &mut issues);
 
     let size_s = size_score(f, &mut issues);
 
@@ -359,6 +333,19 @@ fn score_dim<T: Copy>(
         issues.push(label(v));
     }
     Some(s)
+}
+
+/// The indentation score of a file.
+fn indent_score(f: &FileMetrics, issues: &mut Vec<String>) -> Option<f64> {
+    let label = |v| format!("Indent: {v:.1}");
+    score_dim(f.indent_stddev, normalize_indent, label, issues)
+}
+
+/// The Halstead Effort score of a file.
+fn halstead_score(f: &FileMetrics, issues: &mut Vec<String>) -> Option<f64> {
+    let normalize = |e| normalize_halstead(e, f.code_lines);
+    let label = |v| format!("Effort: {v:.0}");
+    score_dim(f.halstead_effort, normalize, label, issues)
 }
 
 /// The score of a file with the issues found in it.

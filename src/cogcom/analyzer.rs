@@ -23,11 +23,11 @@ use serde::Serialize;
 use crate::branches::{count_ternaries, names_something};
 use crate::detection::FunctionSyntax;
 use crate::lang::counter::LineKind;
+use crate::lang::literals::is_word_byte;
 use crate::util::indent_level as indent_spaces;
 use crate::util::mask_strings;
 
-use super::booleans::Booleans;
-pub(super) use super::booleans::count_boolean_sequences;
+use super::booleans::{Booleans, count_boolean_sequences};
 use super::detection::detect_functions;
 use super::markers::CognitiveMarkers;
 
@@ -113,10 +113,6 @@ pub fn analyze(
     kinds: &[LineKind],
     markers: &CognitiveMarkers,
 ) -> Option<FileCognitive> {
-    if lines.is_empty() || kinds.is_empty() {
-        return None;
-    }
-
     let code_lines = crate::detection::code_lines(lines, kinds, markers);
 
     if code_lines.is_empty() {
@@ -147,14 +143,10 @@ pub fn count_cognitive_for_lines(
     func_lines: &[(usize, &str)],
     markers: &CognitiveMarkers,
 ) -> usize {
-    if func_lines.is_empty() {
-        return 0;
-    }
-
     match markers.function_syntax {
         FunctionSyntax::Fortran => super::fortran::count(func_lines, markers),
-        FunctionSyntax::Pascal => count_indent_scoped(func_lines, markers, 2),
-        _ if markers.brace_scoped => count_brace_scoped(func_lines, markers),
+        FunctionSyntax::Pascal => count_indent_scoped(func_lines, markers),
+        _ if markers.brace_scoped => count_braces(func_lines, markers, BraceScan::default()),
         _ => super::indented::count_function(func_lines, markers),
     }
 }
@@ -165,7 +157,7 @@ pub fn count_cognitive_for_lines(
 pub fn count_cognitive_outside(lines: &[(usize, &str)], markers: &CognitiveMarkers) -> usize {
     match markers.function_syntax {
         FunctionSyntax::Fortran => super::fortran::count(lines, markers),
-        FunctionSyntax::Pascal => count_indented(lines, markers, 2, 0),
+        FunctionSyntax::Pascal => count_indented(lines, markers, 0),
         _ if markers.brace_scoped => count_braces(lines, markers, BraceScan::outside()),
         _ => super::indented::count_outside(lines, markers),
     }
@@ -204,10 +196,7 @@ impl BraceScan {
 
     /// A keyword of control flow: its increment, and the block it opens.
     fn keyword(&mut self, kind: LineClassification) {
-        self.complexity += match kind {
-            LineClassification::Structural => 1 + self.nesting_depth,
-            _ => 1,
-        };
+        self.complexity += increment(kind, self.nesting_depth);
         self.pending_flow = true;
     }
 
@@ -268,10 +257,6 @@ impl BraceScan {
 /// Count cognitive complexity for brace-scoped languages. Keywords and
 /// braces are read in order along each line, so that code written on one
 /// line counts as it does on several.
-fn count_brace_scoped(func_lines: &[(usize, &str)], markers: &CognitiveMarkers) -> usize {
-    count_braces(func_lines, markers, BraceScan::default())
-}
-
 fn count_braces(
     func_lines: &[(usize, &str)],
     markers: &CognitiveMarkers,
@@ -404,7 +389,7 @@ fn keyword_at(
 ) -> Option<(LineClassification, usize)> {
     let kinds = keyword_kinds(markers);
     let bytes = stripped.as_bytes();
-    let starts_word = i == 0 || !is_word_char(bytes[i - 1]);
+    let starts_word = i == 0 || !is_word_byte(bytes[i - 1]);
     if !starts_word {
         return None;
     }
@@ -413,7 +398,7 @@ fn keyword_at(
             .iter()
             .find(|kw| {
                 bytes[i..].starts_with(kw.as_bytes())
-                    && !bytes.get(i + kw.len()).is_some_and(|b| is_word_char(*b))
+                    && !bytes.get(i + kw.len()).is_some_and(|b| is_word_byte(*b))
                     && !names_something(bytes, i, kw.len(), markers.keys)
             })
             .map(|kw| (*kind, kw.len()))
@@ -422,26 +407,21 @@ fn keyword_at(
 
 /// Count cognitive complexity for indent-scoped languages.
 /// Uses indentation level relative to the function's base indent, in
-/// steps of `indent_unit` columns.
-fn count_indent_scoped(
-    func_lines: &[(usize, &str)],
-    markers: &CognitiveMarkers,
-    indent_unit: usize,
-) -> usize {
+/// steps of two columns.
+fn count_indent_scoped(func_lines: &[(usize, &str)], markers: &CognitiveMarkers) -> usize {
     // The body sits one level deeper than the declaration, which is skipped.
     let Some((&(_, declaration), body)) = func_lines.split_first() else {
         return 0;
     };
-    let body_indent = indent_spaces(declaration) + indent_unit;
-    count_indented(body, markers, indent_unit, body_indent)
+    let body_indent = indent_spaces(declaration) + 2;
+    count_indented(body, markers, body_indent)
 }
 
 /// Count cognitive complexity over lines whose nesting is their
-/// indentation past `body_indent`, in steps of `indent_unit` columns.
+/// indentation past `body_indent`, in steps of two columns.
 fn count_indented(
     lines: &[(usize, &str)],
     markers: &CognitiveMarkers,
-    indent_unit: usize,
     body_indent: usize,
 ) -> usize {
     let mut complexity: usize = 0;
@@ -453,7 +433,7 @@ fn count_indented(
 
         let stripped = mask_strings(trimmed, markers.line_comments);
         let relative_indent = indent_spaces(line).saturating_sub(body_indent);
-        let nesting_depth = relative_indent / indent_unit;
+        let nesting_depth = relative_indent / 2;
 
         let line_result = classify_line(&stripped, markers);
 
@@ -508,15 +488,10 @@ fn contains_keyword(line: &str, keyword: &str, keys: bool) -> bool {
     let bytes = line.as_bytes();
     let len = keyword.len();
     line.match_indices(keyword).any(|(at, _)| {
-        let before_ok = at == 0 || !is_word_char(bytes[at - 1]);
-        let after_ok = !bytes.get(at + len).is_some_and(|b| is_word_char(*b));
+        let before_ok = at == 0 || !is_word_byte(bytes[at - 1]);
+        let after_ok = !bytes.get(at + len).is_some_and(|b| is_word_byte(*b));
         before_ok && after_ok && !names_something(bytes, at, len, keys)
     })
-}
-
-/// Check whether a byte is a word character (alphanumeric or underscore).
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }
 
 #[cfg(test)]

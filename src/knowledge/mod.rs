@@ -48,20 +48,13 @@ fn sort_results(results: &mut [FileOwnership], sort_by: &str) {
     match sort_by {
         "diffusion" => results.sort_by_key(|r| Reverse(r.contributors)),
         "risk" => results.sort_by(|a, b| {
-            a.risk.sort_key().cmp(&b.risk.sort_key()).then_with(|| {
-                b.ownership_pct
-                    .partial_cmp(&a.ownership_pct)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            })
+            a.risk
+                .sort_key()
+                .cmp(&b.risk.sort_key())
+                .then_with(|| b.ownership_pct.total_cmp(&a.ownership_pct))
         }),
-        _ => {
-            // concentration: highest ownership % first
-            results.sort_by(|a, b| {
-                b.ownership_pct
-                    .partial_cmp(&a.ownership_pct)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            });
-        }
+        // concentration: highest ownership % first
+        _ => results.sort_by(|a, b| b.ownership_pct.total_cmp(&a.ownership_pct)),
     }
 }
 
@@ -171,26 +164,15 @@ pub fn run(cfg: &WalkConfig<'_>, opts: &KnowledgeOptions<'_>) -> Result<(), Box<
             "risk" => authors.sort_by_key(|a| a.worst_risk.sort_key()),
             _ => authors.sort_by_key(|a| Reverse(a.files_owned)),
         }
-        let limit = report_helpers::shown_count(opts.output, opts.top, authors.len());
-        let authors = &authors[..limit];
-        match opts.output {
-            OutputMode::Json => print_summary_json(authors),
-            OutputMode::Short => {
-                print_summary_short(authors);
-                Ok(())
-            }
-            OutputMode::Terse => {
-                print_summary_terse(authors);
-                Ok(())
-            }
-            OutputMode::Github | OutputMode::Codeclimate => {
-                Err(crate::options::ERR_CI_FORMAT_ONLY.into())
-            }
-            OutputMode::Table => {
-                print_summary_report(authors);
-                Ok(())
-            }
-        }
+        report_helpers::output_results(
+            &authors,
+            opts.top,
+            opts.output,
+            print_summary_json,
+            |all, shown| print_summary_report(&all[..shown]),
+            print_summary_short,
+            print_summary_terse,
+        )
     } else {
         let at_risk = results.iter().filter(|f| f.knowledge_loss).count();
         report_helpers::output_results(

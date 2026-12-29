@@ -65,9 +65,6 @@ fn declared_test_modules(path: &Path) -> Vec<PathBuf> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return Vec::new();
     };
-    if !text.contains(ATTRIBUTE) {
-        return Vec::new();
-    }
     let lines: Vec<String> = text.lines().map(str::to_string).collect();
     let mut candidates = Vec::new();
     for (code, from, to) in test_items(&lines) {

@@ -135,11 +135,7 @@ impl Catalog {
             let loaded = load_page(root, &key);
             self.pages.insert(key, loaded);
         }
-        self.pages
-            .get(path)
-            .ok_or("missing-or-excluded")?
-            .as_ref()
-            .map_err(|&reason| reason)
+        self.pages[path].as_ref().map_err(|&reason| reason)
     }
 
     pub fn expand(&mut self, root: &Path, direct: Vec<PathBuf>) -> Expansion {
@@ -268,7 +264,6 @@ fn looks_like_import(name: &str) -> bool {
         return false;
     }
     if name.starts_with("./")
-        || name.starts_with("../")
         || name.starts_with("~/")
         || name.starts_with(".\\")
         || name.starts_with("..\\")

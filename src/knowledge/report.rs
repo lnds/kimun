@@ -339,11 +339,10 @@ fn bus_factor_table(bf: &BusFactor, top: usize) -> String {
         let orphaned = entry
             .orphaned_pct
             .map_or(String::new(), |pct| format!("{pct:>7.1}%"));
-        let pad = aw.saturating_sub(report_helpers::display_width(name));
         lines.push(format!(
-            " {:>4}  {name}{:pad$}  {:>5}  {:>8}  {:>6.2}%  {:>8}",
+            " {:>4}  {}  {:>5}  {:>8}  {:>6.2}%  {:>8}",
             i + 1,
-            "",
+            report_helpers::pad_to(name, aw),
             entry.files,
             entry.lines,
             entry.pct,

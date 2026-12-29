@@ -60,9 +60,8 @@ pub(crate) fn normalize_file(
     exclude_tests: bool,
     include_imports: bool,
 ) -> Result<Option<NormalizedFile>, Box<dyn Error>> {
-    let (lines, kinds) = match read_and_classify(path, spec, exclude_tests)? {
-        Some(v) => v,
-        None => return Ok(None),
+    let Some((lines, kinds)) = read_and_classify(path, spec, exclude_tests)? else {
+        return Ok(None);
     };
 
     Ok(Some(NormalizedFile {
@@ -73,6 +72,18 @@ pub(crate) fn normalize_file(
 
 /// Compute duplication metrics for a given walk config without printing anything.
 pub(crate) fn compute_metrics(cfg: &WalkConfig<'_>, min_lines: usize) -> DuplicationMetrics {
+    analyze(cfg, min_lines, false).metrics
+}
+
+/// What the duplication analysis of a walk found.
+struct Analysis {
+    /// Whether the walk held any source file.
+    has_files: bool,
+    groups: Vec<detector::DuplicateGroup>,
+    metrics: DuplicationMetrics,
+}
+
+fn analyze(cfg: &WalkConfig<'_>, min_lines: usize, quiet: bool) -> Analysis {
     let exclude_tests = cfg.exclude_tests();
     let mut files: Vec<NormalizedFile> = Vec::new();
     let mut total_code_lines: usize = 0;
@@ -83,14 +94,14 @@ pub(crate) fn compute_metrics(cfg: &WalkConfig<'_>, min_lines: usize) -> Duplica
                 total_code_lines += nf.lines.len();
                 files.push(nf);
             }
-            Ok(None) => {}
+            Ok(None) => {} // binary, skip
             Err(err) => {
                 eprintln!("warning: {}: {err}", file_path.display());
             }
         }
     }
 
-    let groups = detect_duplicates(&files, min_lines, false);
+    let groups = detect_duplicates(&files, min_lines, quiet);
     let duplicated_lines: usize = crate::dups::detector::duplicated_line_count(&groups);
     let largest_block = groups.iter().map(|g| g.line_count).max().unwrap_or(0);
     let files_with_dups: HashSet<&Path> = groups
@@ -98,12 +109,17 @@ pub(crate) fn compute_metrics(cfg: &WalkConfig<'_>, min_lines: usize) -> Duplica
         .flat_map(|g| g.locations.iter().map(|l| l.file_path.as_path()))
         .collect();
 
-    DuplicationMetrics {
+    let metrics = DuplicationMetrics {
         total_code_lines,
         duplicated_lines,
         duplicate_groups: groups.len(),
         files_with_duplicates: files_with_dups.len(),
         largest_block,
+    };
+    Analysis {
+        has_files: !files.is_empty(),
+        groups,
+        metrics,
     }
 }
 
@@ -117,15 +133,6 @@ pub struct DupsGate {
     pub max_dup_ratio: Option<f64>,
     /// Fail if the current ratio is higher than at this git ref.
     pub fail_on_increase: Option<String>,
-}
-
-/// The share of code lines that are duplicated, as a percentage.
-fn duplication_ratio(metrics: &DuplicationMetrics) -> f64 {
-    if metrics.total_code_lines > 0 {
-        metrics.duplicated_lines as f64 / metrics.total_code_lines as f64 * 100.0
-    } else {
-        0.0
-    }
 }
 
 /// Fail when duplication is higher than at `git_ref`. The ref is read by
@@ -144,15 +151,15 @@ fn check_no_increase(
         filter: &at_ref.ref_filter,
         ..*cfg
     };
-    let before_ratio = duplication_ratio(&compute_metrics(&ref_cfg, min_lines));
+    let before_ratio = compute_metrics(&ref_cfg, min_lines).percentage();
     let after_ratio = if at_ref.left_out {
         let cfg = WalkConfig {
             filter: &at_ref.filter,
             ..*cfg
         };
-        duplication_ratio(&compute_metrics(&cfg, min_lines))
+        compute_metrics(&cfg, min_lines).percentage()
     } else {
-        duplication_ratio(metrics)
+        metrics.percentage()
     };
 
     // Compare at 0.01% resolution (the display precision) to avoid spurious
@@ -185,7 +192,7 @@ fn check_quality_gates(
     }
 
     if let Some(max_pct) = gate.max_dup_ratio {
-        let actual_pct = duplication_ratio(metrics);
+        let actual_pct = metrics.percentage();
         if actual_pct > max_pct {
             return Err(format!(
                 "quality gate failed: {actual_pct:.1}% duplication ratio exceeds limit of {max_pct:.1}%"
@@ -220,63 +227,19 @@ pub fn run(
     output: crate::options::OutputMode,
     gate: DupsGate,
 ) -> Result<(), Box<dyn Error>> {
-    let exclude_tests = cfg.exclude_tests();
-    let mut files: Vec<NormalizedFile> = Vec::new();
-    let mut total_code_lines: usize = 0;
+    let Analysis {
+        has_files,
+        groups,
+        metrics,
+    } = analyze(cfg, min_lines, output == crate::options::OutputMode::Json);
 
-    for (file_path, spec) in cfg.code_files() {
-        match normalize_file(&file_path, spec, exclude_tests, cfg.include_imports) {
-            Ok(Some(nf)) => {
-                total_code_lines += nf.lines.len();
-                files.push(nf);
-            }
-            Ok(None) => {} // binary, skip
-            Err(err) => {
-                eprintln!("warning: {}: {err}", file_path.display());
-            }
-        }
-    }
-
-    if files.is_empty() {
+    if !has_files {
         match output {
-            crate::options::OutputMode::Json => {
-                let metrics = DuplicationMetrics {
-                    total_code_lines: 0,
-                    duplicated_lines: 0,
-                    duplicate_groups: 0,
-                    files_with_duplicates: 0,
-                    largest_block: 0,
-                };
-                print_json(&metrics, &[])?;
-            }
-            _ => {
-                println!("No recognized source files found.");
-            }
+            crate::options::OutputMode::Json => print_json(&metrics, &[])?,
+            _ => println!("No recognized source files found."),
         }
         return Ok(());
     }
-
-    let groups = detect_duplicates(
-        &files,
-        min_lines,
-        output == crate::options::OutputMode::Json,
-    );
-
-    let duplicated_lines: usize = crate::dups::detector::duplicated_line_count(&groups);
-    let largest_block = groups.iter().map(|g| g.line_count).max().unwrap_or(0);
-
-    let files_with_dups: HashSet<&Path> = groups
-        .iter()
-        .flat_map(|g| g.locations.iter().map(|l| l.file_path.as_path()))
-        .collect();
-
-    let metrics = DuplicationMetrics {
-        total_code_lines,
-        duplicated_lines,
-        duplicate_groups: groups.len(),
-        files_with_duplicates: files_with_dups.len(),
-        largest_block,
-    };
 
     match output {
         crate::options::OutputMode::Json => {

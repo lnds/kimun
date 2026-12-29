@@ -122,21 +122,11 @@ fn analyze_file_leaves_inline_tests_out_when_they_are_excluded() {
 
 #[test]
 fn elixir_docs_and_heredocs_not_tokenized() {
-    use crate::lang::language::detect;
-    let dir = tempfile::tempdir().unwrap();
     let code =
         "defmodule A do\n  def run(x) do\n    if x > 0, do: x |> inc(), else: 0\n  end\nend\n";
     let documented = "defmodule A do\n  @moduledoc \"\"\"\n  If it fails, the caller retries it.\n  \"\"\"\n\n  @doc \"\"\"\n  Runs it when x is positive.\n  \"\"\"\n  def run(x) do\n    if x > 0, do: x |> inc(), else: 0\n  end\nend\n";
-    let analyze = |name: &str, text: &str| {
-        let path = dir.path().join(name);
-        fs::write(&path, text).unwrap();
-        analyze_file(&path, detect(&path).unwrap(), false)
-            .unwrap()
-            .expect("Elixir has Halstead rules")
-            .metrics
-    };
-    let bare = analyze("bare.ex", code);
-    let with_docs = analyze("docs.ex", documented);
+    let bare = metrics_of("bare.ex", code);
+    let with_docs = metrics_of("docs.ex", documented);
     assert_eq!(bare.total_operators, with_docs.total_operators);
     assert_eq!(bare.total_operands, with_docs.total_operands);
     assert_eq!(bare.distinct_operands, with_docs.distinct_operands);
@@ -144,18 +134,8 @@ fn elixir_docs_and_heredocs_not_tokenized() {
 
 #[test]
 fn case_insensitive_languages_are_tokenized_in_any_case() {
-    use crate::lang::language::detect;
-    let dir = tempfile::tempdir().unwrap();
-    let analyze = |name: &str, text: &str| {
-        let path = dir.path().join(name);
-        fs::write(&path, text).unwrap();
-        analyze_file(&path, detect(&path).unwrap(), false)
-            .unwrap()
-            .expect("Fortran has Halstead rules")
-            .metrics
-    };
-    let upper = analyze("a.f90", "IF (X .GT. 0 .AND. Y) THEN\n  CALL F(X)\nEND IF\n");
-    let lower = analyze("b.f90", "if (x .gt. 0 .and. y) then\n  call f(x)\nend if\n");
+    let upper = metrics_of("a.f90", "IF (X .GT. 0 .AND. Y) THEN\n  CALL F(X)\nEND IF\n");
+    let lower = metrics_of("b.f90", "if (x .gt. 0 .and. y) then\n  call f(x)\nend if\n");
     assert_eq!(upper.distinct_operators, lower.distinct_operators);
     assert_eq!(upper.total_operators, lower.total_operators);
     assert_eq!(upper.distinct_operands, lower.distinct_operands);
@@ -165,28 +145,26 @@ fn case_insensitive_languages_are_tokenized_in_any_case() {
 
 #[test]
 fn pascal_has_halstead_rules() {
-    use crate::lang::language::detect;
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("a.pas");
-    fs::write(&path, "begin\n  X := Y div 2;\nend.\n").unwrap();
-    let metrics = analyze_file(&path, detect(&path).unwrap(), false)
-        .unwrap()
-        .expect("Pascal has Halstead rules")
-        .metrics;
+    let metrics = metrics_of("a.pas", "begin\n  X := Y div 2;\nend.\n");
     // begin, :=, div, ;, end, .
     assert_eq!(metrics.distinct_operators, 6);
     // x, y, 2
     assert_eq!(metrics.distinct_operands, 3);
 }
 
-/// The Halstead metrics of a Python file that holds `text`.
-fn python_metrics(text: &str) -> analyzer::HalsteadMetrics {
+/// The Halstead metrics of a file named `name` that holds `text`.
+fn metrics_of(name: &str, text: &str) -> analyzer::HalsteadMetrics {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("a.py");
+    let path = dir.path().join(name);
     fs::write(&path, text).unwrap();
     let spec = crate::lang::language::detect(&path).unwrap();
     let measured = analyze_file(&path, spec, false).unwrap();
     measured.expect("the file has code to measure").metrics
+}
+
+/// The Halstead metrics of a Python file that holds `text`.
+fn python_metrics(text: &str) -> analyzer::HalsteadMetrics {
+    metrics_of("a.py", text)
 }
 
 #[test]

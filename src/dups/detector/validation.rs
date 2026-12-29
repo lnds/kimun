@@ -7,7 +7,7 @@ use super::{LocationSet, MAX_OCCURRENCES, NormalizedFile, without_overlaps};
 
 /// Filter candidate hashes to those with 2+ truly identical locations.
 ///
-/// After dedup, drops the locations that overlap an earlier one in the same
+/// Drops the locations that overlap an earlier one in the same
 /// file (a run of repeated lines matches itself one line apart), then
 /// verifies each hash group by comparing actual text content (guards
 /// against FNV collisions). Skips patterns with more than `MAX_OCCURRENCES`
@@ -29,10 +29,7 @@ pub fn validate_hashes(
             }
             continue;
         }
-        let mut locations = locations.clone();
-        locations.sort();
-        locations.dedup();
-        let locations = without_overlaps(locations, min_lines);
+        let locations = without_overlaps(locations.clone(), min_lines);
         if locations.len() < 2 {
             continue;
         }

@@ -12,7 +12,7 @@ fn run_on_empty_dir() {
 }
 
 #[test]
-fn run_on_rust_file() {
+fn run_table_and_json_formats() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(
         dir.path().join("main.rs"),
@@ -21,20 +21,9 @@ fn run_on_rust_file() {
     .unwrap();
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Table, 20, 6).unwrap();
-}
-
-#[test]
-fn run_json_output() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("main.rs"),
-        "fn main() {\n    let x = 1;\n    let y = x + 2;\n    println!(\"{}\", y);\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Json, 20, 6).unwrap();
+    for mode in [OutputMode::Table, OutputMode::Json] {
+        run(&cfg, mode, 20, 6).unwrap();
+    }
 }
 
 #[test]
@@ -251,7 +240,7 @@ fn build_report_min_lines_affects_dups() {
 }
 
 #[test]
-fn run_short_format() {
+fn run_short_and_terse_formats() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(
         dir.path().join("main.rs"),
@@ -260,20 +249,9 @@ fn run_short_format() {
     .unwrap();
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Short, 20, 6).unwrap();
-}
-
-#[test]
-fn run_terse_format() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("main.rs"),
-        "fn main() {\n    let x = 1;\n    println!(\"{}\", x);\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Terse, 20, 6).unwrap();
+    for mode in [OutputMode::Short, OutputMode::Terse] {
+        run(&cfg, mode, 20, 6).unwrap();
+    }
 }
 
 #[test]

@@ -146,19 +146,15 @@ pub fn run(
         _ => results.sort_by_key(|r| Reverse(r.score)),
     }
 
-    let shown = crate::report_helpers::shown_count(output, top, results.len());
-    let listed = &results[..shown];
-    match output {
-        OutputMode::Json => print_json(listed)?,
-        OutputMode::Short => print_short(&results),
-        OutputMode::Terse => print_terse(&results),
-        OutputMode::Github | OutputMode::Codeclimate => {
-            return Err(crate::options::ERR_CI_FORMAT_ONLY.into());
-        }
-        OutputMode::Table => print_report(listed),
-    }
-
-    Ok(())
+    crate::report_helpers::output_results(
+        &results,
+        top,
+        output,
+        print_json,
+        |all, shown| print_report(&all[..shown]),
+        print_short,
+        print_terse,
+    )
 }
 
 #[cfg(test)]

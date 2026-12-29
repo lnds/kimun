@@ -1,6 +1,7 @@
 //! The magic_number smell: a bare numeric literal in logic, rather than the
 //! value of something named.
 
+use crate::branches::bracket_balance;
 use crate::lang::counter::LineKind;
 use crate::util::mask_strings;
 
@@ -66,7 +67,7 @@ pub fn detect_magic_numbers(
 #[derive(Default)]
 struct Declarations {
     /// Brackets a declaration of data left open: its lines are part of it.
-    open: i32,
+    open: isize,
     /// A declaration whose data starts on the next line: the block of an
     /// `enum` (`public enum Token` above `{`), or the value after a trailing
     /// `=` (`type Code =` above `| 400`).
@@ -136,18 +137,6 @@ fn has_word(text: &str, word: &str) -> bool {
 /// block, or continues its value with an operator.
 fn starts_continuation(trimmed: &str) -> bool {
     trimmed.starts_with(['{', '(', '[', '|', '&'])
-}
-
-/// Opening minus closing brackets of a line.
-fn bracket_balance(trimmed: &str) -> i32 {
-    trimmed
-        .bytes()
-        .map(|b| match b {
-            b'(' | b'[' | b'{' => 1,
-            b')' | b']' | b'}' => -1,
-            _ => 0,
-        })
-        .sum()
 }
 
 /// Whether a line declares a name: a declaration keyword before its first

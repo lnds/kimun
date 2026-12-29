@@ -41,14 +41,6 @@ impl RiskLevel {
     }
 }
 
-/// Internal representation of a single author's contribution to a file.
-struct AuthorContribution {
-    author: String,
-    email: String,
-    percentage: f64,
-    active: bool,
-}
-
 /// Ownership analysis result for a single file.
 pub struct FileOwnership {
     pub path: PathBuf,
@@ -88,22 +80,14 @@ pub fn compute_ownership(
         };
     }
 
-    let contributions: Vec<AuthorContribution> = blames
+    let percentages: Vec<f64> = blames
         .iter()
-        .map(|b| {
-            let pct = (b.lines as f64 / total_lines as f64) * 100.0;
-            AuthorContribution {
-                author: b.author.clone(),
-                email: b.email.clone(),
-                percentage: pct,
-                active: recent_authors.is_none_or(|r| r.contains(&b.identity())),
-            }
-        })
+        .map(|b| (b.lines as f64 / total_lines as f64) * 100.0)
         .collect();
 
-    let primary = &contributions[0]; // blames are sorted by lines desc
-    let risk = classify_risk(&contributions);
-    let knowledge_loss = !primary.active;
+    let primary = &blames[0]; // blames are sorted by lines desc
+    let risk = classify_risk(&percentages);
+    let knowledge_loss = recent_authors.is_some_and(|r| !r.contains(&primary.identity()));
 
     FileOwnership {
         path,
@@ -111,8 +95,8 @@ pub fn compute_ownership(
         total_lines,
         primary_owner: primary.author.clone(),
         primary_email: primary.email.clone(),
-        ownership_pct: primary.percentage,
-        contributors: contributions.len(),
+        ownership_pct: percentages[0],
+        contributors: blames.len(),
         risk,
         knowledge_loss,
     }
@@ -121,12 +105,8 @@ pub fn compute_ownership(
 /// Classify bus-factor risk based on ownership concentration.
 /// Critical: single owner ≥80%. High: top owner ≥60%.
 /// Medium: top 2-3 owners combine ≥80%. Low: otherwise.
-fn classify_risk(contributors: &[AuthorContribution]) -> RiskLevel {
-    if contributors.is_empty() {
-        return RiskLevel::Low;
-    }
-
-    let top_pct = contributors[0].percentage;
+fn classify_risk(percentages: &[f64]) -> RiskLevel {
+    let top_pct = percentages[0];
 
     if top_pct >= 80.0 {
         return RiskLevel::Critical;
@@ -135,7 +115,7 @@ fn classify_risk(contributors: &[AuthorContribution]) -> RiskLevel {
         return RiskLevel::High;
     }
 
-    let top_combined: f64 = contributors.iter().take(3).map(|c| c.percentage).sum();
+    let top_combined: f64 = percentages.iter().take(3).sum();
     if top_combined >= 80.0 {
         return RiskLevel::Medium;
     }
@@ -163,44 +143,38 @@ pub struct AuthorSummary {
 pub fn aggregate_by_author(files: &[FileOwnership]) -> Vec<AuthorSummary> {
     use std::collections::{BTreeMap, BTreeSet};
 
-    // key: identity → (name, files_owned, total_lines, languages, worst_risk, knowledge_loss_files)
-    type Entry = (String, usize, usize, BTreeSet<String>, RiskLevel, usize);
-    let mut map: BTreeMap<String, Entry> = BTreeMap::new();
+    // key: identity → (summary, languages)
+    let mut map: BTreeMap<String, (AuthorSummary, BTreeSet<String>)> = BTreeMap::new();
 
     for f in files {
         let key = crate::git::identity(&f.primary_owner, &f.primary_email);
-        let entry = map.entry(key).or_insert((
-            f.primary_owner.clone(),
-            0,
-            0,
-            BTreeSet::new(),
-            RiskLevel::Low,
-            0,
-        ));
-        entry.1 += 1;
-        entry.2 += f.total_lines;
-        entry.3.insert(f.language.clone());
-        if f.risk.sort_key() < entry.4.sort_key() {
-            entry.4 = f.risk;
+        let (summary, languages) = map.entry(key).or_insert_with(|| {
+            let summary = AuthorSummary {
+                author: f.primary_owner.clone(),
+                files_owned: 0,
+                total_lines: 0,
+                languages: Vec::new(),
+                worst_risk: RiskLevel::Low,
+                knowledge_loss_files: 0,
+            };
+            (summary, BTreeSet::new())
+        });
+        summary.files_owned += 1;
+        summary.total_lines += f.total_lines;
+        languages.insert(f.language.clone());
+        if f.risk.sort_key() < summary.worst_risk.sort_key() {
+            summary.worst_risk = f.risk;
         }
         if f.knowledge_loss {
-            entry.5 += 1;
+            summary.knowledge_loss_files += 1;
         }
     }
 
     map.into_values()
-        .map(
-            |(author, files_owned, total_lines, languages, worst_risk, knowledge_loss_files)| {
-                AuthorSummary {
-                    author,
-                    files_owned,
-                    total_lines,
-                    languages: languages.into_iter().collect(),
-                    worst_risk,
-                    knowledge_loss_files,
-                }
-            },
-        )
+        .map(|(summary, languages)| AuthorSummary {
+            languages: languages.into_iter().collect(),
+            ..summary
+        })
         .collect()
 }
 
@@ -348,17 +322,11 @@ impl Authorship {
 /// [`AUTHOR_SHARE`] of the lines of its main author.
 fn file_authors(blames: &[BlameInfo]) -> Vec<String> {
     let top = blames.iter().map(|b| b.lines).max().unwrap_or(0);
-    let mut authors: Vec<String> = Vec::new();
-    if top == 0 {
-        return authors;
-    }
-    for b in blames {
-        let key = b.identity();
-        if b.lines as f64 >= top as f64 * AUTHOR_SHARE && !authors.contains(&key) {
-            authors.push(key);
-        }
-    }
-    authors
+    blames
+        .iter()
+        .filter(|b| b.lines as f64 >= top as f64 * AUTHOR_SHARE)
+        .map(BlameInfo::identity)
+        .collect()
 }
 
 /// Compute the bus factor (truck factor) from the blame of each file.

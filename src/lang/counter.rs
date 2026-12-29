@@ -72,9 +72,12 @@ fn lossy_lines<R: BufRead>(mut reader: R) -> impl Iterator<Item = String> {
 
 /// Classify each line of source code as Blank, Comment, or Code.
 pub fn classify_reader<R: BufRead>(reader: R, spec: &LanguageSpec) -> Vec<LineKind> {
-    let mut kinds = Vec::new();
-    process_lines(lossy_lines(reader), spec, |kind| kinds.push(kind));
-    kinds
+    let mut state = State::Normal;
+    let reading = Reading::of(spec);
+    lossy_lines(reader)
+        .enumerate()
+        .map(|(number, line)| line_kind(number, &line, &mut state, spec, &reading))
+        .collect()
 }
 
 /// Count lines from a buffered reader, aggregating per-line classifications
@@ -181,26 +184,26 @@ impl Reading {
     }
 }
 
-/// One step of the FSM at `i`; none inside a heredoc, read whole apart.
+/// One step of the FSM at `i`. A heredoc is read whole apart, so the state
+/// is never inside one here.
 fn step(
     state: &mut State,
     bytes: &[u8],
     i: usize,
     spec: &LanguageSpec,
     reading: &Reading,
-) -> Option<StepResult> {
+) -> StepResult {
     let rest = &bytes[i..];
     let syntax = &reading.syntax;
-    Some(match state {
-        State::Normal => reading.step_normal(bytes, i, spec),
+    match state {
+        State::Normal | State::InHeredoc(_) => reading.step_normal(bytes, i, spec),
         State::InString(kind) => step_in_string(rest, kind, false),
         State::InBlockComment(block, depth) => step_in_block_comment(rest, spec, *block, *depth),
         State::InDocAttribute(close, inner) => {
             step_in_doc_attribute(rest, spec, syntax, close, inner)
         }
         State::InDocString(kind) => step_in_string(rest, kind, true),
-        State::InHeredoc(_) => return None,
-    })
+    }
 }
 
 /// Classify a single non-blank, non-shebang line given the current FSM state.
@@ -218,9 +221,7 @@ fn classify_line(
     let bytes = line.as_bytes();
     let mut i = start;
     while i < bytes.len() {
-        let Some(mut result) = step(state, bytes, i, spec, reading) else {
-            break;
-        };
+        let mut result = step(state, bytes, i, spec, reading);
         seen.add(&mut result);
         if let Some(new_state) = result.new_state.take() {
             *state = new_state;
@@ -253,20 +254,6 @@ fn line_kind(
         LineKind::Comment
     } else {
         classify_line(line, state, spec, reading)
-    }
-}
-
-/// Process all lines through the FSM, handing `each` the classification of
-/// every line.
-fn process_lines(
-    lines: impl Iterator<Item = impl AsRef<str>>,
-    spec: &LanguageSpec,
-    mut each: impl FnMut(LineKind),
-) {
-    let mut state = State::Normal;
-    let reading = Reading::of(spec);
-    for (number, line) in lines.enumerate() {
-        each(line_kind(number, line.as_ref(), &mut state, spec, &reading));
     }
 }
 

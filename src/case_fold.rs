@@ -5,6 +5,7 @@
 //! is at the same place in the line as written.
 
 use crate::lang::language::{LanguageSpec, is_fortran};
+use crate::lang::literals::is_word_byte;
 
 /// Constructs Fortran closes with `end` and their keyword, which may be
 /// written apart (`end if`) or together (`endif`).
@@ -45,12 +46,15 @@ fn joined_ends(line: &str) -> String {
     while let Some(found) = line[at..].find("end") {
         let start = at + found;
         at = start + 3;
-        if start > 0 && is_word(bytes[start - 1]) {
+        if start > 0 && is_word_byte(bytes[start - 1]) {
             continue;
         }
         let gap = bytes[at..].iter().take_while(|b| **b == b' ').count();
         let word_at = at + gap;
-        let word_len = bytes[word_at..].iter().take_while(|b| is_word(**b)).count();
+        let word_len = bytes[word_at..]
+            .iter()
+            .take_while(|b| is_word_byte(**b))
+            .count();
         let word = &line[word_at..word_at + word_len];
         if gap > 0 && FORTRAN_CONSTRUCTS.contains(&word) {
             bytes.copy_within(word_at..word_at + word_len, at);
@@ -58,10 +62,6 @@ fn joined_ends(line: &str) -> String {
         }
     }
     String::from_utf8(bytes).unwrap_or_else(|_| line.to_string())
-}
-
-fn is_word(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
 }
 
 /// The name `folded` read in a line, as the line writes it.

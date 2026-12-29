@@ -45,9 +45,8 @@ pub(super) fn is_c_family_function(sig: &str, next_opens: bool) -> bool {
         return false;
     }
     let sig = &without_operator_symbols(sig);
-    let paren_pos = match sig.find('(') {
-        Some(p) => p,
-        None => return false,
+    let Some(paren_pos) = sig.find('(') else {
+        return false;
     };
     let opens = sig.ends_with('{') || (next_opens && !sig.ends_with([';', ',', '=']));
     if !opens {

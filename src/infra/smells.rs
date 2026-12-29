@@ -138,9 +138,8 @@ fn of_line(line: &Line<'_>, format: Format, pull_request_target: bool) -> Vec<To
 /// One smell of each kind per line: a secret by its key and by its shape
 /// is one secret.
 fn dedup(mut found: Vec<Found>) -> Vec<Found> {
-    let mut seen = HashSet::new();
     found.sort_by_key(|f| (f.line, f.smell));
-    found.retain(|f| seen.insert((f.line, f.smell)));
+    found.dedup_by_key(|f| (f.line, f.smell));
     found
 }
 

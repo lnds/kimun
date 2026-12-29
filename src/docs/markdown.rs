@@ -68,9 +68,8 @@ pub fn scan(text: &str) -> Scan {
         if let Some(heading) = atx_heading(&line) {
             block.flush(&mut scan);
             scan.anchors.insert(slugs.next(heading));
-            let mut own = Block::default();
-            own.push(&line, number);
-            own.flush(&mut scan);
+            block.push(&line, number);
+            block.flush(&mut scan);
         } else if let Some(target) = definition(&line) {
             block.flush(&mut scan);
             scan.references.push(Reference {

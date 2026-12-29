@@ -9,7 +9,8 @@
 //! that is not told here.
 
 use super::elixir::{Aliases, Reference, references};
-use super::elixir_directives::{Using, bare_calls, directives, ident_of};
+use super::elixir_directives::{Using, bare_calls, directives};
+use super::elixir_functions::definition;
 use super::elixir_literals::code_only;
 use super::elixir_using::Injection;
 
@@ -37,7 +38,6 @@ impl CompileTime {
         calls.sort();
         calls.dedup();
         let mut uses: Vec<String> = found.uses.into_iter().map(|u| u.module).collect();
-        uses.sort();
         uses.dedup();
         CompileTime {
             uses,
@@ -129,14 +129,11 @@ pub fn macros(source: &str) -> Vec<String> {
     let code = code_only(source);
     let mut found: Vec<String> = code
         .lines()
-        .filter_map(|line| {
+        .filter(|line| {
             let content = line.trim_start();
-            let rest = ["defmacro ", "defguard "]
-                .iter()
-                .find_map(|k| content.strip_prefix(k))?;
-            let name = ident_of(rest.trim_start());
-            (!name.is_empty()).then(|| name.to_string())
+            content.starts_with("defmacro ") || content.starts_with("defguard ")
         })
+        .filter_map(|line| Some(definition(line)?.0.to_string()))
         .collect();
     found.sort();
     found.dedup();

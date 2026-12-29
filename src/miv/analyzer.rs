@@ -37,12 +37,6 @@ impl MILevel {
     }
 }
 
-impl std::fmt::Display for MILevel {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
 /// Per-file MI metrics including both the without-comments (MIwoc) and
 /// with-comments (MIcw) components, plus comment statistics.
 #[derive(Debug, Clone)]

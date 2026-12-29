@@ -1,23 +1,8 @@
 use super::*;
 use crate::lang::counter::LineKind;
 
-fn rust_markers() -> &'static CognitiveMarkers {
-    super::super::markers::cognitive_markers_for("Rust").unwrap()
-}
-
 fn python_markers() -> &'static CognitiveMarkers {
     super::super::markers::cognitive_markers_for("Python").unwrap()
-}
-
-#[test]
-fn extract_rust_function_name() {
-    let m = rust_markers();
-    assert_eq!(extract_function_name("fn foo() {", m), "foo");
-    assert_eq!(extract_function_name("fn bar_baz() {", m), "bar_baz");
-    assert_eq!(
-        extract_function_name("pub fn my_func(x: i32) {", m),
-        "my_func"
-    );
 }
 
 #[test]
@@ -32,15 +17,8 @@ fn function_like_define_macro_not_treated_as_function() {
                }\n";
     let lines: Vec<String> = src.lines().map(String::from).collect();
     let kinds = vec![LineKind::Code; lines.len()];
-    let code_lines: Vec<(usize, &str)> = lines
-        .iter()
-        .zip(kinds.iter())
-        .enumerate()
-        .filter(|(_, (_, k))| **k == LineKind::Code)
-        .map(|(i, (l, _))| (i, l.as_str()))
-        .collect();
-
     let m = super::super::markers::cognitive_markers_for("C").unwrap();
+    let code_lines = detection::code_lines(&lines, &kinds, m);
     let functions = detect_functions(&lines, &code_lines, m);
     assert_eq!(functions.len(), 1);
     assert_eq!(functions[0].name, "classify");
@@ -55,13 +33,7 @@ fn detect_python_functions() {
         .collect();
     let mut kinds = vec![LineKind::Code; lines.len()];
     kinds[2] = LineKind::Blank;
-    let code_lines: Vec<(usize, &str)> = lines
-        .iter()
-        .zip(kinds.iter())
-        .enumerate()
-        .filter(|(_, (_, k))| **k == LineKind::Code)
-        .map(|(i, (l, _))| (i, l.as_str()))
-        .collect();
+    let code_lines = detection::code_lines(&lines, &kinds, python_markers());
 
     let functions = detect_functions(&lines, &code_lines, python_markers());
     assert_eq!(functions.len(), 2);

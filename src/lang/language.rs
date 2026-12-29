@@ -387,16 +387,15 @@ impl LanguageSpec {
 pub fn detect(path: &Path) -> Option<&'static LanguageSpec> {
     let file_name = path.file_name()?.to_str()?;
 
-    for spec in languages() {
-        if spec.filenames.contains(&file_name) {
-            return Some(spec);
-        }
-    }
-
-    let ext = path.extension()?.to_str()?;
     languages()
         .iter()
-        .find(|spec| spec.extensions.contains(&ext))
+        .find(|spec| spec.filenames.contains(&file_name))
+        .or_else(|| {
+            let ext = path.extension()?.to_str()?;
+            languages()
+                .iter()
+                .find(|spec| spec.extensions.contains(&ext))
+        })
 }
 
 /// What only C++ writes, at the start of a line of a header: a header
@@ -462,15 +461,9 @@ pub fn detect_by_shebang(first_line: &str) -> Option<&'static LanguageSpec> {
         interpreter
     };
 
-    for spec in languages() {
-        for shebang in spec.shebangs {
-            if prog == *shebang || prog.starts_with(*shebang) {
-                return Some(spec);
-            }
-        }
-    }
-
-    None
+    languages()
+        .iter()
+        .find(|spec| spec.shebangs.iter().any(|s| prog.starts_with(s)))
 }
 
 #[cfg(test)]

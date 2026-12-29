@@ -102,8 +102,8 @@ pub fn read(source: &str) -> RubyFile {
     for line in lines(source).iter().filter(|l| !l.tokens.is_empty()) {
         reader.line(line);
     }
-    while !reader.frames.is_empty() {
-        reader.close();
+    while let Some(frame) = reader.frames.pop() {
+        reader.close(frame);
     }
     reader.file
 }
@@ -124,10 +124,7 @@ impl Reader {
         self.frames.last().map_or("", |f| f.name.as_str())
     }
 
-    fn close(&mut self) {
-        let Some(frame) = self.frames.pop() else {
-            return;
-        };
+    fn close(&mut self, frame: Frame) {
         if frame.singleton {
             return;
         }
@@ -139,9 +136,9 @@ impl Reader {
     fn line(&mut self, line: &Line) {
         let tokens = line.tokens.as_slice();
         let mut closed_by_end = false;
-        while self.frames.last().is_some_and(|f| f.indent >= line.indent) {
+        while let Some(frame) = self.frames.pop_if(|f| f.indent >= line.indent) {
             closed_by_end = word(tokens.first()) == Some("end");
-            self.close();
+            self.close(frame);
         }
         let opens = matches!(word(tokens.first()), Some("class" | "module"))
             && tokens.get(1) != Some(&Tok::Punct(b'<'));
@@ -165,13 +162,15 @@ impl Reader {
         let statement = &tokens[at..end];
         let rest = match word(statement.first()) {
             Some("class" | "module") => self.definition(statement, &tokens[end..], indent),
-            Some("require_relative" | "require" | "load" | "autoload") => {
-                self.require(statement);
+            Some(keyword @ ("require_relative" | "require" | "load" | "autoload")) => {
+                self.require(keyword, statement);
                 0
             }
             _ => self.assignment(statement),
         };
-        self.names(statement, rest);
+        // The constants written past what was already read.
+        let scopes = self.scopes();
+        self.refs_in(&statement[rest..], &scopes);
         end + 1
     }
 
@@ -241,8 +240,7 @@ impl Reader {
         1
     }
 
-    fn require(&mut self, statement: &[Tok]) {
-        let keyword = word(statement.first()).unwrap_or("");
+    fn require(&mut self, keyword: &str, statement: &[Tok]) {
         let args = match statement.get(1) {
             Some(Tok::Punct(b'(')) => &statement[2..],
             _ => &statement[1..],
@@ -259,12 +257,6 @@ impl Reader {
             _ => built_path(args),
         };
         self.file.requires.extend(required);
-    }
-
-    /// The constants written in `statement` from `from` on.
-    fn names(&mut self, statement: &[Tok], from: usize) {
-        let scopes = self.scopes();
-        self.refs_in(&statement[from.min(statement.len())..], &scopes);
     }
 
     fn refs_in(&mut self, tokens: &[Tok], scopes: &[String]) {

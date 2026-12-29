@@ -3,15 +3,13 @@
 //! Produces a `ScoreDiff` that captures the before/after state of each
 //! dimension plus the overall project score, with signed deltas.
 
-use serde::Serialize;
-
 use super::analyzer::{Graded, ProjectScore};
 use super::changed::ChangedScope;
 
 /// Per-dimension delta with name, weight, and the before/after scores.
 /// A side with nothing to grade, or where nothing measured the dimension, is
 /// `None`, and so is the delta.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
 pub struct DimensionDelta {
     pub name: String,
     pub weight: f64,
@@ -22,7 +20,7 @@ pub struct DimensionDelta {
 
 /// Full diff result comparing two project score snapshots. A side with
 /// nothing to grade (no code files) is `None`, and so is the delta.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
 pub struct ScoreDiff {
     pub git_ref: String,
     pub before: Option<Graded>,
@@ -92,12 +90,12 @@ pub fn compute_diff(git_ref: &str, before: &ProjectScore, after: &ProjectScore) 
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::score::analyzer::{DimensionScore, Grade, ProjectScore};
 
     /// A two-dimension score, `None` for nothing to grade.
-    fn make_score(score: Option<f64>, files: usize, loc: usize) -> ProjectScore {
+    pub(crate) fn make_score(score: Option<f64>, files: usize, loc: usize) -> ProjectScore {
         let graded = score.map(Graded::of);
         let dimension = |name| DimensionScore {
             name,

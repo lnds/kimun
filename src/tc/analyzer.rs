@@ -8,10 +8,8 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use serde::Serialize;
-
 /// Coupling strength classification based on shared commit frequency.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CouplingLevel {
     Strong,
     Moderate,

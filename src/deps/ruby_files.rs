@@ -286,7 +286,7 @@ impl Files {
         let owners: Vec<usize> = files
             .iter()
             .copied()
-            .filter(|&f| self.ends_with(f, &named))
+            .filter(|&f| self.paths[f].with_extension("").ends_with(&named))
             .collect();
         let pool = if owners.is_empty() { &files } else { &owners };
         let nearest = nearest_all(pool, from, &self.paths);
@@ -300,12 +300,6 @@ impl Files {
         let from_test = is_test(from);
         let seen = files.iter().copied();
         seen.filter(|&f| from_test || !self.tests[f]).collect()
-    }
-
-    /// Whether the path of `file`, without `.rb`, ends with `named`.
-    fn ends_with(&self, file: usize, named: &str) -> bool {
-        let path = self.paths[file].with_extension("");
-        path.ends_with(named)
     }
 }
 

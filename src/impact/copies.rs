@@ -230,19 +230,13 @@ fn mentions(lines: &[&str], group: &Group, names: &[String]) -> bool {
 /// Whether the values of `group` look like the copy of what `edit`
 /// changed, left as it was before the change.
 fn copy_of(edit: &Edit, group: &Group, file: &Path, lines: &[&str]) -> Option<Copy> {
-    let needed = edit.needed();
-    // What a group shares are values of its own: one holding fewer than
-    // `needed` cannot be a copy, and no set is built to find that out.
-    if group.values.len() < needed {
-        return None;
-    }
     let matched: Vec<String> = edit.before.intersection(&group.values).cloned().collect();
     let missing: Vec<String> = edit.added.difference(&group.values).cloned().collect();
     let kept: Vec<String> = edit.dropped.intersection(&group.values).cloned().collect();
     let behind = !missing.is_empty() || !kept.is_empty();
     // A group that holds what the change brought is the new value already.
     let updated = !edit.added.is_empty() && missing.is_empty();
-    (matched.len() >= needed && behind && !updated).then(|| Copy {
+    (behind && !updated).then(|| Copy {
         file: file.to_path_buf(),
         line: group.first,
         of: edit.file.clone(),
@@ -269,9 +263,6 @@ impl Edit {
 /// change that it does not touch. Those a comment ties to the changed file
 /// come first, then those that share more values.
 pub fn copies(edits: &[Edit], files: &[(PathBuf, String)]) -> Vec<Copy> {
-    if edits.is_empty() {
-        return Vec::new();
-    }
     let index = Index::new(edits);
     let mut found: Vec<Copy> = files
         .iter()

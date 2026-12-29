@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use super::elixir_compile::{CompileTime, macros};
-use super::elixir_directives::{Using, bare_calls, directives};
+use super::elixir_directives::{Using, bare_calls, directives, ident_of};
 use super::elixir_literals::code_only;
 pub(super) use super::elixir_literals::{interpolation_end, literal_end};
 use super::elixir_using::Injection;
@@ -237,11 +237,8 @@ fn statement_len(text: &str) -> usize {
 /// `text` with everything but its line breaks turned into spaces, byte for
 /// byte, so that positions in it stay where they were.
 fn blank(text: &str) -> String {
-    text.chars()
-        .map(|c| match c {
-            '\n' => "\n".to_string(),
-            _ => " ".repeat(c.len_utf8()),
-        })
+    text.bytes()
+        .map(|b| if b == b'\n' { '\n' } else { ' ' })
         .collect()
 }
 
@@ -249,11 +246,8 @@ fn blank(text: &str) -> String {
 /// `total` in `.total(x)`.
 fn called(after: &str) -> Option<&str> {
     let name = after.strip_prefix('.')?;
-    let end = name
-        .find(|c| !is_ident(c) && c != '?' && c != '!')
-        .unwrap_or(name.len());
     name.starts_with(|c: char| c.is_ascii_lowercase() || c == '_')
-        .then(|| &name[..end])
+        .then(|| ident_of(name))
 }
 
 /// Every module name in `code`, with the function called on it if any.

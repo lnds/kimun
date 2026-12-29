@@ -1,11 +1,30 @@
 use crate::options::OutputMode;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use tempfile::tempdir;
 
-use super::analyzer::SmellKind;
+use super::analyzer::{SmellInstance, SmellKind};
+use crate::lang::counter::LineKind;
 use crate::walk::{ExcludeFilter, WalkConfig};
+
+pub(super) fn lines(s: &str) -> Vec<String> {
+    s.lines().map(String::from).collect()
+}
+
+pub(super) fn all_code(n: usize) -> Vec<LineKind> {
+    vec![LineKind::Code; n]
+}
+
+/// The smells of one kind found in `file` with the default limits.
+fn smells_of_kind(file: &Path, kind: SmellKind) -> Vec<SmellInstance> {
+    let spec = crate::lang::language::detect(file).unwrap();
+    let found = super::analyze_file(file, spec, 50, 4, false)
+        .unwrap()
+        .unwrap();
+    let smells = found.smells.smells.into_iter();
+    smells.filter(|s| s.kind == kind).collect()
+}
 
 #[test]
 fn finds_long_function_with_correct_count() {
@@ -20,17 +39,7 @@ fn finds_long_function_with_correct_count() {
     }
     writeln!(f, "}}").unwrap();
 
-    let spec = crate::lang::language::detect(&file).unwrap();
-    let result = super::analyze_file(&file, spec, 50, 4, false)
-        .unwrap()
-        .unwrap();
-
-    let long_fns: Vec<_> = result
-        .smells
-        .smells
-        .iter()
-        .filter(|s| s.kind == SmellKind::LongFunction)
-        .collect();
+    let long_fns = smells_of_kind(&file, SmellKind::LongFunction);
     assert_eq!(long_fns.len(), 1);
     assert!(long_fns[0].detail.contains("long_func"));
 }
@@ -47,17 +56,7 @@ fn finds_todo_debt_in_comments() {
     writeln!(f, "    let x = 1;").unwrap();
     writeln!(f, "}}").unwrap();
 
-    let spec = crate::lang::language::detect(&file).unwrap();
-    let result = super::analyze_file(&file, spec, 50, 4, false)
-        .unwrap()
-        .unwrap();
-
-    let todos: Vec<_> = result
-        .smells
-        .smells
-        .iter()
-        .filter(|s| s.kind == SmellKind::TodoDebt)
-        .collect();
+    let todos = smells_of_kind(&file, SmellKind::TodoDebt);
     assert_eq!(todos.len(), 2);
     assert!(todos[0].detail.contains("TODO"));
     assert!(todos[1].detail.contains("FIXME"));
@@ -73,17 +72,7 @@ fn finds_long_params_single_line() {
     writeln!(f, "    let x = a;").unwrap();
     writeln!(f, "}}").unwrap();
 
-    let spec = crate::lang::language::detect(&file).unwrap();
-    let result = super::analyze_file(&file, spec, 50, 4, false)
-        .unwrap()
-        .unwrap();
-
-    let params: Vec<_> = result
-        .smells
-        .smells
-        .iter()
-        .filter(|s| s.kind == SmellKind::LongParameterList)
-        .collect();
+    let params = smells_of_kind(&file, SmellKind::LongParameterList);
     assert_eq!(params.len(), 1);
     assert!(params[0].detail.contains("5 params"));
 }

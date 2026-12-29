@@ -131,11 +131,10 @@ impl Classes {
             .collect();
         let mut types = Types::default();
         for (at, file) in files.iter().enumerate() {
-            for (class, java) in file
-                .iter()
-                .flat_map(|f| f.declares.iter().map(move |c| (c, f)))
-            {
-                types.declare(qualified(&java.package, class), at);
+            if let Some(java) = file {
+                for class in &java.declares {
+                    types.declare(qualified(&java.package, class), at);
+                }
             }
         }
         let paths = sources.iter().map(|s| s.path.clone()).collect();

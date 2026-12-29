@@ -14,7 +14,7 @@ const RESET: &str = "\x1b[0m";
 /// The uses listed under each cell above the diagonal.
 const USES_LISTED: usize = 5;
 
-fn digits(n: usize) -> usize {
+pub(super) fn digits(n: usize) -> usize {
     n.max(1).ilog10() as usize + 1
 }
 
@@ -120,13 +120,6 @@ pub fn render(m: &Matrix, color: bool) -> String {
     out.join("\n") + "\n"
 }
 
-/// The name of a row as a path, so it reads without the tree.
-pub(super) fn row_path(m: &Matrix, row: usize) -> String {
-    let node = m.node(row);
-    let slash = if node.is_dir() { "/" } else { "" };
-    format!("{}{slash}", node.path.display())
-}
-
 fn above_lines(m: &Matrix) -> Vec<String> {
     let above: Vec<_> = m.above().collect();
     if above.is_empty() {
@@ -142,8 +135,8 @@ fn above_lines(m: &Matrix) -> Vec<String> {
         };
         lines.push(format!(
             "  {} → {}: {}, {why}",
-            row_path(m, col),
-            row_path(m, row),
+            m.shown_path(m.rows[col]),
+            m.shown_path(m.rows[row]),
             cell.count
         ));
         for &e in cell.edges.iter().take(USES_LISTED) {

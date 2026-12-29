@@ -55,10 +55,9 @@ pub fn execute_tool(tool_name: &str, input: &Value, project_path: &Path) -> Stri
     };
 
     let mut cmd = Command::new(&km_binary);
-    cmd.args(subcmd.split(' ')).args(["--format", "json"]);
-    for arg in &args {
-        cmd.arg(arg);
-    }
+    cmd.args(subcmd.split(' '))
+        .args(["--format", "json"])
+        .args(&args);
 
     match cmd.output() {
         Ok(output) => {
@@ -84,13 +83,7 @@ fn resolve_path(input: &Value, project_path: &Path) -> String {
         return project_path.to_string_lossy().into_owned();
     }
 
-    let candidate = if Path::new(raw).is_absolute() {
-        Path::new(raw).to_path_buf()
-    } else {
-        project_path.join(raw)
-    };
-
-    let resolved = match candidate.canonicalize() {
+    let resolved = match project_path.join(raw).canonicalize() {
         Ok(p) => p,
         Err(_) => return project_path.to_string_lossy().into_owned(),
     };
@@ -115,14 +108,8 @@ fn build_args(input: &Value, named: &[&str], project_path: &Path) -> Vec<String>
         if let Some(val) = input.get(name) {
             let flag = format!("--{}", name.replace('_', "-"));
             match val {
-                Value::Number(n) => {
-                    args.push(flag);
-                    args.push(n.to_string());
-                }
-                Value::String(s) => {
-                    args.push(flag);
-                    args.push(s.clone());
-                }
+                Value::Number(n) => args.extend([flag, n.to_string()]),
+                Value::String(s) => args.extend([flag, s.clone()]),
                 Value::Bool(true) => args.push(flag),
                 Value::Bool(false) => {}
                 _ => {

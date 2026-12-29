@@ -5,7 +5,8 @@
 use crate::detection::unit_bodies::fortran_statement;
 use crate::util::mask_strings;
 
-use super::analyzer::{classify_line, count_boolean_sequences, increment};
+use super::analyzer::{classify_line, increment};
+use super::booleans::count_boolean_sequences;
 use super::markers::CognitiveMarkers;
 
 /// Constructs a Fortran statement may open, after a construct name.
@@ -52,11 +53,10 @@ fn fortran_opens(stripped: &str, words: &[String]) -> Option<Option<String>> {
 
 /// Whether a Fortran statement closes a construct, its `end` joined.
 fn fortran_closes(words: &[String]) -> bool {
-    words.first().is_some_and(|w| {
-        FORTRAN_OPENERS
-            .iter()
-            .any(|o| w.strip_prefix("end") == Some(*o))
-    })
+    words
+        .first()
+        .and_then(|w| w.strip_prefix("end"))
+        .is_some_and(|o| FORTRAN_OPENERS.contains(&o))
 }
 
 /// Count cognitive complexity for Fortran. Nesting is the depth of the

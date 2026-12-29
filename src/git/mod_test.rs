@@ -129,41 +129,19 @@ fn test_blame_multiple_authors() {
     let (dir, repo) = create_test_repo();
 
     // First author commits line1 and line2
-    let sig1 = git2::Signature::new(
+    commit_as(
+        &repo,
         "Alice",
         "alice@test.com",
-        &git2::Time::new(1_700_000_000, 0),
-    )
-    .unwrap();
-    let mut index = repo.index().unwrap();
-    let full_path = repo.workdir().unwrap().join("a.rs");
-    fs::write(&full_path, "line1\nline2\n").unwrap();
-    index.add_path(Path::new("a.rs")).unwrap();
-    index.write().unwrap();
-    let tree_oid = index.write_tree().unwrap();
-    let tree = repo.find_tree(tree_oid).unwrap();
-    repo.commit(Some("HEAD"), &sig1, &sig1, "alice adds", &tree, &[])
-        .unwrap();
-
+        &[("a.rs", "line1\nline2\n")],
+    );
     // Second author modifies line1 but keeps line2
-    let sig2 =
-        git2::Signature::new("Bob", "bob@test.com", &git2::Time::new(1_700_001_000, 0)).unwrap();
-    let mut index = repo.index().unwrap();
-    fs::write(&full_path, "modified\nline2\n").unwrap();
-    index.add_path(Path::new("a.rs")).unwrap();
-    index.write().unwrap();
-    let tree_oid = index.write_tree().unwrap();
-    let tree = repo.find_tree(tree_oid).unwrap();
-    let parent = repo.head().unwrap().peel_to_commit().unwrap();
-    repo.commit(
-        Some("HEAD"),
-        &sig2,
-        &sig2,
-        "bob modifies",
-        &tree,
-        &[&parent],
-    )
-    .unwrap();
+    commit_as(
+        &repo,
+        "Bob",
+        "bob@test.com",
+        &[("a.rs", "modified\nline2\n")],
+    );
 
     let git_repo = GitRepo::open(dir.path()).unwrap();
     let blames = git_repo.blame_file(Path::new("a.rs")).unwrap();
@@ -271,6 +249,22 @@ fn changes_since_in_workdir_rejects_unknown_ref() {
     );
 }
 
+/// Path, kind, old path and lines added and deleted of each of `stats`.
+fn summary(stats: &[FileDiffStat]) -> Vec<(&str, ChangeKind, Option<&str>, usize, usize)> {
+    stats
+        .iter()
+        .map(|s| {
+            (
+                s.path.to_str().unwrap(),
+                s.kind,
+                s.old_path.as_deref().and_then(Path::to_str),
+                s.added,
+                s.deleted,
+            )
+        })
+        .collect()
+}
+
 #[test]
 fn diff_stats_classify_each_kind_of_change() {
     let (dir, repo) = create_test_repo();
@@ -296,21 +290,9 @@ fn diff_stats_classify_each_kind_of_change() {
     let git_repo = GitRepo::open(dir.path()).unwrap();
     let mut stats = git_repo.diff_stats_since("HEAD").unwrap();
     stats.sort_by(|a, b| a.path.cmp(&b.path));
-    let summary: Vec<(&str, ChangeKind, Option<&str>, usize, usize)> = stats
-        .iter()
-        .map(|s| {
-            (
-                s.path.to_str().unwrap(),
-                s.kind,
-                s.old_path.as_deref().and_then(Path::to_str),
-                s.added,
-                s.deleted,
-            )
-        })
-        .collect();
 
     assert_eq!(
-        summary,
+        summary(&stats),
         [
             ("deleted.rs", ChangeKind::Deleted, Some("deleted.rs"), 0, 3),
             ("image.bin", ChangeKind::Added, None, 0, 0),
@@ -465,21 +447,9 @@ Binary files a/logo.png and b/logo.png differ
 fn patch_stats_classify_each_kind_of_change() {
     let mut stats = patch_stats(PATCH_OF_EVERY_KIND.as_bytes()).unwrap();
     stats.sort_by(|a, b| a.path.cmp(&b.path));
-    let summary: Vec<(&str, ChangeKind, Option<&str>, usize, usize)> = stats
-        .iter()
-        .map(|s| {
-            (
-                s.path.to_str().unwrap(),
-                s.kind,
-                s.old_path.as_deref().and_then(Path::to_str),
-                s.added,
-                s.deleted,
-            )
-        })
-        .collect();
 
     assert_eq!(
-        summary,
+        summary(&stats),
         [
             ("added.rs", ChangeKind::Added, None, 2, 0),
             ("deleted.rs", ChangeKind::Deleted, Some("deleted.rs"), 0, 3),
@@ -682,6 +652,12 @@ fn files_of_a_tree_come_without_a_byte_order_mark() {
     assert_eq!(files, [(PathBuf::from("a.py"), "import b\n".to_string())]);
 }
 
+/// The lines touched in the file at `path`.
+fn lines_of<'a>(stats: &'a [FileDiffStat], path: &str) -> &'a [usize] {
+    let stat = stats.iter().find(|s| s.path == Path::new(path));
+    &stat.unwrap().lines
+}
+
 #[test]
 fn diff_stats_tell_which_lines_a_change_touches() {
     let (dir, repo) = create_test_repo();
@@ -694,34 +670,19 @@ fn diff_stats_tell_which_lines_a_change_touches() {
 
     let git_repo = GitRepo::open(dir.path()).unwrap();
     let stats = git_repo.diff_stats_since("HEAD").unwrap();
-    let lines = |path: &str| {
-        &stats
-            .iter()
-            .find(|s| s.path == Path::new(path))
-            .unwrap()
-            .lines
-    };
-
     // Line 5 is the one that now stands where two were deleted.
-    assert_eq!(lines("a.txt"), &[2, 5, 9, 10]);
-    assert_eq!(lines("b.txt"), &[1, 2]);
+    assert_eq!(lines_of(&stats, "a.txt"), &[2, 5, 9, 10]);
+    assert_eq!(lines_of(&stats, "b.txt"), &[1, 2]);
 }
 
 #[test]
 fn patch_stats_tell_which_lines_a_patch_touches() {
     let stats = patch_stats(PATCH_OF_EVERY_KIND.as_bytes()).unwrap();
-    let lines = |path: &str| {
-        &stats
-            .iter()
-            .find(|s| s.path == Path::new(path))
-            .unwrap()
-            .lines
-    };
-    assert_eq!(lines("modified.rs"), &[2, 3]);
-    assert_eq!(lines("added.rs"), &[1, 2]);
-    assert_eq!(lines("deleted.rs"), &[1]);
-    assert!(lines("new_name.rs").is_empty());
-    assert!(lines("logo.png").is_empty());
+    assert_eq!(lines_of(&stats, "modified.rs"), &[2, 3]);
+    assert_eq!(lines_of(&stats, "added.rs"), &[1, 2]);
+    assert_eq!(lines_of(&stats, "deleted.rs"), &[1]);
+    assert!(lines_of(&stats, "new_name.rs").is_empty());
+    assert!(lines_of(&stats, "logo.png").is_empty());
 }
 
 #[test]
@@ -807,7 +768,23 @@ fn a_deleted_file_keeps_its_text_in_the_lines_removed() {
 
 /// Commit `files` as `name <email>` on top of HEAD.
 fn commit_as(repo: &Repository, name: &str, email: &str, files: &[(&str, &str)]) {
-    let sig = git2::Signature::new(name, email, &git2::Time::new(1_700_000_000, 0)).unwrap();
+    commit_by(repo, (name, email), "commit", files);
+}
+
+/// Commit `files` with `message` on top of HEAD.
+fn commit_with(repo: &Repository, message: &str, files: &[(&str, &str)]) -> git2::Oid {
+    commit_by(repo, ("Ana", "ana@x.org"), message, files)
+}
+
+/// Commit `files` as `author`, a name and an email, on top of HEAD.
+fn commit_by(
+    repo: &Repository,
+    author: (&str, &str),
+    message: &str,
+    files: &[(&str, &str)],
+) -> git2::Oid {
+    let time = git2::Time::new(1_700_000_000, 0);
+    let sig = git2::Signature::new(author.0, author.1, &time).unwrap();
     let mut index = repo.index().unwrap();
     for (path, content) in files {
         fs::write(repo.workdir().unwrap().join(path), content).unwrap();
@@ -817,8 +794,8 @@ fn commit_as(repo: &Repository, name: &str, email: &str, files: &[(&str, &str)])
     let tree = repo.find_tree(index.write_tree().unwrap()).unwrap();
     let parent = repo.head().ok().and_then(|h| h.peel_to_commit().ok());
     let parents: Vec<&git2::Commit> = parent.iter().collect();
-    repo.commit(Some("HEAD"), &sig, &sig, "commit", &tree, &parents)
-        .unwrap();
+    repo.commit(Some("HEAD"), &sig, &sig, message, &tree, &parents)
+        .unwrap()
 }
 
 #[test]
@@ -863,22 +840,6 @@ fn blame_and_recent_authors_read_the_mailmap() {
 
     let authors = git_repo.recent_authors(None).unwrap();
     assert_eq!(authors, HashSet::from(["victor@work.org".to_string()]));
-}
-
-/// Commit `files` with `message` on top of HEAD.
-fn commit_with(repo: &Repository, message: &str, files: &[(&str, &str)]) -> git2::Oid {
-    let sig = git2::Signature::new("Ana", "ana@x.org", &git2::Time::new(1_700_000_000, 0)).unwrap();
-    let mut index = repo.index().unwrap();
-    for (path, content) in files {
-        fs::write(repo.workdir().unwrap().join(path), content).unwrap();
-        index.add_path(Path::new(path)).unwrap();
-    }
-    index.write().unwrap();
-    let tree = repo.find_tree(index.write_tree().unwrap()).unwrap();
-    let parent = repo.head().ok().and_then(|h| h.peel_to_commit().ok());
-    let parents: Vec<&git2::Commit> = parent.iter().collect();
-    repo.commit(Some("HEAD"), &sig, &sig, message, &tree, &parents)
-        .unwrap()
 }
 
 #[test]

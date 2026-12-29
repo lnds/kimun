@@ -200,8 +200,7 @@ impl Graph {
     /// largest first.
     pub fn groups(&self) -> Vec<Vec<usize>> {
         let mut root: Vec<usize> = (0..self.out.len()).collect();
-        fn find(root: &mut [usize], n: usize) -> usize {
-            let mut n = n;
+        fn find(root: &mut [usize], mut n: usize) -> usize {
             while root[n] != n {
                 root[n] = root[root[n]];
                 n = root[n];

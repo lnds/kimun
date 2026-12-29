@@ -224,8 +224,7 @@ fn a_python_string_ends_with_its_line() {
 fn the_code_after_a_quote_in_a_ruby_regex_is_read() {
     let src = "PATTERN = /\"/\nif ok then x end";
     let read = code("Ruby", src);
-    assert_eq!(read[1], "if ok then x end");
-    assert_eq!(read[0], "PATTERN = / /");
+    assert_eq!(read, ["PATTERN = / /", "if ok then x end"]);
     assert_eq!(has_code("Ruby", src), [true, true]);
 }
 
@@ -233,8 +232,7 @@ fn the_code_after_a_quote_in_a_ruby_regex_is_read() {
 fn the_code_after_an_elixir_sigil_with_a_quote_is_read() {
     let src = "@re ~r/\"/\ndef f(x), do: x";
     let read = code("Elixir", src);
-    assert_eq!(read[1], "def f(x), do: x");
-    assert_eq!(read[0], "@re \"   \"");
+    assert_eq!(read, ["@re \"   \"", "def f(x), do: x"]);
 }
 
 #[test]

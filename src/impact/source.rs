@@ -99,7 +99,6 @@ impl Change {
     fn from_pull_request(repo: &GitRepo, gh: &str, number: u64) -> Result<Self, Box<dyn Error>> {
         let label = format!("PR #{number}");
         let info = pr::info(gh, repo.root(), number)?;
-        let head = || "HEAD".to_string();
         match pr::plan(&info, |c| repo.has_commit(c), |c| repo.first_parent(c)) {
             pr::Plan::Refs { since, until } => Self::from_refs(repo, label, &since, Some(&until)),
             pr::Plan::Merged { merge, before } => {
@@ -113,7 +112,7 @@ impl Change {
                      pull/{number}/head` to measure it against its own tree."
                 );
                 let patch = pr::patch(gh, repo.root(), number)?;
-                Self::from_patch(label, &patch, (base, head()), None)
+                Self::from_patch(label, &patch, (base, "HEAD".to_string()), None)
             }
         }
     }

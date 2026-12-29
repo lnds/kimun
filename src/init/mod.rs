@@ -219,9 +219,6 @@ fn suggest_max_params(avg: f64) -> usize {
 }
 
 fn suggest_max_dup_ratio(ratio: f64) -> f64 {
-    if ratio < 0.1 {
-        return 2.0;
-    }
     // Round up to next 0.5 boundary — stays close to current level to prevent regression.
     ((ratio * 2.0).ceil() / 2.0).max(2.0)
 }

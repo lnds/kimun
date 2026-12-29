@@ -1,10 +1,10 @@
-use crate::lang::counter::LineKind;
+use std::path::Path;
+
+use crate::lang::counter::{LineKind, classify_reader};
+use crate::lang::language::detect;
+use crate::smells::tests::lines;
 
 use super::*;
-
-fn lines(s: &str) -> Vec<String> {
-    s.lines().map(String::from).collect()
-}
 
 #[test]
 fn commented_out_code_detected() {
@@ -36,24 +36,10 @@ fn single_commented_code_line_not_detected() {
     assert!(smells.is_empty());
 }
 
-fn kinds_of(src: &str) -> Vec<LineKind> {
-    src.lines()
-        .map(|l| {
-            let t = l.trim_start();
-            let comment = ["//", "/*", "*", "#"].iter().any(|m| t.starts_with(m));
-            if t.is_empty() {
-                LineKind::Blank
-            } else if comment {
-                LineKind::Comment
-            } else {
-                LineKind::Code
-            }
-        })
-        .collect()
-}
-
 fn found(src: &str) -> Vec<usize> {
-    detect_commented_out_code(&lines(src), &kinds_of(src))
+    let spec = detect(Path::new("a.rs")).unwrap();
+    let kinds = classify_reader(src.as_bytes(), spec);
+    detect_commented_out_code(&lines(src), &kinds)
         .into_iter()
         .map(|s| s.line)
         .collect()
