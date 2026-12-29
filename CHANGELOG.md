@@ -1,4 +1,4 @@
-## Unreleased
+## v0.55.0 (2026-12-29)
 
 ### Notes
 
@@ -6,6 +6,26 @@
 - `km docs context` now names the written import in `import_warnings` and `--with-imports` failures (reporting `unreadable` for binary or non-UTF-8 files and `too-large` past 1 MiB), and applies `--exclude` patterns to imported files outside an analysed subdirectory (matched relative to the repository root).
 - `km docs context` reads what each agent loads from a table, which `[docs.agents]` in `.kimun.toml` changes or extends: its files, which of them wins in a directory and the bytes that fit. For `agents`, `AGENTS.override.md` now wins over `AGENTS.md` and 32 KiB are shared from the repository root down; JSON loads gain `loaded_tokens` and `left_out`, and `--fail-on-truncated` fails when a file is cut or left out by the budget. `tokens` and `--max-tokens` keep counting whole files.
 - `km docs context` starts each load at the repository root, also when a subdirectory is analyzed: the guides above it now count, so `km docs context pkg/api --max-tokens N` can go over a limit it passed before. `.claude/CLAUDE.md` counts for the directory that holds `.claude` and no longer has a load of its own.
+
+### Feat
+
+- **docs**: each agent loads its files by its own precedence and budget
+- **docs**: measure repo symlinks, non-Markdown imports and --with-imports
+- **docs**: show what local Markdown imports add to a Claude load
+- **dups**: leave import declarations out of duplicate detection
+
+### Fix
+
+- **score**: shorten paths at UTF-8 character boundaries
+- **score**: use then_some to satisfy Rust 1.101 clippy
+- **docs**: apply --exclude outside analysed subdirectories and name failing imports
+- **impact**: a copy shares four values, or all of a smaller group
+- **impact**: a group drops only the values deleted where it stands
+- **tc, impact**: keep co-change history across file renames
+
+### Refactor
+
+- remove dead code, pass-through wrappers and repeated logic
 
 ## v0.54.0 (2026-12-20)
 
