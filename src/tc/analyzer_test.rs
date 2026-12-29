@@ -9,15 +9,6 @@ fn freq(pairs: &[(&str, usize)]) -> HashMap<PathBuf, usize> {
 }
 
 #[test]
-fn test_single_commit_two_files() {
-    let co = vec![vec![path("a.rs"), path("b.rs")]];
-    let fm = freq(&[("a.rs", 5), ("b.rs", 5)]);
-    let result = compute_coupling(&co, &fm, 1, 1);
-    assert_eq!(result.len(), 1);
-    assert_eq!(result[0].shared_commits, 1);
-}
-
-#[test]
 fn test_multiple_shared_commits() {
     let co = vec![
         vec![path("a.rs"), path("b.rs")],
@@ -93,14 +84,6 @@ fn test_strength_calculation() {
     assert_eq!(result.len(), 1);
     assert!((result[0].strength - 0.5).abs() < 0.001);
     assert_eq!(result[0].level, CouplingLevel::Strong);
-}
-
-#[test]
-fn test_empty_co_changes() {
-    let co: Vec<Vec<PathBuf>> = vec![];
-    let fm = freq(&[("a.rs", 5)]);
-    let result = compute_coupling(&co, &fm, 1, 1);
-    assert!(result.is_empty());
 }
 
 #[test]

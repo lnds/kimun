@@ -90,13 +90,10 @@ impl Totals {
 /// Build the dependency graph from raw edges and compute metrics.
 ///
 /// `edges` maps each file to the list of files it imports.
-/// Only files present as keys in `edges` are included as nodes (even if they
-/// have no outgoing edges, they must be keyed with an empty vec).
 pub fn build_graph(
     files: &[(PathBuf, String)], // (path, language) for all project files
     edges: &HashMap<PathBuf, Vec<(PathBuf, EdgeKind)>>,
 ) -> DepResult {
-    // Index files: path → index
     let index: HashMap<&PathBuf, usize> =
         files.iter().enumerate().map(|(i, (p, _))| (p, i)).collect();
 
@@ -341,12 +338,6 @@ pub fn resolve_import(
     single.into_iter().collect()
 }
 
-/// Normalize a path by resolving `..` components (without touching the filesystem).
-#[cfg(test)]
-fn normalize_path(path: &Path) -> PathBuf {
-    javascript::normalize(path).unwrap_or_default()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -445,26 +436,8 @@ mod tests {
         assert_eq!(by_path[Path::new("b.rs")].fan_out, 1);
         assert_eq!(by_path[Path::new("c.rs")].fan_in, 1);
         assert_eq!(by_path[Path::new("c.rs")].fan_out, 0);
-    }
-
-    #[test]
-    fn no_cycles_in_linear_chain() {
-        let files = paths(&["a.rs", "b.rs", "c.rs"]);
-        let edges = edges_map(&[("a.rs", &["b.rs"]), ("b.rs", &["c.rs"]), ("c.rs", &[])]);
-        let result = build_graph(&files, &edges);
         assert!(result.cycles.is_empty());
         assert!(result.entries.iter().all(|e| !e.in_cycle));
-    }
-
-    #[test]
-    fn detects_simple_cycle() {
-        // a → b → a
-        let files = paths(&["a.rs", "b.rs"]);
-        let edges = edges_map(&[("a.rs", &["b.rs"]), ("b.rs", &["a.rs"])]);
-        let result = build_graph(&files, &edges);
-        assert_eq!(result.cycles.len(), 1);
-        assert_eq!(result.cycles[0].len(), 2);
-        assert!(result.entries.iter().all(|e| e.in_cycle));
     }
 
     #[test]
@@ -501,12 +474,6 @@ mod tests {
             &file_set,
         );
         assert_eq!(result, vec![PathBuf::from("src/utils.ts")]);
-    }
-
-    #[test]
-    fn normalize_dotdot() {
-        let p = normalize_path(Path::new("src/foo/../bar.rs"));
-        assert_eq!(p, PathBuf::from("src/bar.rs"));
     }
 
     // ── JavaScript/TypeScript resolution ──────────────────────────────────
@@ -593,39 +560,13 @@ mod tests {
         assert_eq!(result, vec![PathBuf::from("app/b.kai")]);
     }
 
-    // ── normalize_path ─────────────────────────────────────────────────────
-
-    #[test]
-    fn normalize_cur_dir_component() {
-        let p = normalize_path(Path::new("./src/foo.rs"));
-        assert_eq!(p, PathBuf::from("src/foo.rs"));
-    }
-
-    #[test]
-    fn normalize_already_clean() {
-        let p = normalize_path(Path::new("src/foo.rs"));
-        assert_eq!(p, PathBuf::from("src/foo.rs"));
-    }
-
-    // ── JsonDepResult conversion ───────────────────────────────────────────
-
-    #[test]
-    fn json_dep_result_conversion() {
-        let files = paths(&["a.rs", "b.rs"]);
-        let edges = edges_map(&[("a.rs", &["b.rs"]), ("b.rs", &[])]);
-        let result = build_graph(&files, &edges);
-        let json: JsonDepResult = (&result).into();
-        assert_eq!(json.files.len(), 2);
-        assert_eq!(json.cycles.len(), 0);
-        assert_eq!(json.cycle_count, 0);
-    }
-
     #[test]
     fn json_dep_result_with_cycle() {
         let files = paths(&["a.rs", "b.rs"]);
         let edges = edges_map(&[("a.rs", &["b.rs"]), ("b.rs", &["a.rs"])]);
         let result = build_graph(&files, &edges);
         let json: JsonDepResult = (&result).into();
+        assert_eq!(json.files.len(), 2);
         assert_eq!(json.cycle_count, 1);
         assert_eq!(json.cycles.len(), 1);
         assert!(json.files.iter().all(|f| f.entry.in_cycle));

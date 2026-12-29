@@ -42,12 +42,6 @@ fn collapsed_directories_count_every_use_of_their_files() {
 }
 
 #[test]
-fn uses_inside_a_collapsed_directory_are_not_counted() {
-    let m = Matrix::build(&files(), &edges(), &[], &Expand::Depth(1)).unwrap();
-    assert!(!m.cells.keys().any(|(row, col)| row == col));
-}
-
-#[test]
 fn depth_expands_directories_into_groups_and_rows() {
     let m = Matrix::build(&files(), &edges(), &[], &Expand::Depth(2)).unwrap();
     assert_eq!(row_names(&m), vec!["main.rs", "c.rs", "a.rs", "b.rs"]);

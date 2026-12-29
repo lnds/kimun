@@ -47,7 +47,6 @@ pub struct DupsSummary {
     pub largest_block: usize,
 }
 
-/// Per-file indentation complexity entry for the combined report.
 #[derive(Debug, Serialize)]
 pub struct IndentEntry {
     pub path: String,
@@ -57,7 +56,6 @@ pub struct IndentEntry {
     pub complexity: String,
 }
 
-/// Per-file Halstead metrics entry for the combined report.
 #[derive(Debug, Serialize)]
 pub struct HalsteadEntry {
     pub path: String,
@@ -67,7 +65,6 @@ pub struct HalsteadEntry {
     pub time: f64,
 }
 
-/// Per-file cyclomatic complexity entry for the combined report.
 #[derive(Debug, Serialize)]
 pub struct CycomEntry {
     pub path: String,

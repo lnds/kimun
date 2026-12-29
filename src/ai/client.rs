@@ -6,14 +6,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Duration;
 
-/// Anthropic Messages API endpoint.
 const API_URL: &str = "https://api.anthropic.com/v1/messages";
 /// API version header required by the Anthropic API.
 const ANTHROPIC_VERSION: &str = "2023-06-01";
 /// Maximum time to wait for a model response (5 minutes).
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
 
-/// Request payload for the Anthropic Messages API.
 #[derive(Serialize)]
 pub struct ApiRequest {
     pub model: String,
@@ -23,7 +21,6 @@ pub struct ApiRequest {
     pub messages: Vec<Message>,
 }
 
-/// A single message in the conversation (role + content).
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Message {
     pub role: String,
@@ -58,7 +55,6 @@ pub enum ContentBlock {
     },
 }
 
-/// Response from the Anthropic Messages API.
 #[derive(Deserialize, Debug)]
 pub struct ApiResponse {
     pub content: Vec<ContentBlock>,
@@ -66,7 +62,6 @@ pub struct ApiResponse {
     pub stop_reason: String,
 }
 
-/// Build a reusable HTTP client with the configured timeout.
 pub fn build_client() -> Result<reqwest::blocking::Client, Box<dyn std::error::Error>> {
     Ok(reqwest::blocking::Client::builder()
         .timeout(REQUEST_TIMEOUT)

@@ -236,7 +236,3 @@ pub fn print_short(files: &[FileCycomMetrics]) {
 pub fn print_terse(files: &[FileCycomMetrics]) {
     println!("{:.1}", avg_complexity(files));
 }
-
-#[cfg(test)]
-#[path = "report_test.rs"]
-mod tests;

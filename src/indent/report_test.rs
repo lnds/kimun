@@ -22,26 +22,6 @@ fn sample_files() -> Vec<FileIndentMetrics> {
 }
 
 #[test]
-fn print_report_does_not_panic() {
-    print_report(&sample_files());
-}
-
-#[test]
-fn print_report_empty() {
-    print_report(&[]);
-}
-
-#[test]
-fn print_json_does_not_panic() {
-    print_json(&sample_files()).unwrap();
-}
-
-#[test]
-fn print_json_empty() {
-    print_json(&[]).unwrap();
-}
-
-#[test]
 fn json_structure_is_valid() {
     let files = sample_files();
     let entries: Vec<JsonFileEntry> = files

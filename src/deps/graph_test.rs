@@ -281,10 +281,6 @@ fn other_languages_go_through_their_import_resolver() {
         source("src/util.ts", "export const helper = () => 1;\n"),
     ]);
     assert_eq!(uses(&graph, "src/app.ts"), [("src/util.ts", vec![])]);
-    assert_eq!(
-        graph.edges()[Path::new("src/app.ts")],
-        [PathBuf::from("src/util.ts")]
-    );
 }
 
 #[test]

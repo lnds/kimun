@@ -76,7 +76,6 @@ pub fn compute_mi(volume: f64, complexity: usize, code_lines: usize) -> Option<M
 
     let raw =
         171.0 - 5.2 * volume.ln() - 0.23 * complexity as f64 - 16.2 * (code_lines as f64).ln();
-    // Normalize to 0–100 and clamp at 0 (VS formula)
     let mi_score = f64::max(0.0, raw * 100.0 / 171.0);
 
     Some(MIMetrics {

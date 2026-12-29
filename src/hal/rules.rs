@@ -37,8 +37,6 @@ const ML: TokenRules = TokenRules {
     ..TokenRules::PLAIN
 };
 
-// ── Language rules ──────────────────────────────────────────────────────
-
 /// Rust tokenization rules.
 ///
 /// `as` is classified as an operator because it performs a type cast (a

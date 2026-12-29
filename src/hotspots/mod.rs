@@ -97,7 +97,6 @@ pub(crate) fn collect(
             None => continue,
         };
 
-        // Compute complexity (only for files with git history)
         let metric = metric_of(kinds.kind(&file_path, spec, &walk_root), complexity_metric);
         let complexity = match compute_complexity(&file_path, spec, metric, exclude_tests) {
             Ok(Some(c)) => c,
@@ -141,7 +140,6 @@ pub fn run(
         return Ok(());
     };
 
-    // Sort by chosen metric descending
     match sort_by {
         "commits" => results.sort_by_key(|r| Reverse(r.commits)),
         "complexity" => results.sort_by_key(|r| Reverse(r.complexity)),

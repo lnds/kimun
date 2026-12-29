@@ -1,12 +1,5 @@
 //! Report formatters for duplicate code detection.
 //!
-//! Provides three output modes:
-//! - **Summary**: compact overview with duplication %, group count, and
-//!   Rule of Three breakdown (critical vs. tolerable).
-//! - **Detailed**: summary plus a listing of each duplicate group with
-//!   file locations, severity label, and a code sample (up to 5 lines).
-//! - **JSON**: machine-readable output combining metrics and group data.
-//!
 //! The Rule of Three analysis classifies duplicates as **Critical** (3+
 //! occurrences, indicating a pattern that should be extracted into a shared
 //! function/module) or **Tolerable** (2 occurrences, acceptable in many
@@ -17,7 +10,6 @@ use super::detector::{DuplicateGroup, DuplicationSeverity};
 use crate::report_helpers;
 
 /// Counts of groups and duplicated lines split by severity level.
-/// Computed in a single pass over the duplicate groups.
 #[derive(Default)]
 struct SeverityBreakdown {
     /// Groups with 3+ occurrences (should be extracted into shared code).
@@ -30,7 +22,6 @@ struct SeverityBreakdown {
     tolerable_lines: usize,
 }
 
-/// Compute severity breakdown in a single pass over the groups.
 fn severity_breakdown(groups: &[DuplicateGroup]) -> SeverityBreakdown {
     groups
         .iter()

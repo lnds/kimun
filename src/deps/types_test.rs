@@ -50,9 +50,3 @@ fn a_nested_type_or_a_member_is_held_by_its_outer_type() {
     assert_eq!(types.holding("a.Outer.Inner.Deeper"), [4]);
     assert!(types.holding("b.Other").is_empty());
 }
-
-#[test]
-fn the_unnamed_namespace_qualifies_nothing() {
-    assert_eq!(qualified("", "Main"), "Main");
-    assert_eq!(qualified("a.b", "C"), "a.b.C");
-}

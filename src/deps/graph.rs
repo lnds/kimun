@@ -298,8 +298,6 @@ impl ModuleIndex {
         let Some(candidates) = self.0.get(module) else {
             return Ok(None);
         };
-        // What the projects declare comes first: the same project, or one
-        // it depends on. Where nothing is declared, every definition counts.
         let declared: Vec<usize> = candidates
             .iter()
             .copied()
@@ -341,7 +339,6 @@ fn read_elixir(
 }
 
 impl FileGraph {
-    /// Build the graph of `sources`.
     pub fn build(sources: &[Source], layout: &Layout, related: Related) -> Self {
         let files: Vec<PathBuf> = sources.iter().map(|s| s.path.clone()).collect();
         let by_path: HashMap<&Path, usize> = sources

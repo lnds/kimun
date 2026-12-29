@@ -92,7 +92,6 @@ pub fn run(
     };
     results.retain(|f| f.max_complexity >= threshold);
 
-    // Sort by chosen metric descending
     match sort_by {
         "max" => results.sort_by_key(|r| Reverse(r.max_complexity)),
         "avg" => results.sort_by(|a, b| {

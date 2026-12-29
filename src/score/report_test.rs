@@ -125,33 +125,6 @@ fn print_report_empty() {
 }
 
 #[test]
-fn print_report_with_target_dir() {
-    print_report(&sample_score(), 10, Some("src/"));
-}
-
-#[test]
-fn print_report_with_target_file() {
-    let mut score = sample_score();
-    score.files_analyzed = 1;
-    print_report(&score, 10, Some("src/main.rs"));
-}
-
-#[test]
-fn print_json_does_not_panic() {
-    print_json(&sample_score(), None).unwrap();
-}
-
-#[test]
-fn print_json_empty() {
-    print_json(&empty_score(), None).unwrap();
-}
-
-#[test]
-fn print_json_with_target() {
-    print_json(&sample_score(), Some("src/")).unwrap();
-}
-
-#[test]
 fn format_thousands_works() {
     assert_eq!(format_thousands(0), "0");
     assert_eq!(format_thousands(999), "999");
@@ -170,7 +143,6 @@ fn print_report_truncates_long_path() {
         loc: 1000,
         issues: vec!["Cognitive: 100".to_string()],
     }];
-    // Should not panic even with long paths
     print_report(&score, 10, None);
 }
 

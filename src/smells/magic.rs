@@ -27,7 +27,6 @@ const DECL_KEYWORDS: &[&str] = &[
     "type",
 ];
 
-/// Trivial numeric values that are not considered magic numbers.
 const TRIVIAL_NUMBERS: &[&str] = &["0", "1", "2", "-1"];
 
 /// Detect bare numeric literals in code lines.

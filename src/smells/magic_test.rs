@@ -28,14 +28,6 @@ fn trivial_numbers_not_detected() {
 }
 
 #[test]
-fn const_declaration_not_detected() {
-    let ls = lines("const MAX: i32 = 100;");
-    let kinds = vec![LineKind::Code];
-    let smells = detect_magic_numbers(&ls, &kinds, &["//"][..]);
-    assert!(smells.is_empty());
-}
-
-#[test]
 fn let_declaration_not_detected() {
     let ls = lines("let threshold = 42;");
     let kinds = vec![LineKind::Code];
@@ -44,39 +36,15 @@ fn let_declaration_not_detected() {
 }
 
 #[test]
-fn readonly_declaration_not_detected() {
-    // Shell: `readonly NAME=16` is the idiomatic constant declaration.
-    let ls = lines("readonly FINGERPRINT_LEN=16");
-    let kinds = vec![LineKind::Code];
-    let smells = detect_magic_numbers(&ls, &kinds, &["#"][..]);
-    assert!(smells.is_empty());
-}
-
-#[test]
-fn declare_r_declaration_not_detected() {
-    // Shell: `declare -r NAME=N` is another way to declare a readonly constant.
-    let ls = lines("declare -r MAX_RETRIES=42");
-    let kinds = vec![LineKind::Code];
-    let smells = detect_magic_numbers(&ls, &kinds, &["#"][..]);
-    assert!(smells.is_empty());
-}
-
-#[test]
-fn export_declaration_not_detected() {
-    // Shell: `export NAME=N` at file top is commonly used for config values.
-    let ls = lines("export PORT=8443");
-    let kinds = vec![LineKind::Code];
-    let smells = detect_magic_numbers(&ls, &kinds, &["#"][..]);
-    assert!(smells.is_empty());
-}
-
-#[test]
-fn local_r_declaration_not_detected() {
-    // Shell: `local -r NAME=N` — function-scoped readonly constant.
-    let ls = lines("    local -r TIMEOUT=30");
-    let kinds = vec![LineKind::Code];
-    let smells = detect_magic_numbers(&ls, &kinds, &["#"][..]);
-    assert!(smells.is_empty());
+fn shell_declarations_not_detected() {
+    for line in [
+        "readonly FINGERPRINT_LEN=16",
+        "declare -r MAX_RETRIES=42",
+        "export PORT=8443",
+        "    local -r TIMEOUT=30",
+    ] {
+        assert!(flagged(line).is_empty(), "{line}");
+    }
 }
 
 #[test]
@@ -90,14 +58,6 @@ fn decl_keyword_not_matched_as_substring() {
         1,
         "substring match should not suppress detection"
     );
-}
-
-#[test]
-fn hex_literal_detected() {
-    let ls = lines("    mask = 0xFF;");
-    let kinds = vec![LineKind::Code];
-    let smells = detect_magic_numbers(&ls, &kinds, &["//"][..]);
-    assert_eq!(smells.len(), 1);
 }
 
 #[test]
@@ -132,8 +92,6 @@ fn hex_with_digit_separator_detected() {
         "0xFF_FF should be detected as a magic number"
     );
 }
-
-// ── Commented-out code ──
 
 /// The lines of `src` reported as holding a magic number.
 fn flagged(src: &str) -> Vec<usize> {

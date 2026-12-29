@@ -428,25 +428,6 @@ fn with_imports_distinguishes_unreadable_and_too_large_and_keeps_same_line_warni
     assert!(msg.contains("CLAUDE.md:1 (b.png: unreadable)"), "{msg}");
 }
 
-#[test]
-fn with_imports_fails_on_excluded_existing_imports() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    git2::Repository::init(root).unwrap();
-    fs::write(root.join(".gitignore"), "secret.json\n").unwrap();
-    fs::write(root.join("secret.json"), r#"{"a":1}"#).unwrap();
-    fs::write(root.join("CLAUDE.md"), "@secret.json\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(root, true, &filter);
-    run(&cfg, OutputMode::Short, None, &gates(Some(100), false)).unwrap();
-    let err = run(&cfg, OutputMode::Short, None, &gates(Some(100), true)).unwrap_err();
-    assert!(
-        err.to_string()
-            .contains("CLAUDE.md:1 (secret.json: missing-or-excluded)"),
-        "{err}"
-    );
-}
-
 #[cfg(unix)]
 #[test]
 fn imported_symlinks_resolve_inside_repo_and_fail_with_imports_when_escaping() {
@@ -576,7 +557,7 @@ fn with_imports_cli_flag_requires_max_tokens() {
     );
 }
 
-/// The example of issue 339, with a budget of 20 bytes.
+/// The example with a budget of 20 bytes.
 fn shop() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

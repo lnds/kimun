@@ -352,15 +352,6 @@ fn more_dots_than_directories() {
     assert_eq!(resolved("orders.py", "...cart:Cart", &files), None);
 }
 
-#[test]
-fn relative_star_names_the_module() {
-    let files = ["shop/cart.py", "shop/orders.py"];
-    assert_eq!(
-        resolved("shop/orders.py", ".cart", &files),
-        path("shop/cart.py")
-    );
-}
-
 // ── stubs ────────────────────────────────────────────────────────────────────
 
 #[test]

@@ -30,8 +30,6 @@ fn top_of(shown: usize, total: usize) -> String {
 }
 
 /// Print the full project report as a single markdown document.
-/// Each metric section includes a description, a markdown table of the
-/// top N files, and (when truncated) a note of how many were omitted.
 pub fn print_markdown(report: &ProjectReport) {
     println!("# Code Metrics Report");
     println!();
@@ -48,9 +46,6 @@ pub fn print_markdown(report: &ProjectReport) {
         report.min_lines,
     );
 
-    // --- Lines of Code ---
-    // Language breakdown table with per-language counts and a totals row.
-    // Languages sorted by code lines descending in the builder.
     println!();
     println!("## Lines of Code");
     println!();
@@ -84,9 +79,6 @@ pub fn print_markdown(report: &ProjectReport) {
         );
     }
 
-    // --- Duplication ---
-    // Project-level stats: dup %, group count, largest block.
-    // Calculated after the full walk using cross-file fingerprint matching.
     println!();
     println!("## Code Duplication");
     println!();
@@ -104,8 +96,6 @@ pub fn print_markdown(report: &ProjectReport) {
     println!("| Files with duplicates | {} |", d.files_with_duplicates);
     println!("| Largest block | {} lines |", d.largest_block);
 
-    // --- Indentation ---
-    // Worst first: highest stddev indicates deeply nested control flow.
     let indent = &report.indent;
     println!();
     println!(
@@ -132,8 +122,6 @@ pub fn print_markdown(report: &ProjectReport) {
         }
     }
 
-    // --- Halstead ---
-    // Worst first: highest effort indicates most mental cost to understand.
     let hal = &report.halstead;
     println!();
     println!(
@@ -160,8 +148,6 @@ pub fn print_markdown(report: &ProjectReport) {
         }
     }
 
-    // --- Cyclomatic ---
-    // Worst first: highest total complexity indicates most decision paths.
     let cycom = &report.cyclomatic;
     println!();
     println!(
@@ -189,9 +175,6 @@ pub fn print_markdown(report: &ProjectReport) {
         }
     }
 
-    // --- MI sections ---
-    // Both variants share the same File | MI | Level table format via
-    // the generic print_mi_section() helper.
     print_mi_section("Visual Studio", &report.mi_visual_studio, |e| {
         (&e.path, e.mi_score, &e.level)
     });

@@ -8,7 +8,6 @@ use super::context_files::ContextReport;
 use super::guides::Unmeasured;
 use super::loads::Load;
 
-/// What makes the command fail, for CI.
 #[derive(Default)]
 pub struct Gates {
     pub max_tokens: Option<usize>,

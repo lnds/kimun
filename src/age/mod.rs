@@ -37,7 +37,6 @@ pub fn run(
     let source_files: Vec<(PathBuf, &'static crate::lang::language::LanguageSpec)> =
         walk::source_files(&walk_root, cfg.exclude_tests(), cfg.filter);
 
-    // Build git-relative paths for the blame query.
     let git_paths: Vec<PathBuf> = source_files
         .iter()
         .map(|(p, _)| GitRepo::to_git_path(&walk_root, &prefix, p))

@@ -12,14 +12,6 @@ fn run_on_empty_dir() {
 }
 
 #[test]
-fn run_on_empty_dir_json() {
-    let dir = tempfile::tempdir().unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Json, 20, 6).unwrap();
-}
-
-#[test]
 fn run_on_rust_file() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(
@@ -148,29 +140,6 @@ fn build_report_top_truncates() {
 }
 
 #[test]
-fn build_report_full_shows_all() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("a.rs"), "fn a() {\n    let x = 1;\n}\n").unwrap();
-    fs::write(
-        dir.path().join("b.rs"),
-        "fn b() {\n    let x = 1;\n    let y = 2;\n}\n",
-    )
-    .unwrap();
-    fs::write(
-        dir.path().join("c.rs"),
-        "fn c() {\n    let x = 1;\n    let y = 2;\n    let z = 3;\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let report = build_report(&cfg, usize::MAX, 6).unwrap();
-
-    // all 3 files shown when top is usize::MAX (--full mode)
-    assert_eq!(report.indent.total_count, 3);
-    assert_eq!(report.indent.entries.len(), 3);
-}
-
-#[test]
 fn build_report_excludes_tests() {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("tests")).unwrap();
@@ -213,7 +182,7 @@ fn build_report_mi_computed() {
     .unwrap();
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let report = build_report(&cfg, 20, 6).unwrap();
+    let report = build_report(&cfg, usize::MAX, 6).unwrap();
 
     assert_eq!(report.mi_visual_studio.entries.len(), 1);
     assert_eq!(report.mi_verifysoft.entries.len(), 1);

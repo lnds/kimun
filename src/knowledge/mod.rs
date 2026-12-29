@@ -1,9 +1,7 @@
 //! Knowledge maps: code ownership analysis via git blame.
 //!
 //! Identifies bus factor risk by analyzing who owns each file's code.
-//! Risk levels: Critical (one person >80%), High (60-80%), Medium
-//! (2-3 people >80% combined), Low (well-distributed). Generated
-//! files (lock files, minified JS) are automatically excluded.
+//! Generated files (lock files, minified JS) are automatically excluded.
 //! `--bus-factor` counts how many authors have to leave before most of
 //! the code has nobody who wrote it (`analyzer::compute_bus_factor`).
 
@@ -121,7 +119,6 @@ pub fn run(cfg: &WalkConfig<'_>, opts: &KnowledgeOptions<'_>) -> Result<(), Box<
 
     let (mut results, file_blames) = collect(cfg, &git_repo, recent_authors.as_ref())?;
 
-    // Filter by author if requested (case-insensitive substring match on name or email)
     if let Some(author_filter) = opts.author {
         let lower = author_filter.to_lowercase();
         results.retain(|f| {
@@ -130,7 +127,6 @@ pub fn run(cfg: &WalkConfig<'_>, opts: &KnowledgeOptions<'_>) -> Result<(), Box<
         });
     }
 
-    // Filter risk-only if requested
     if opts.risk_only {
         results.retain(|f| f.knowledge_loss);
     }

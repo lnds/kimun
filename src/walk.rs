@@ -33,7 +33,7 @@ pub(crate) use nested::global_anchor;
 #[derive(Clone, Debug, Default)]
 pub struct ExcludeFilter {
     /// When set, only files with these extensions pass (allowlist mode).
-    /// Stored lowercase without leading dot. Mutually exclusive with `extensions`.
+    /// Stored lowercase without leading dot.
     include_extensions: Option<HashSet<Box<str>>>,
     /// Lowercase extensions to exclude (without leading dot).
     extensions: HashSet<Box<str>>,
@@ -229,8 +229,7 @@ impl ExcludeFilter {
 /// Configuration for directory walking and file filtering.
 ///
 /// Bundles the analysis root path, test inclusion flag, and exclude filter
-/// into a single struct passed to all analysis modules. This eliminates
-/// the need to thread three separate parameters through every `run()` function.
+/// into a single struct passed to all analysis modules.
 #[derive(Debug)]
 pub struct WalkConfig<'a> {
     /// Root directory to analyze.
@@ -440,8 +439,6 @@ pub fn source_files(
             continue;
         }
         let file_path = entry.path();
-        // File-level filtering (test names, extension/glob exclusion) is
-        // handled by the walker's filter_entry callback — no checks needed here.
         let Some(spec) = detect_file(file_path).or_else(|| try_detect_shebang(file_path)) else {
             continue;
         };

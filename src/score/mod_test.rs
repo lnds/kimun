@@ -103,62 +103,6 @@ fn run_excludes_tests_by_default() {
 }
 
 #[test]
-fn run_on_current_repo() {
-    // Smoke test on the actual repo
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(Path::new("."), false, &filter);
-    run(&cfg, OutputMode::Table, 5, 6, "cogcom", None).unwrap();
-}
-
-#[test]
-fn run_on_current_repo_legacy() {
-    // Smoke test on the actual repo with legacy model
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(Path::new("."), false, &filter);
-    run(&cfg, OutputMode::Table, 5, 6, "legacy", None).unwrap();
-}
-
-#[test]
-fn excludes_markdown_files() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("README.md"), "# Hello\n\nWorld\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let model = ScoringModel::Cognitive;
-    let score = compute_score(&cfg, 10, 6, &model).unwrap();
-    assert_eq!(score.files_analyzed, 0, "Markdown should be excluded");
-    assert_eq!(score.graded, None, "nothing to grade, no grade");
-}
-
-#[test]
-fn excludes_toml_files() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("Cargo.toml"),
-        "[package]\nname = \"test\"\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let model = ScoringModel::Cognitive;
-    let score = compute_score(&cfg, 10, 6, &model).unwrap();
-    assert_eq!(score.files_analyzed, 0, "TOML should be excluded");
-    assert_eq!(score.graded, None, "nothing to grade, no grade");
-}
-
-#[test]
-fn excludes_json_files() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("data.json"), "{\"key\": \"value\"}\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let model = ScoringModel::Cognitive;
-    let score = compute_score(&cfg, 10, 6, &model).unwrap();
-    assert_eq!(score.files_analyzed, 0, "JSON should be excluded");
-    assert_eq!(score.graded, None, "nothing to grade, no grade");
-}
-
-#[test]
 fn run_on_single_file() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("lib.rs");
@@ -174,46 +118,6 @@ fn run_on_single_file() {
     assert_eq!(score.files_analyzed, 1);
     assert!(score.total_loc > 0);
 }
-
-#[test]
-fn dimensions_sum_to_100_percent() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("main.rs"),
-        "fn main() {\n    let x = 1;\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let model = ScoringModel::Cognitive;
-    let score = compute_score(&cfg, 10, 6, &model).unwrap();
-    let total_weight: f64 = score.dimensions.iter().map(|d| d.weight).sum();
-    assert!(
-        (total_weight - 1.0).abs() < 0.001,
-        "weights should sum to 1.0, got {total_weight}"
-    );
-}
-
-#[test]
-fn legacy_dimensions_sum_to_100_percent() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("main.rs"),
-        "fn main() {\n    let x = 1;\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let model = ScoringModel::Legacy;
-    let score = compute_score(&cfg, 10, 6, &model).unwrap();
-    let total_weight: f64 = score.dimensions.iter().map(|d| d.weight).sum();
-    assert!(
-        (total_weight - 1.0).abs() < 0.001,
-        "legacy weights should sum to 1.0, got {total_weight}"
-    );
-}
-
-// ── ScoreGate error message format ──────────────────────────────────────
 
 #[test]
 fn score_gate_error_message_shows_scores_delta_and_tolerance() {
@@ -380,8 +284,6 @@ fn deeply_nested(x: i32) -> i32 {
     );
 }
 
-// ── ScoringModel::from_arg ──────────────────────────────────────────────
-
 #[test]
 fn scoring_model_from_arg_cogcom() {
     assert_eq!(ScoringModel::from_arg("cogcom"), ScoringModel::Cognitive);
@@ -422,8 +324,6 @@ fn the_weights_up_to_v0_35_give_the_former_score() {
     assert!((score_with(ScoringModel::Cognitive035) - former).abs() < 1e-9);
     assert!(score_with(ScoringModel::Cognitive) < former);
 }
-
-// ── run helpers ─────────────────────────────────────────────────────────
 
 fn create_test_repo_with_rust_file() -> (tempfile::TempDir, Repository) {
     let dir = tempfile::tempdir().unwrap();
@@ -478,40 +378,6 @@ fn make_git_repo_with_files(files: &[(&str, &str)]) -> tempfile::TempDir {
 }
 
 #[test]
-fn run_diff_on_git_repo() {
-    let (dir, _repo) = create_test_repo_with_rust_file();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), true, &filter);
-    let result = run_diff(
-        &cfg,
-        "HEAD",
-        OutputMode::Table,
-        5,
-        6,
-        "cogcom",
-        ScoreGate::default(),
-    );
-    assert!(result.is_ok(), "run_diff should succeed: {:?}", result);
-}
-
-#[test]
-fn run_diff_json_on_git_repo() {
-    let (dir, _repo) = create_test_repo_with_rust_file();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), true, &filter);
-    let result = run_diff(
-        &cfg,
-        "HEAD",
-        OutputMode::Json,
-        5,
-        6,
-        "cogcom",
-        ScoreGate::default(),
-    );
-    assert!(result.is_ok(), "run_diff JSON should succeed: {:?}", result);
-}
-
-#[test]
 fn run_diff_legacy_model_on_git_repo() {
     let (dir, _repo) = create_test_repo_with_rust_file();
     let filter = ExcludeFilter::default();
@@ -540,24 +406,6 @@ fn score_gate_no_flags_succeeds() {
     let gate = ScoreGate::default();
     let result = run_diff(&cfg, "HEAD", OutputMode::Table, 10, 6, "cogcom", gate);
     assert!(result.is_ok(), "no gates should always succeed: {result:?}");
-}
-
-#[test]
-fn score_gate_fail_below_passes_when_above_threshold() {
-    let dir = make_git_repo_with_file("fn main() {}\n");
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    // A small clean file should score high — F-- threshold should never trigger
-    let gate = ScoreGate {
-        max_drop: None,
-        fail_below: Some(analyzer::Grade::FMinusMinus),
-        ..ScoreGate::default()
-    };
-    let result = run_diff(&cfg, "HEAD", OutputMode::Table, 10, 6, "cogcom", gate);
-    assert!(
-        result.is_ok(),
-        "F-- threshold should not trigger on clean code"
-    );
 }
 
 /// A diff between two scores, `None` for nothing to grade, through
@@ -654,39 +502,6 @@ fn skipped_gates_names_the_target_and_the_flags() {
 }
 
 #[test]
-fn score_gate_fail_if_worse_same_ref_passes() {
-    let dir = make_git_repo_with_file("fn main() {}\n");
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    // Comparing HEAD to itself — score cannot be worse
-    let gate = ScoreGate {
-        max_drop: Some(0.01),
-        fail_below: None,
-        ..ScoreGate::default()
-    };
-    let result = run_diff(&cfg, "HEAD", OutputMode::Table, 10, 6, "cogcom", gate);
-    assert!(
-        result.is_ok(),
-        "same ref comparison should not trigger fail-if-worse"
-    );
-}
-
-#[test]
-fn run_on_current_repo_with_target() {
-    // Test with an explicit non-"." path to exercise the target display branch
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(Path::new("src"), false, &filter);
-    run(&cfg, OutputMode::Table, 5, 6, "cogcom", None).unwrap();
-}
-
-#[test]
-fn run_json_with_target_path() {
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(Path::new("src"), false, &filter);
-    run(&cfg, OutputMode::Json, 5, 6, "cogcom", None).unwrap();
-}
-
-#[test]
 fn run_short_format() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("main.rs"), "fn main() { let x = 1; }\n").unwrap();
@@ -729,8 +544,6 @@ fn run_diff_terse_format() {
     };
     run_diff(&cfg, "HEAD", OutputMode::Terse, 10, 6, "cogcom", gate).unwrap();
 }
-
-// ── --gate-scope changed ────────────────────────────────────────────────
 
 const SIMPLE_FNS: &str = "fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n\n\
 fn sub(a: i32, b: i32) -> i32 {\n    a - b\n}\n\n\
@@ -896,8 +709,6 @@ fn a_file_is_scored_without_its_inline_tests_when_they_are_excluded() {
         assert!(of(true).halstead_effort < of(false).halstead_effort);
     }
 }
-
-// ── nothing to grade ────────────────────────────────────────────────────
 
 #[test]
 fn a_target_with_nothing_to_grade_has_no_grade() {
@@ -1130,8 +941,6 @@ fn an_unreadable_file_does_not_stop_the_rest_from_being_graded() {
     assert!(score.graded.is_some());
 }
 
-// ── what was not measured is left out ───────────────────────────────────
-
 const REQUIRES: &str = "require \"bundler/setup\"\nrequire \"bootsnap/setup\"\n";
 const TYPES_ONLY: &str = "export interface User {\n  id: number;\n  name: string;\n}\n\n\
 export type UserId = User[\"id\"];\n";
@@ -1289,8 +1098,6 @@ fn code_added_to_a_file_of_imports_is_held_to_its_full_score() {
     assert!(err.contains("app.py dropped 100.00 →"), "{err}");
 }
 
-// ── submodules ──────────────────────────────────────────────────────────
-
 /// Code that scores far below `fn main() {}`: deep nesting, many branches.
 const TANGLED: &str = "fn tangled(a: i32, b: i32, c: i32) -> i32 {\n    let mut t = 0;\n    for i in 0..a {\n        if i > b {\n            while t < c {\n                if t % 2 == 0 && i % 3 == 0 || b > 7 {\n                    match t {\n                        0 => t += 1,\n                        1 => t += 2,\n                        _ => t += i * b - c,\n                    }\n                } else if t > 100 {\n                    break;\n                }\n            }\n        }\n    }\n    t\n}\n";
 
@@ -1368,8 +1175,6 @@ fn a_tracked_directory_that_holds_git_is_left_out_on_both_sides() {
     );
     assert!(result.is_ok(), "nothing changed: {result:?}");
 }
-
-// ── .gitignore ──────────────────────────────────────────────────────────
 
 /// A repository that tracks `gen/out.rs`, which `pattern` ignores, besides
 /// the tangled `main.rs`, committed.

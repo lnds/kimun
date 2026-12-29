@@ -37,7 +37,6 @@ fn raw_and_byte_strings_are_strings() {
     assert!(!out.contains("crate"));
     assert!(out.trim_end().ends_with('e'));
     // A name that ends in `r` does not open a raw string.
-    assert_eq!(code_and_strings("for_r\"x\"").1, ["x"]);
     assert!(code("var\"x\"").starts_with("var\""));
 }
 

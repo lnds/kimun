@@ -90,13 +90,11 @@ fn resolve_path(input: &Value, project_path: &Path) -> String {
         project_path.join(raw)
     };
 
-    // Canonicalize to resolve symlinks and ../ components
     let resolved = match candidate.canonicalize() {
         Ok(p) => p,
         Err(_) => return project_path.to_string_lossy().into_owned(),
     };
 
-    // Verify the resolved path is inside the project root
     if !resolved.starts_with(project_path) {
         eprintln!(
             "  Warning: path '{}' is outside project root, using project root instead",

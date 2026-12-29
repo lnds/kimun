@@ -9,13 +9,10 @@
 //! tool_use blocks). This design lets the model explore the codebase
 //! incrementally, running multiple tools across several turns.
 
-/// HTTP client and API types for the Claude Messages API.
 mod client;
-/// Tool executor: maps tool calls to `km` subprocess invocations.
 mod executor;
 /// Claude Code permissions installer (`km ai permissions claude`).
 pub mod permissions;
-/// Tool definitions: JSON Schema descriptions of all 11 `km` subcommands.
 pub(crate) mod schema;
 /// Claude Code skill installer (`km ai skill claude`).
 pub mod skill;
@@ -24,7 +21,6 @@ use client::{ApiRequest, ContentBlock, Message, MessageContent};
 use std::fs;
 use std::path::Path;
 
-/// Default model used when `--model` is not specified.
 const DEFAULT_MODEL: &str = "claude-sonnet-4-5-20250929";
 /// Maximum tokens per API response (prevents runaway generation).
 const MAX_TOKENS: u32 = 4096;
@@ -73,7 +69,6 @@ pub fn run(
     agentic_loop(&api_key, &model, &tool_defs, &canonical_path, output)
 }
 
-/// Extract all text blocks from a response into a single string.
 fn collect_final_text(content: &[ContentBlock]) -> String {
     let mut text = String::new();
     for block in content {
@@ -84,7 +79,6 @@ fn collect_final_text(content: &[ContentBlock]) -> String {
     text
 }
 
-/// Save analysis text to a file, if an output path was provided.
 fn save_output(text: &str, output: Option<&Path>) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(path) = output {
         fs::write(path, text)?;
@@ -93,7 +87,6 @@ fn save_output(text: &str, output: Option<&Path>) -> Result<(), Box<dyn std::err
     Ok(())
 }
 
-/// Execute every tool-use block in `content` and return the corresponding results.
 fn execute_tool_uses(content: &[ContentBlock], project_path: &Path) -> Vec<ContentBlock> {
     content
         .iter()

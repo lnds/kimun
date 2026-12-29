@@ -159,53 +159,6 @@ fn integration_risk_only() {
 }
 
 #[test]
-fn integration_sort_by_risk() {
-    let (dir, repo) = create_test_repo();
-    make_commit(
-        &repo,
-        &[("main.rs", "fn main() {\n    println!(\"hi\");\n}\n")],
-        "add main",
-    );
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(
-        &cfg,
-        &opts(OutputMode::Table, 20, "risk", None, false, false),
-    );
-    assert!(result.is_ok(), "sort by risk should work");
-}
-
-#[test]
-fn integration_sort_by_diffusion() {
-    let (dir, repo) = create_test_repo();
-    make_commit(
-        &repo,
-        &[("main.rs", "fn main() {\n    println!(\"hi\");\n}\n")],
-        "add main",
-    );
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(
-        &cfg,
-        &opts(OutputMode::Table, 20, "diffusion", None, false, false),
-    );
-    assert!(result.is_ok(), "sort by diffusion should work");
-}
-
-#[test]
-fn run_on_current_repo() {
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(StdPath::new("."), false, &filter);
-    let result = run(
-        &cfg,
-        &opts(OutputMode::Json, 5, "concentration", None, false, false),
-    );
-    assert!(result.is_ok(), "knowledge map should work on current repo");
-}
-
-#[test]
 fn integration_summary() {
     let (dir, repo) = create_test_repo();
     make_commit(
@@ -267,56 +220,6 @@ fn integration_with_since_filter() {
         ),
     );
     assert!(result.is_ok(), "since filter should work: {:?}", result);
-}
-
-#[test]
-fn integration_with_since_filter_json() {
-    let (dir, repo) = create_test_repo();
-    make_commit(
-        &repo,
-        &[("main.rs", "fn main() {\n    println!(\"hi\");\n}\n")],
-        "add main",
-    );
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(
-        &cfg,
-        &opts(
-            OutputMode::Json,
-            20,
-            "concentration",
-            Some("1d"),
-            false,
-            false,
-        ),
-    );
-    assert!(
-        result.is_ok(),
-        "since filter JSON should work: {:?}",
-        result
-    );
-}
-
-#[test]
-fn integration_with_generated_file_skipped() {
-    let (dir, repo) = create_test_repo();
-    make_commit(
-        &repo,
-        &[
-            ("main.rs", "fn main() {}"),
-            ("Cargo.lock", "[dependencies]\n"),
-        ],
-        "add files",
-    );
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(
-        &cfg,
-        &opts(OutputMode::Table, 20, "concentration", None, false, false),
-    );
-    assert!(result.is_ok(), "generated files should be skipped");
 }
 
 #[test]
@@ -438,67 +341,6 @@ fn integration_bus_factor_json() {
     assert!(result.is_ok(), "bus factor JSON should succeed: {result:?}");
 }
 
-#[test]
-fn integration_summary_sort_by_diffusion() {
-    let (dir, repo) = create_test_repo();
-    make_commit(
-        &repo,
-        &[
-            ("main.rs", "fn main() {\n    println!(\"hi\");\n}\n"),
-            ("lib.rs", "pub fn add(a: i32, b: i32) -> i32 { a + b }\n"),
-        ],
-        "add files",
-    );
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(
-        &cfg,
-        &KnowledgeOptions {
-            output: OutputMode::Table,
-            top: Some(20),
-            sort_by: "diffusion",
-            since: None,
-            risk_only: false,
-            summary: true,
-            bus_factor: false,
-            bus_factor_threshold: 50.0,
-            author: None,
-        },
-    );
-    assert!(
-        result.is_ok(),
-        "summary diffusion sort should work: {result:?}"
-    );
-}
-
-#[test]
-fn integration_summary_sort_by_risk() {
-    let (dir, repo) = create_test_repo();
-    make_commit(
-        &repo,
-        &[("main.rs", "fn main() {\n    println!(\"hi\");\n}\n")],
-        "add main",
-    );
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(
-        &cfg,
-        &KnowledgeOptions {
-            output: OutputMode::Table,
-            top: Some(20),
-            sort_by: "risk",
-            since: None,
-            risk_only: false,
-            summary: true,
-            bus_factor: false,
-            bus_factor_threshold: 50.0,
-            author: None,
-        },
-    );
-    assert!(result.is_ok(), "summary risk sort should work: {result:?}");
-}
 #[test]
 fn run_short_format() {
     let (dir, repo) = create_test_repo();

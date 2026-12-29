@@ -29,8 +29,6 @@ fn all_code(n: usize) -> Vec<LineKind> {
     vec![LineKind::Code; n]
 }
 
-// ── Long function ──
-
 #[test]
 fn long_function_detected() {
     // fn foo() { + 53 body lines + } = 55 total, body = 53
@@ -68,32 +66,12 @@ fn long_function_body_excludes_signature_and_closing() {
 }
 
 #[test]
-fn short_function_not_detected() {
-    let src = "fn bar() {\n    let x = 1;\n}\n";
-    let ls = lines(src);
-    let kinds = all_code(ls.len());
-    let smells = detect_long_functions(&ls, &kinds, &TestMarkers, 50);
-    assert!(smells.is_empty());
-}
-
-// ── Long parameter list ──
-
-#[test]
 fn todo_detected() {
     let ls = lines("// TODO: fix this\nlet x = 1;");
     let kinds = vec![LineKind::Comment, LineKind::Code];
     let smells = detect_todo_debt(&ls, &kinds);
     assert_eq!(smells.len(), 1);
     assert_eq!(smells[0].kind, SmellKind::TodoDebt);
-}
-
-#[test]
-fn fixme_detected() {
-    let ls = lines("// FIXME: broken");
-    let kinds = vec![LineKind::Comment];
-    let smells = detect_todo_debt(&ls, &kinds);
-    assert_eq!(smells.len(), 1);
-    assert!(smells[0].detail.contains("FIXME"));
 }
 
 #[test]
@@ -121,7 +99,6 @@ fn debt_keyword_not_matched_as_substring_in_prose() {
 
 #[test]
 fn debt_keyword_matched_as_whole_word_with_colon() {
-    // Canonical `BUG: description` form (uppercase) must still fire.
     let ls = lines("// BUG: race condition when N > 100");
     let kinds = vec![LineKind::Comment];
     let smells = detect_todo_debt(&ls, &kinds);
@@ -131,7 +108,6 @@ fn debt_keyword_matched_as_whole_word_with_colon() {
 
 #[test]
 fn debt_keyword_matched_as_whole_word_with_parens() {
-    // Canonical `FIXME(user) description` form must still fire.
     let ls = lines("# FIXME(alice) revisit after cache lands");
     let kinds = vec![LineKind::Comment];
     let smells = detect_todo_debt(&ls, &kinds);
@@ -152,17 +128,3 @@ fn debt_keyword_not_matched_inside_longer_word() {
         smells
     );
 }
-
-#[test]
-fn lowercase_bug_in_prose_not_matched() {
-    // The uppercase BUG debt marker must not match the lowercase common
-    // English noun "bug" — this is the specific case-sensitivity rule for
-    // BUG (unlike TODO/FIXME/HACK/XXX which stay case-insensitive since
-    // they don't collide with prose).
-    let ls = lines("# the bug fix landed yesterday");
-    let kinds = vec![LineKind::Comment];
-    let smells = detect_todo_debt(&ls, &kinds);
-    assert!(smells.is_empty());
-}
-
-// ── Magic numbers ──

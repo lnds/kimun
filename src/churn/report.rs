@@ -72,7 +72,6 @@ fn print_summary(files: &[FileChurn]) {
     println!("  LOW     {low:>5}  (< 1 commit/month — stable)");
 }
 
-/// JSON-serializable representation of a single file's churn data.
 #[derive(Serialize)]
 struct JsonEntry {
     path: String,
@@ -84,7 +83,6 @@ struct JsonEntry {
     level: String,
 }
 
-/// Serialize churn data as pretty-printed JSON to stdout.
 pub fn print_json(files: &[FileChurn]) {
     let entries: Vec<JsonEntry> = files
         .iter()

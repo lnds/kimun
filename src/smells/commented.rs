@@ -28,7 +28,7 @@ const WEAK_CODE_PATTERNS: &[&str] = &[
     "->",
 ];
 
-/// Openers of documentation comments: Rust `///` and `//!`, C# and Rust
+/// Openers of documentation comments: Rust `///` and `//!`, C#
 /// `///`, JSDoc, Javadoc and Rust `/** */` and `/*! */`. Code in them is an
 /// example (in Rust, a doctest), not dead code.
 const DOC_LINE_MARKERS: &[&str] = &["///", "//!"];
@@ -125,10 +125,7 @@ fn mark_doc_examples(lines: &[String], kinds: &[LineKind], doc: &mut [bool]) {
 
 /// Check if a comment line contains enough code-like patterns to suggest
 /// it is commented-out code rather than a documentation comment.
-///
-/// Requires at least 1 strong pattern and a total of >= 2 pattern matches.
 fn has_code_patterns(line: &str) -> bool {
-    // Strip common comment prefixes
     let stripped = line
         .trim()
         .trim_start_matches("///")

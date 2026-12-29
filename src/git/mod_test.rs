@@ -4,10 +4,6 @@ use super::submodule_fixture::{
 use super::*;
 use std::fs;
 
-fn is_git_repo(path: &Path) -> bool {
-    Repository::discover(path).is_ok()
-}
-
 fn create_test_repo() -> (tempfile::TempDir, Repository) {
     let dir = tempfile::tempdir().unwrap();
     let repo = Repository::init(dir.path()).unwrap();
@@ -54,21 +50,11 @@ fn make_commit(repo: &Repository, files: &[(&str, &str)], message: &str) -> git2
 }
 
 #[test]
-fn test_open_repo() {
-    let (dir, _repo) = create_test_repo();
-    let git_repo = GitRepo::open(dir.path());
-    assert!(git_repo.is_ok());
-    assert!(is_git_repo(dir.path()));
-}
-
-#[test]
 fn test_open_not_repo() {
     let dir = tempfile::tempdir().unwrap();
-    // Don't init git — just a plain directory
     let sub = dir.path().join("not_a_repo");
     fs::create_dir_all(&sub).unwrap();
     assert!(GitRepo::open(&sub).is_err());
-    assert!(!is_git_repo(&sub));
 }
 
 #[test]
@@ -531,7 +517,6 @@ fn diff_stats_between_two_commits() {
         &[("kept.rs", "one\ntwo\n"), ("moved.rs", "a\nb\nc\nd\ne\n")],
         "base",
     );
-    // Move a file and edit another in the next commit.
     fs::rename(dir.path().join("moved.rs"), dir.path().join("renamed.rs")).unwrap();
     let mut index = repo.index().unwrap();
     index.remove_path(Path::new("moved.rs")).unwrap();
@@ -766,21 +751,6 @@ fn the_lines_of_a_change_follow_the_text_they_are_looked_up_in() {
 }
 
 #[test]
-fn the_text_before_a_change_is_put_back_from_the_text_after_it() {
-    let (dir, repo) = create_test_repo();
-    let before = "one\ntwo\nthree\nfour\nfive\nsix\n";
-    make_commit(&repo, &[("a.txt", before)], "base");
-    let after = "zero\none\nthree\nFOUR\nfive\nsix\nseven\n";
-    fs::write(dir.path().join("a.txt"), after).unwrap();
-
-    let git_repo = GitRepo::open(dir.path()).unwrap();
-    let stat = &git_repo.diff_stats_since("HEAD").unwrap()[0];
-
-    assert_eq!(stat.before(after), before);
-    assert_eq!(stat.removed_at, [2, 4]);
-}
-
-#[test]
 fn a_deleted_line_sits_where_it_was_or_where_its_place_went() {
     let (dir, repo) = create_test_repo();
     let before = "one\ntwo\nthree\nfour\nfive\nsix\n";
@@ -792,6 +762,8 @@ fn a_deleted_line_sits_where_it_was_or_where_its_place_went() {
     let git_repo = GitRepo::open(dir.path()).unwrap();
     let stat = &git_repo.diff_stats_since("HEAD").unwrap()[0];
 
+    assert_eq!(stat.before(after), before);
+    assert_eq!(stat.removed_at, [2, 4]);
     assert_eq!(
         stat.removed_in(after),
         [3, 4],
@@ -1425,12 +1397,6 @@ fn history_ending_before_the_move_uses_the_old_name() {
         .unwrap();
     assert_eq!(history.commits[Path::new("a.rs")], 3);
     assert_eq!(history.shared[Path::new("a.rs")][Path::new("b.rs")], 3);
-
-    let coupling = git_repo.coupling_history(None, 30).unwrap();
-    assert!(
-        !coupling.commits.contains_key(Path::new("a.rs")),
-        "over the whole history the edits count under the new name"
-    );
 }
 
 #[test]

@@ -110,7 +110,6 @@ pub fn print_terse(files: &[FileOwnership]) {
     println!("{critical}");
 }
 
-/// JSON-serializable representation of a single file's ownership data.
 #[derive(Serialize)]
 struct JsonEntry {
     path: String,
@@ -224,7 +223,6 @@ pub fn print_summary_terse(authors: &[AuthorSummary]) {
     println!("{}", authors.len());
 }
 
-/// JSON-serializable representation of a single author's ownership summary.
 #[derive(Serialize)]
 struct JsonSummaryEntry {
     author: String,
@@ -360,12 +358,10 @@ fn bus_factor_table(bf: &BusFactor, top: usize) -> String {
     lines.join("\n") + "\n"
 }
 
-/// Print the bus factor report as a human-readable table.
 pub fn print_bus_factor_report(bf: &BusFactor, top: usize, since: Option<&str>) {
     print!("{}", render_bus_factor_report(bf, top, since));
 }
 
-/// Print bus factor as a single compact line.
 pub fn print_bus_factor_short(bf: &BusFactor) {
     let inactive = bf.orphaned_by_inactivity.map_or(String::new(), |pct| {
         format!(" orphaned_by_inactivity:{pct:.1}")
@@ -380,12 +376,10 @@ pub fn print_bus_factor_short(bf: &BusFactor) {
     );
 }
 
-/// Print only the bus factor number.
 pub fn print_bus_factor_terse(bf: &BusFactor) {
     println!("{}", bf.factor);
 }
 
-/// JSON-serializable bus factor output.
 pub fn print_bus_factor_json(bf: &BusFactor) -> Result<(), Box<dyn std::error::Error>> {
     report_helpers::print_json_stdout(&bus_factor_json(bf))
 }

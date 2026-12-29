@@ -13,7 +13,6 @@ fn path_prop() -> Value {
     json!({"type": "string", "description": "Directory to analyze (default: project root)"})
 }
 
-/// JSON schema property for the `top` parameter (limit number of results).
 fn top_prop() -> Value {
     json!({"type": "integer", "description": "Show only the top N files (default: 20)"})
 }
@@ -23,7 +22,6 @@ fn kind_prop() -> Value {
     json!({"type": "string", "description": "Kinds of file to read, comma-separated: code (default), docs, infra, data or all"})
 }
 
-/// JSON schema property for the `since` parameter (time range filter).
 fn since_prop() -> Value {
     json!({"type": "string", "description": "Only consider commits since this time (e.g. 6m, 1y, 30d)"})
 }
@@ -47,8 +45,6 @@ fn tool(name: &str, desc: &str, extra_props: &[(&str, Value)]) -> Value {
     })
 }
 
-/// Return the list of all 16 `km` tool definitions for the AI provider,
-/// each with name, description, and input JSON schema.
 pub fn tool_definitions() -> Vec<Value> {
     vec![
         tool(

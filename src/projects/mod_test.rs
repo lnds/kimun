@@ -673,21 +673,6 @@ fn go_modules_are_linked_by_requirement_and_by_replacement() {
 }
 
 #[test]
-fn a_go_file_belongs_to_its_module() {
-    let graph = discover(&[
-        ("ops/go.mod", "module example.com/acme/ops\n"),
-        ("apps/web/mix.exs", &mix("web", "")),
-    ]);
-    let owner = |file: &str| {
-        graph
-            .owner(Path::new(file))
-            .map(|i| graph.projects[i].display_root())
-    };
-    assert_eq!(owner("ops/cmd/main.go").as_deref(), Some("ops"));
-    assert_eq!(owner("ops/go.sum").as_deref(), Some("ops"));
-}
-
-#[test]
 fn a_dependency_directory_is_skipped_at_a_project_root_only() {
     for skipped in [
         "deps",

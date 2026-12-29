@@ -5,13 +5,6 @@ use std::fs;
 use std::path::Path as StdPath;
 
 #[test]
-fn run_on_current_repo() {
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(std::path::Path::new("."), false, &filter);
-    super::run(&cfg, OutputMode::Table, Some(20), "commits", None).unwrap();
-}
-
-#[test]
 fn run_json_on_current_repo() {
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(std::path::Path::new("."), false, &filter);
@@ -55,7 +48,6 @@ fn run_on_non_git_dir() {
 
 #[test]
 fn run_on_empty_repo_with_since() {
-    // Same as above but with a since filter — exercises the "with since" empty message
     let dir = tempfile::tempdir().unwrap();
     let repo = Repository::init(dir.path()).unwrap();
     let mut config = repo.config().unwrap();
@@ -79,7 +71,6 @@ fn run_on_empty_repo_with_since() {
 
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
-    // 1d filter: commits from epoch 1_700_000_000 are old, so freqs will be empty
     let result = super::run(&cfg, OutputMode::Table, Some(20), "commits", Some("1d"));
     assert!(
         result.is_ok(),

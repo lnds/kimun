@@ -43,7 +43,6 @@ pub enum LineKind {
 /// Count lines of code, comments, and blanks in a source file.
 ///
 /// Returns `None` if the file contains null bytes (binary detection).
-/// Opens the file, checks for binary content, then delegates to `count_reader`.
 pub fn count_lines(path: &Path, spec: &LanguageSpec) -> io::Result<Option<FileStats>> {
     let file = File::open(path)?;
     let mut reader = BufReader::new(file);

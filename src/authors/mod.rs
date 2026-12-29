@@ -27,7 +27,6 @@ pub fn run(
 
     let (walk_root, prefix) = git.walk_prefix(cfg.path)?;
 
-    // Collect all (language, blames) pairs across source files.
     let mut file_blames: Vec<(String, Vec<crate::git::BlameInfo>)> = Vec::new();
 
     let files: Vec<_> = walk::source_files(&walk_root, cfg.exclude_tests(), cfg.filter)

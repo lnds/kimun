@@ -184,7 +184,6 @@ pub fn compute<'a>(
 const TITLE: &str = "Blast radius — projects reached through their manifests";
 const HEADERS: [&str; 5] = ["Changed", "Reaches", "Distance", "Scope", "Via"];
 
-/// The cells of one table row.
 fn cells(row: &ReachRow) -> [String; 5] {
     [
         row.origin.clone(),

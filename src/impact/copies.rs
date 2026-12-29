@@ -137,7 +137,6 @@ pub struct Edit {
     names: Vec<String>,
 }
 
-/// The values of the lines given.
 fn values_of(lines: &[String]) -> BTreeSet<String> {
     lines.iter().flat_map(|l| literals(l)).collect()
 }

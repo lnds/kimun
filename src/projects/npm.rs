@@ -27,7 +27,6 @@ fn target(name: &str, spec: &str) -> DepTarget {
     }
 }
 
-/// Read a `package.json`.
 pub fn read(source: &str) -> Manifest {
     let Ok(doc) = serde_json::from_str::<Value>(source) else {
         return Manifest::default();

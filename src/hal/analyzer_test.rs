@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 use super::*;
 
 fn make_counts(n1: &[&str], n2: &[&str], big_n1: usize, big_n2: usize) -> TokenCounts {
@@ -9,17 +7,6 @@ fn make_counts(n1: &[&str], n2: &[&str], big_n1: usize, big_n2: usize) -> TokenC
         total_operators: big_n1,
         total_operands: big_n2,
     }
-}
-
-#[test]
-fn empty_returns_none() {
-    let counts = TokenCounts {
-        distinct_operators: HashSet::new(),
-        distinct_operands: HashSet::new(),
-        total_operators: 0,
-        total_operands: 0,
-    };
-    assert!(compute(&counts).is_none());
 }
 
 #[test]
@@ -53,25 +40,12 @@ fn basic_computation() {
 
 #[test]
 fn zero_operands_returns_none() {
-    // Only operators, no operands → not meaningful code
     let counts = make_counts(&["if"], &[], 3, 0);
     assert!(compute(&counts).is_none());
 }
 
 #[test]
 fn zero_operators_returns_none() {
-    // Only operands, no operators → not meaningful code
     let counts = make_counts(&[], &["x", "y"], 0, 5);
     assert!(compute(&counts).is_none());
-}
-
-#[test]
-fn single_operator_single_operand() {
-    let counts = make_counts(&["="], &["x"], 1, 1);
-    let m = compute(&counts).unwrap();
-
-    assert_eq!(m.vocabulary, 2);
-    assert_eq!(m.length, 2);
-    // V = 2 × log₂(2) = 2.0
-    assert!((m.volume - 2.0).abs() < 0.001);
 }

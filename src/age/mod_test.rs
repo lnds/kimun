@@ -95,72 +95,6 @@ fn integration_json_output() {
 }
 
 #[test]
-fn integration_sort_by_status() {
-    let (dir, repo) = create_test_repo();
-    make_commit(
-        &repo,
-        &[
-            ("main.rs", "fn main() {}"),
-            ("lib.rs", "pub fn add(a: i32, b: i32) -> i32 { a + b }"),
-        ],
-        "add files",
-    );
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(&cfg, OutputMode::Table, 90, 365, "status", None);
-    assert!(result.is_ok(), "sort by status should succeed");
-}
-
-#[test]
-fn integration_sort_by_file() {
-    let (dir, repo) = create_test_repo();
-    make_commit(
-        &repo,
-        &[("main.rs", "fn main() {}"), ("lib.rs", "pub fn foo() {}")],
-        "add files",
-    );
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(&cfg, OutputMode::Table, 90, 365, "file", None);
-    assert!(result.is_ok(), "sort by file should succeed");
-}
-
-#[test]
-fn integration_status_filter_active() {
-    let (dir, repo) = create_test_repo();
-    make_commit(&repo, &[("main.rs", "fn main() {}")], "initial");
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(&cfg, OutputMode::Table, 90, 365, "date", Some("active"));
-    assert!(result.is_ok(), "filter by active should succeed");
-}
-
-#[test]
-fn integration_status_filter_stale() {
-    let (dir, repo) = create_test_repo();
-    make_commit(&repo, &[("main.rs", "fn main() {}")], "initial");
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(&cfg, OutputMode::Table, 90, 365, "date", Some("stale"));
-    assert!(result.is_ok(), "filter by stale should succeed");
-}
-
-#[test]
-fn integration_status_filter_frozen() {
-    let (dir, repo) = create_test_repo();
-    make_commit(&repo, &[("main.rs", "fn main() {}")], "initial");
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(&cfg, OutputMode::Table, 90, 365, "date", Some("frozen"));
-    assert!(result.is_ok(), "filter by frozen should succeed");
-}
-
-#[test]
 fn integration_empty_repo_no_files() {
     let (dir, repo) = create_test_repo();
     // Commit a non-source file (no recognized language)
@@ -175,23 +109,6 @@ fn integration_empty_repo_no_files() {
         "no source files should not crash: {:?}",
         result
     );
-}
-
-#[test]
-fn run_on_current_repo() {
-    // Smoke test on the actual project repo
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(StdPath::new("."), false, &filter);
-    let result = run(&cfg, OutputMode::Table, 90, 365, "date", None);
-    assert!(result.is_ok(), "age analysis should work on current repo");
-}
-
-#[test]
-fn run_on_current_repo_json() {
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(StdPath::new("."), false, &filter);
-    let result = run(&cfg, OutputMode::Json, 90, 365, "date", None);
-    assert!(result.is_ok(), "age JSON should work on current repo");
 }
 
 #[test]

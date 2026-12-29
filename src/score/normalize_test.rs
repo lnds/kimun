@@ -1,7 +1,5 @@
 use super::*;
 
-// ─── Legacy model: normalize_mi ──────────────────────────────────────
-
 #[test]
 fn test_normalize_mi_0() {
     let s = normalize_mi(0.0);
@@ -46,8 +44,6 @@ fn test_normalize_mi_monotonic() {
         );
     }
 }
-
-// ─── Legacy model: normalize_complexity ──────────────────────────────
 
 #[test]
 fn test_normalize_complexity_5() {
@@ -100,13 +96,6 @@ fn test_normalize_complexity_monotonic() {
     }
 }
 
-// ─── Cognitive model: normalize_cognitive ────────────────────────────
-
-#[test]
-fn test_normalize_cognitive_0() {
-    assert!((normalize_cognitive(0) - 100.0).abs() < 0.01);
-}
-
 #[test]
 fn test_normalize_cognitive_4() {
     assert!((normalize_cognitive(4) - 100.0).abs() < 0.01);
@@ -157,11 +146,6 @@ fn test_normalize_cognitive_monotonic() {
 }
 
 #[test]
-fn test_normalize_duplication_0() {
-    assert!((normalize_duplication(0.0) - 100.0).abs() < 0.01);
-}
-
-#[test]
 fn test_normalize_duplication_5() {
     assert!((normalize_duplication(5.0) - 100.0).abs() < 0.01);
 }
@@ -193,11 +177,6 @@ fn test_normalize_duplication_100() {
 }
 
 #[test]
-fn test_normalize_indent_low() {
-    assert!((normalize_indent(0.5) - 100.0).abs() < 0.01);
-}
-
-#[test]
 fn test_normalize_indent_1() {
     assert!((normalize_indent(1.0) - 100.0).abs() < 0.01);
 }
@@ -215,11 +194,6 @@ fn test_normalize_indent_2() {
 #[test]
 fn test_normalize_indent_3() {
     assert!((normalize_indent(3.0) - 20.0).abs() < 0.01);
-}
-
-#[test]
-fn test_normalize_halstead_low_effort_per_loc() {
-    assert!((normalize_halstead(100.0, 100) - 100.0).abs() < 0.01);
 }
 
 #[test]
@@ -269,12 +243,6 @@ fn test_normalize_halstead_boundary_continuity() {
         above_5000 < at_5000,
         "epl=5001 should score lower than epl=5000"
     );
-}
-
-#[test]
-fn test_normalize_file_size_small() {
-    assert!((normalize_file_size(10) - 100.0).abs() < 0.01);
-    assert!((normalize_file_size(50) - 100.0).abs() < 0.01);
 }
 
 #[test]

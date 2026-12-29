@@ -37,7 +37,6 @@ pub fn validate_hashes(
             continue;
         }
 
-        // Post-hash verification: confirm windows have identical text content
         let first = &locations[0];
         let first_window: Vec<&str> = files[first.0].lines[first.1..first.1 + min_lines]
             .iter()

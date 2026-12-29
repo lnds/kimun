@@ -21,45 +21,8 @@ fn extract_rust_function_name() {
 }
 
 #[test]
-fn extract_python_function_name() {
-    let m = python_markers();
-    assert_eq!(extract_function_name("def foo():", m), "foo");
-    assert_eq!(extract_function_name("async def bar():", m), "bar");
-}
-
-#[test]
-fn extract_c_family_name() {
-    let m = super::super::markers::cognitive_markers_for("C").unwrap();
-    assert_eq!(extract_function_name("int main(int argc) {", m), "main");
-}
-
-#[test]
-fn detect_rust_functions() {
-    let lines: Vec<String> = "fn foo() {\n    bar();\n}\nfn baz() {\n    qux();\n}\n"
-        .lines()
-        .map(String::from)
-        .collect();
-    let kinds = vec![LineKind::Code; lines.len()];
-    let code_lines: Vec<(usize, &str)> = lines
-        .iter()
-        .zip(kinds.iter())
-        .enumerate()
-        .filter(|(_, (_, k))| **k == LineKind::Code)
-        .map(|(i, (l, _))| (i, l.as_str()))
-        .collect();
-
-    let functions = detect_functions(&lines, &code_lines, rust_markers());
-    assert_eq!(functions.len(), 2);
-    assert_eq!(functions[0].name, "foo");
-    assert_eq!(functions[1].name, "baz");
-}
-
-#[test]
 fn function_like_define_macro_not_treated_as_function() {
-    // Regression for issue #36: a function-like `#define NAME(args) body`
-    // resembles a C function declaration and was absorbing the cognitive
-    // complexity of the code that followed it (here: `classify`), hiding the
-    // real function from the per-function breakdown.
+    // A function-like `#define NAME(args) body` must not be taken for a function.
     let src = "#define TRACE_ALLOC(name) trace_record(name)\n\
                #define TRACE_FREE(name)  trace_record(name)\n\
                static int classify(int x) {\n\

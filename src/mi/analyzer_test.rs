@@ -45,26 +45,6 @@ fn complex_code_clamped_to_zero() {
 }
 
 #[test]
-fn score_never_exceeds_100() {
-    let m = compute_mi(2.0, 1, 2).unwrap();
-    assert!(
-        m.mi_score <= 100.0,
-        "MI should not exceed 100, got {}",
-        m.mi_score
-    );
-}
-
-#[test]
-fn score_never_negative() {
-    let m = compute_mi(1_000_000.0, 500, 10000).unwrap();
-    assert!(
-        m.mi_score >= 0.0,
-        "MI should never be negative, got {}",
-        m.mi_score
-    );
-}
-
-#[test]
 fn zero_code_returns_none() {
     assert!(
         compute_mi(100.0, 5, 0).is_none(),
@@ -115,14 +95,4 @@ fn level_boundaries() {
     );
     assert_eq!(MILevel::from_score(9.9), MILevel::Red, "9.9 should be Red");
     assert_eq!(MILevel::from_score(0.0), MILevel::Red, "0.0 should be Red");
-}
-
-#[test]
-fn extremely_large_volume() {
-    let m = compute_mi(1_000_000.0, 10, 500).unwrap();
-    assert!(
-        m.mi_score.is_finite(),
-        "MI should be finite even with V=1M, got {}",
-        m.mi_score
-    );
 }

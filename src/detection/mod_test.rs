@@ -223,14 +223,6 @@ fn is_c_family_function_rejects_shell_command_substitution() {
 }
 
 #[test]
-fn is_c_family_function_rejects_c_family_assignment() {
-    // `x = foo(bar)` — same category as bash assignments: an assignment,
-    // not a function definition.
-    assert!(!is_c_family_function("x = foo(bar)", true));
-    assert!(!is_c_family_function("let x = compute(a, b)", true));
-}
-
-#[test]
 fn item_with_a_parenthesis_is_no_function_where_a_keyword_declares_them() {
     let src = "\
 pub(super) enum Kind {

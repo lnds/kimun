@@ -43,7 +43,6 @@ pub fn is_manifest(path: &Path) -> bool {
 pub struct Modules {
     /// The aliases of `tsconfig.json` and `jsconfig.json`, by directory.
     pub configs: Vec<Config>,
-    /// The packages of the repository.
     pub packages: Vec<Package>,
 }
 
@@ -123,8 +122,7 @@ pub fn configs<'t>(files: impl IntoIterator<Item = (&'t Path, &'t str)>) -> Vec<
         .collect()
 }
 
-/// The config of a directory, from its config files: `tsconfig.json` and
-/// `jsconfig.json` first, each pattern from the first that declares it.
+/// The config of a directory, from its config files.
 /// None when they declare no aliases.
 fn merged(dir: PathBuf, mut paths: Vec<&Path>, raws: &BTreeMap<PathBuf, Raw>) -> Option<Config> {
     paths.sort_by_key(|p| !is_main(p));

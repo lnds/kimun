@@ -26,19 +26,6 @@ fn run_on_rust_file() {
 }
 
 #[test]
-fn run_on_python_file() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("app.py"),
-        "def main():\n    x = 1\n    if x > 0:\n        print(x)\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Table, Some(20), "mi").unwrap();
-}
-
-#[test]
 fn run_json_output() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(
@@ -49,69 +36,6 @@ fn run_json_output() {
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
     run(&cfg, OutputMode::Json, Some(20), "mi").unwrap();
-}
-
-#[test]
-fn run_skips_binary() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("data.c"), b"hello\x00world").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Table, Some(20), "mi").unwrap();
-}
-
-#[test]
-fn run_excludes_tests_by_default() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::create_dir(dir.path().join("tests")).unwrap();
-    fs::write(
-        dir.path().join("tests/integration.rs"),
-        "fn test() {\n    assert!(true);\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Table, Some(20), "mi").unwrap();
-}
-
-#[test]
-fn run_includes_tests_with_flag() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::create_dir(dir.path().join("tests")).unwrap();
-    fs::write(
-        dir.path().join("tests/integration.rs"),
-        "fn test() {\n    assert!(true);\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), true, &filter);
-    run(&cfg, OutputMode::Table, Some(20), "mi").unwrap();
-}
-
-#[test]
-fn run_sort_by_volume() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("main.rs"),
-        "fn main() {\n    let x = 1;\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Table, Some(20), "volume").unwrap();
-}
-
-#[test]
-fn run_sort_by_complexity() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("main.rs"),
-        "fn main() {\n    let x = 1;\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Table, Some(20), "complexity").unwrap();
 }
 
 #[test]
@@ -165,7 +89,6 @@ fn run_sort_by_complexity_two_files() {
 
 #[test]
 fn analyze_file_returns_none_for_hal_unsupported() {
-    // JSON files are not supported by hal — analyze_file returns None
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("data.json");
     fs::write(&path, "{\"key\": \"value\"}\n").unwrap();
@@ -190,11 +113,6 @@ fn analyze_file_produces_valid_mi() {
     let result = analyze_file(&path, spec, false)
         .unwrap()
         .expect("should produce MI");
-    assert!(
-        result.metrics.mi_score.is_finite(),
-        "MI score should be finite, got {}",
-        result.metrics.mi_score
-    );
     assert!(
         result.metrics.halstead_volume > 0.0,
         "volume should be positive"

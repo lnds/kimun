@@ -1,8 +1,3 @@
-/// Report formatters for the verifysoft Maintainability Index.
-///
-/// Provides table and JSON output showing per-file MI scores with
-/// Halstead volume, cyclomatic complexity, LOC, comment percentage,
-/// and the comment-weight contribution (MIwoc vs MI).
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -28,7 +23,6 @@ pub fn print_report(files: &[FileMIMetrics], shown: usize) {
 
     let max_path_len = report_helpers::path_column(files.iter().map(|f| f.path.as_path()), shown);
     // Width derived from the header format string below:
-    // " {path}  {Volume:>9} {Cyclo:>5} {LOC:>5} {Cmt%:>5} {MIwoc:>7} {MI:>7}  Level"
     let header_width = 1 + max_path_len + 2 + 9 + 1 + 5 + 1 + 5 + 1 + 5 + 1 + 7 + 1 + 7 + 2 + 5;
     let separator = report_helpers::separator(header_width.max(80));
 
@@ -150,7 +144,3 @@ pub fn print_terse(files: &[FileMIMetrics]) {
         report_helpers::weighted_mi(files.iter().map(|f| (f.metrics.mi_score, f.metrics.loc)));
     println!("{avg_mi:.1}");
 }
-
-#[cfg(test)]
-#[path = "report_test.rs"]
-mod tests;

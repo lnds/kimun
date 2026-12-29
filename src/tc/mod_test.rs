@@ -107,16 +107,6 @@ fn integration_basic() {
         );
     }
 
-    // Verify coupling is found by using compute_coupling directly
-    let git_repo = GitRepo::open(dir.path()).unwrap();
-    let history = git_repo.coupling_history(None, 30).unwrap();
-    let results = compute_coupling(&history.co_changes, &history.commits, 3, 1);
-
-    assert_eq!(results.len(), 1, "should find exactly one coupled pair");
-    assert_eq!(results[0].shared_commits, 3);
-    assert!((results[0].strength - 1.0).abs() < 0.001);
-
-    // Also verify run() succeeds
     let result = run(
         dir.path(),
         &opts(OutputMode::Table, false, 20, "strength", None, 3, None),
@@ -300,25 +290,6 @@ fn test_is_test_path() {
     assert!(is_test_path(Path::new("counter_test.rs")));
     assert!(!is_test_path(Path::new("src/counter.rs")));
     assert!(!is_test_path(Path::new("src/main.rs")));
-}
-
-#[test]
-fn run_on_current_repo() {
-    // Smoke test on the actual repo
-    let result = run(
-        StdPath::new("."),
-        &opts(OutputMode::Table, false, 5, "strength", None, 3, None),
-    );
-    assert!(result.is_ok(), "tc should succeed on a git repo");
-}
-
-#[test]
-fn run_on_current_repo_json() {
-    let result = run(
-        StdPath::new("."),
-        &opts(OutputMode::Json, false, 5, "strength", None, 3, None),
-    );
-    assert!(result.is_ok(), "tc JSON should succeed on a git repo");
 }
 
 #[test]

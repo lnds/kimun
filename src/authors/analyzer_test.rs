@@ -95,12 +95,6 @@ fn sorted_by_lines_descending() {
 }
 
 #[test]
-fn empty_input_returns_empty() {
-    let result = compute_authors(&[]);
-    assert!(result.is_empty());
-}
-
-#[test]
 fn last_active_is_the_last_commit() {
     let blames = [BlameInfo {
         author: "Ana".to_string(),

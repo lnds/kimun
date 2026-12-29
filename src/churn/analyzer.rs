@@ -1,8 +1,7 @@
 /// Churn analyzer — pure change-frequency data per source file.
 ///
-/// A file's churn rate measures how fast it evolves: commits divided by the
-/// number of months it has been active (first commit → last commit, minimum
-/// one month). High-churn files are "moving targets" — hard to reason about,
+/// A file's churn rate measures how fast it evolves (see [`classify`]).
+/// High-churn files are "moving targets" — hard to reason about,
 /// easy to break, and worth monitoring even when their complexity is low.
 use std::path::PathBuf;
 
@@ -27,7 +26,6 @@ impl ChurnLevel {
     }
 }
 
-/// Churn data for a single source file.
 pub struct FileChurn {
     /// Repository-relative file path.
     pub path: PathBuf,

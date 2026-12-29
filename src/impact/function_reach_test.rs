@@ -64,18 +64,12 @@ fn reached(radius: &Structural) -> Vec<Vec<String>> {
 fn the_radius_goes_on_only_through_the_functions_that_reach_the_change() {
     let radius = radius(None);
     // C calls only `B.b2`, which does not reach `A.a`.
+    // `E` imports `B` without `only:`; `G` calls `b1` in its module body.
     assert_eq!(
         reached(&radius),
         vec![vec!["b.ex"], vec!["d.ex", "e.ex", "g.ex"], vec!["f.ex"]]
     );
     assert_eq!(radius.cut_at, None);
-}
-
-#[test]
-fn a_whole_import_and_a_call_outside_functions_count_the_whole_file() {
-    let names = reached(&radius(None));
-    // `E` imports `B` without `only:`; `G` calls `b1` in its module body.
-    assert!(names[1].contains(&"e.ex".to_string()) && names[1].contains(&"g.ex".to_string()));
 }
 
 #[test]

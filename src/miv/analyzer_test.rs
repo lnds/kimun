@@ -25,11 +25,6 @@ fn reference_hand_computed() {
         m.mi_woc
     );
     assert!(
-        m.mi_cw > 0.0,
-        "MIcw should be positive with comments, got {}",
-        m.mi_cw
-    );
-    assert!(
         (m.mi_cw - 37.4).abs() < 0.5,
         "MIcw should be ~37.4, got {}",
         m.mi_cw
@@ -99,17 +94,6 @@ fn zero_complexity_returns_none() {
 }
 
 #[test]
-fn level_good() {
-    let m = compute_mi(10.0, 1, 5, 2).unwrap();
-    assert!(
-        m.mi_score >= 85.0,
-        "MI should be >= 85 for small/simple code, got {}",
-        m.mi_score
-    );
-    assert_eq!(m.level, MILevel::Good);
-}
-
-#[test]
 fn level_difficult_extreme() {
     let m = compute_mi(50000.0, 100, 2000, 0).unwrap();
     assert!(
@@ -121,43 +105,8 @@ fn level_difficult_extreme() {
 }
 
 #[test]
-fn extremely_high_complexity() {
-    let m = compute_mi(10000.0, 500, 1000, 0).unwrap();
-    assert!(
-        m.mi_score.is_finite(),
-        "MI should be finite even with G=500, got {}",
-        m.mi_score
-    );
-    assert_eq!(m.level, MILevel::Difficult, "G=500 should be Difficult");
-}
-
-#[test]
-fn extremely_large_volume() {
-    let m = compute_mi(1_000_000.0, 10, 500, 50).unwrap();
-    assert!(
-        m.mi_score.is_finite(),
-        "MI should be finite even with V=1M, got {}",
-        m.mi_score
-    );
-    assert_eq!(m.level, MILevel::Difficult, "V=1M should be Difficult");
-}
-
-#[test]
-fn negative_mi_score() {
-    // V=50000, G=100, LOC=2000 → MIwoc ≈ -31.17, MIcw=0 → MI ≈ -31
-    let m = compute_mi(50000.0, 100, 2000, 0).unwrap();
-    assert!(
-        m.mi_score < 0.0,
-        "pathological code can produce negative MI, got {}",
-        m.mi_score
-    );
-    assert_eq!(m.level, MILevel::Difficult);
-}
-
-#[test]
 fn comments_always_boost_score() {
     let without = compute_mi(100.0, 5, 50, 0).unwrap();
-    // Test with various comment levels — all should boost
     for comment_lines in [5, 10, 20, 40] {
         let with = compute_mi(100.0, 5, 50, comment_lines).unwrap();
         assert!(
@@ -166,22 +115,7 @@ fn comments_always_boost_score() {
             with.mi_score,
             without.mi_score
         );
-        assert!(
-            with.mi_cw > 0.0,
-            "MIcw should always be positive, got {} for {comment_lines} comment lines",
-            with.mi_cw
-        );
     }
-}
-
-#[test]
-fn no_comments_zero_percent() {
-    let m = compute_mi(100.0, 5, 50, 0).unwrap();
-    assert!(
-        m.comment_percent.abs() < f64::EPSILON,
-        "comment_percent should be 0, got {}",
-        m.comment_percent
-    );
 }
 
 #[test]

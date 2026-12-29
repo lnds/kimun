@@ -67,7 +67,6 @@ fn a_load_is_the_instructions_from_the_root_down() {
 
 #[test]
 fn an_override_wins_and_the_budget_cuts_the_guide_below() {
-    // The example of issue 339.
     let guides = [
         guide("AGENTS.md", "root\n"),
         guide("AGENTS.override.md", "root local guide\n"),

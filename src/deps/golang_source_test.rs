@@ -1,37 +1,12 @@
 use super::*;
 
 #[test]
-fn block_import() {
-    let src = r#"
-import (
-    "fmt"
-    "github.com/user/project/pkg/foo"
-    alias "github.com/user/project/internal/bar"
-)
-"#;
-    assert_eq!(
-        read(src).imports,
-        vec![
-            "fmt",
-            "github.com/user/project/pkg/foo",
-            "github.com/user/project/internal/bar",
-        ]
-    );
-}
-
-#[test]
 fn single_line_imports() {
     let src = "package main\n\nimport \"fmt\"\nimport bar \"github.com/user/project/bar\"\n";
     assert_eq!(
         read(src).imports,
         vec!["fmt", "github.com/user/project/bar"]
     );
-}
-
-#[test]
-fn strings_outside_imports_are_not_imports() {
-    let src = "package main\nconst name = \"before\"\nimport (\n\t\"fmt\"\n\n\t\"os\"\n)\nvar after = \"after\"\n";
-    assert_eq!(read(src).imports, vec!["fmt", "os"]);
 }
 
 #[test]

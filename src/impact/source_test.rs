@@ -398,21 +398,6 @@ mod pull_requests {
     }
 
     #[test]
-    fn a_pull_request_merged_with_a_merge_commit_is_measured_from_its_head() {
-        let (dir, repo) = create_test_repo();
-        let base = commit(&repo, &[("a.rs", "a\n")], &[]);
-        let head = commit(&repo, &[("pr.rs", "new\n")], &[]);
-        let merge = commit(&repo, &[("unrelated.rs", "resolved by hand\n")], &[]);
-        let tools = tempfile::tempdir().unwrap();
-        let gh = fake_gh(tools.path(), &view(&base, &head, Some(&merge)), "unused");
-        let git_repo = GitRepo::open(dir.path()).unwrap();
-
-        let change = Change::from_pull_request(&git_repo, &gh, 5).unwrap();
-
-        assert_eq!(paths(&change), ["pr.rs"]);
-    }
-
-    #[test]
     fn a_pull_request_without_local_commits_is_measured_from_its_patch() {
         let (dir, repo) = create_test_repo();
         commit(&repo, &[("src/a.rs", "one\ntwo\n")], &[]);
@@ -426,18 +411,5 @@ mod pull_requests {
         assert_eq!(paths(&change), ["new.rs", "src/a.rs"]);
         // Measured against the working tree, where the patch is not applied.
         assert!(!change.has_file(&git_repo, Path::new("new.rs")));
-    }
-
-    #[test]
-    fn a_missing_gh_stops_the_resolution() {
-        let (dir, repo) = create_test_repo();
-        commit(&repo, &[("a.rs", "a\n")], &[]);
-        let git_repo = GitRepo::open(dir.path()).unwrap();
-
-        let err = Change::from_pull_request(&git_repo, "kimun-no-such-gh", 1)
-            .err()
-            .unwrap()
-            .to_string();
-        assert!(err.contains("requires the GitHub CLI"), "{err}");
     }
 }

@@ -95,51 +95,10 @@ fn assessment_labels() {
 }
 
 #[test]
-fn print_summary_does_not_panic() {
-    print_summary(&sample_metrics(), &sample_groups());
-}
-
-#[test]
-fn print_summary_zero_metrics() {
-    let m = DuplicationMetrics {
-        total_code_lines: 0,
-        duplicated_lines: 0,
-        duplicate_groups: 0,
-        files_with_duplicates: 0,
-        largest_block: 0,
-    };
-    print_summary(&m, &[]);
-}
-
-#[test]
 fn print_detailed_does_not_panic() {
     let groups = sample_groups();
     let limit = display_limit(groups.len(), false);
     print_detailed(&sample_metrics(), &groups[..limit], groups.len());
-}
-
-#[test]
-fn print_detailed_show_all() {
-    let groups = sample_groups();
-    let limit = display_limit(groups.len(), true);
-    print_detailed(&sample_metrics(), &groups[..limit], groups.len());
-}
-
-#[test]
-fn print_detailed_empty_groups() {
-    let m = DuplicationMetrics {
-        total_code_lines: 100,
-        duplicated_lines: 0,
-        duplicate_groups: 0,
-        files_with_duplicates: 0,
-        largest_block: 0,
-    };
-    print_detailed(&m, &[], 0);
-}
-
-#[test]
-fn print_json_with_groups() {
-    print_json(&sample_metrics(), &sample_groups()).unwrap();
 }
 
 #[test]
@@ -181,22 +140,4 @@ fn format_json_empty_groups() {
     assert_eq!(parsed["metrics"]["duplicated_lines"], 0);
     assert_eq!(parsed["metrics"]["assessment"], "Excellent");
     assert_eq!(parsed["groups"].as_array().unwrap().len(), 0);
-}
-
-#[test]
-fn format_json_respects_group_slice() {
-    let groups = sample_groups();
-    // Pass only first group
-    let json_str = format_json(&sample_metrics(), &groups[..1]).unwrap();
-    let parsed: serde_json::Value = serde_json::from_str(&json_str).unwrap();
-    assert_eq!(parsed["groups"].as_array().unwrap().len(), 1);
-}
-
-#[test]
-fn print_detailed_shows_truncation_message() {
-    // Pass 1 group but report total_groups=2 to trigger the "Showing top N of M" message
-    let groups = sample_groups();
-    let total_groups = groups.len(); // 2
-    // Show only 1 of 2 groups
-    print_detailed(&sample_metrics(), &groups[..1], total_groups);
 }

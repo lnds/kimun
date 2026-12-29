@@ -119,8 +119,7 @@ pub(super) fn analyze(cfg: &WalkConfig<'_>) -> DepResult {
             .partition(|(_, language)| is_supported(language) || chosen(language));
     let unsupported = count_unsupported(&skipped);
 
-    // Build a set of known project-relative paths for fast lookup during resolution.
-    // Skipped files stay in it: resolvers look for manifests such as `kai.toml`.
+    // Skipped files stay among the known paths: resolvers look for manifests such as `kai.toml`.
     let file_set: HashSet<PathBuf> = all_files
         .iter()
         .chain(&skipped)
@@ -229,7 +228,6 @@ pub fn run(
     }
 }
 
-/// Run dependency graph analysis: walk files, extract imports, build graph, output.
 fn run_table(
     cfg: &WalkConfig<'_>,
     output: crate::options::OutputMode,

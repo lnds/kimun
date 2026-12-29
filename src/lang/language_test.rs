@@ -8,21 +8,9 @@ fn detect_by_extension_rs() {
 }
 
 #[test]
-fn detect_by_extension_py() {
-    let spec = detect(Path::new("script.py")).unwrap();
-    assert_eq!(spec.name, "Python");
-}
-
-#[test]
 fn detect_by_filename_makefile() {
     let spec = detect(Path::new("Makefile")).unwrap();
     assert_eq!(spec.name, "Makefile");
-}
-
-#[test]
-fn detect_by_filename_dockerfile() {
-    let spec = detect(Path::new("Dockerfile")).unwrap();
-    assert_eq!(spec.name, "Dockerfile");
 }
 
 #[test]
@@ -77,45 +65,10 @@ fn shebang_unknown_interpreter() {
 }
 
 #[test]
-fn languages_not_empty() {
-    assert!(!languages().is_empty());
-}
-
-#[test]
 fn all_languages_have_names() {
     for spec in languages() {
         assert!(!spec.name.is_empty());
     }
-}
-
-#[test]
-fn detect_heex() {
-    let spec = detect(Path::new("component.heex")).unwrap();
-    assert_eq!(spec.name, "HTML EEx");
-}
-
-#[test]
-fn detect_po() {
-    let spec = detect(Path::new("es.po")).unwrap();
-    assert_eq!(spec.name, "PO File");
-}
-
-#[test]
-fn detect_pot() {
-    let spec = detect(Path::new("default.pot")).unwrap();
-    assert_eq!(spec.name, "PO File");
-}
-
-#[test]
-fn detect_kaikai() {
-    let spec = detect(Path::new("main.kai")).unwrap();
-    assert_eq!(spec.name, "Kaikai");
-}
-
-#[test]
-fn react_components_are_detected() {
-    assert_eq!(detect(Path::new("App.jsx")).unwrap().name, "JSX");
-    assert_eq!(detect(Path::new("App.tsx")).unwrap().name, "TypeScript");
 }
 
 #[test]
@@ -130,6 +83,12 @@ fn new_languages_by_name_and_extension() {
     assert_eq!(name("src/builtin.jq"), Some("jq"));
     assert_eq!(name("include/a.hh"), Some("C++"));
     assert_eq!(name("notes.txt"), Some("Text"));
+    assert_eq!(name("component.heex"), Some("HTML EEx"));
+    assert_eq!(name("es.po"), Some("PO File"));
+    assert_eq!(name("default.pot"), Some("PO File"));
+    assert_eq!(name("main.kai"), Some("Kaikai"));
+    assert_eq!(name("App.jsx"), Some("JSX"));
+    assert_eq!(name("App.tsx"), Some("TypeScript"));
 }
 
 #[test]

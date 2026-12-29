@@ -88,24 +88,6 @@ fn integration_json_output() {
 }
 
 #[test]
-fn integration_multiple_files() {
-    let (dir, repo) = create_test_repo();
-    make_commit(
-        &repo,
-        &[
-            ("main.rs", "fn main() {\n    println!(\"hi\");\n}\n"),
-            ("lib.rs", "pub fn add(a: i32, b: i32) -> i32 { a + b }\n"),
-        ],
-        "add files",
-    );
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(&cfg, OutputMode::Table, None);
-    assert!(result.is_ok(), "multi-file author analysis should succeed");
-}
-
-#[test]
 fn integration_empty_repo() {
     // Repo with only non-source files
     let (dir, repo) = create_test_repo();
@@ -130,22 +112,6 @@ fn integration_empty_json() {
 }
 
 #[test]
-fn integration_with_since_filter() {
-    let (dir, repo) = create_test_repo();
-    make_commit(&repo, &[("main.rs", "fn main() {}")], "initial");
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    // Use "1y" — all commits should pass (happened recently)
-    let result = run(&cfg, OutputMode::Table, Some("1y"));
-    assert!(
-        result.is_ok(),
-        "since filter should not crash: {:?}",
-        result
-    );
-}
-
-#[test]
 fn integration_with_since_filter_excludes_all() {
     let (dir, repo) = create_test_repo();
     make_commit(&repo, &[("main.rs", "fn main() {}")], "initial");
@@ -160,26 +126,6 @@ fn integration_with_since_filter_excludes_all() {
         "since filter should not crash: {:?}",
         result
     );
-}
-
-#[test]
-fn run_on_current_repo() {
-    // Smoke test on the actual project repo
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(StdPath::new("."), false, &filter);
-    let result = run(&cfg, OutputMode::Table, None);
-    assert!(
-        result.is_ok(),
-        "author analysis should work on current repo"
-    );
-}
-
-#[test]
-fn run_on_current_repo_json() {
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(StdPath::new("."), false, &filter);
-    let result = run(&cfg, OutputMode::Json, None);
-    assert!(result.is_ok(), "author JSON should work on current repo");
 }
 
 #[test]

@@ -9,9 +9,6 @@
 //! Two scoring models are supported:
 //! - **Cognitive** (default, v0.14+): 5 dimensions with cognitive complexity.
 //! - **Legacy** (`--model legacy`, v0.13): 6 dimensions with MI + cyclomatic.
-//!
-//! The scoring pipeline: walk → per-file analysis → project-level
-//! duplication → normalize → LOC-weighted mean → grade assignment.
 
 /// Grading system: letter grades, dimension/file/project scores.
 pub(crate) mod analyzer;
@@ -190,7 +187,6 @@ pub fn run_diff(
     let at_ref = RefTree::write(&repo, cfg, git_ref)?;
     let (prefix, tmp_path) = (&at_ref.prefix, &at_ref.path);
 
-    // Score the current working tree, then the ref tree.
     let walked = WalkConfig {
         filter: &at_ref.filter,
         ..*cfg
@@ -218,7 +214,6 @@ pub fn run_diff(
         });
     }
 
-    // Always print first so CI logs show the full report before any gate error.
     match output {
         OutputMode::Json => diff_report::print_json(&score_diff)?,
         OutputMode::Short => diff_report::print_short(&score_diff),
@@ -229,7 +224,6 @@ pub fn run_diff(
         OutputMode::Table => diff_report::print_report(&score_diff),
     }
 
-    // Quality gates: evaluated after output so the log is always complete.
     if let Some(note) = skipped_gates(&score_diff, gate, &cfg.path.display().to_string()) {
         eprintln!("{note}");
     }

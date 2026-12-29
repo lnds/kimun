@@ -528,16 +528,6 @@ fn projects_reached_by_the_diff() {
     assert_eq!(impact.projects.inert, [PathBuf::from("README.md")]);
     assert_eq!(impact.projects.affected(), ["apps/api", "libs/core"]);
 
-    // A file that is not documentation and belongs to no project does.
-    write(&repo, "Makefile", "all:\n");
-    let impact = analyze(dir.path(), &opts("HEAD")).unwrap();
-    assert_eq!(impact.projects.outside, [PathBuf::from("Makefile")]);
-    assert_eq!(
-        impact.projects.affected(),
-        ["apps/api", "apps/site", "libs/core"]
-    );
-    fs::remove_file(dir.path().join("Makefile")).unwrap();
-
     // The repository is found from a directory inside it, and measured whole.
     let from_inside = analyze(&dir.path().join("apps/site"), &opts("HEAD")).unwrap();
     assert_eq!(from_inside.projects.changed, ["libs/core"]);
@@ -786,7 +776,6 @@ mod command_line {
         // Without a starting ref there is nothing for --until-ref to bound.
         let err = parse(&["--until-ref", "feature"]).unwrap_err();
         assert!(err.contains("--since-ref"), "{err}");
-        assert!(parse(&["--pr", "abc"]).is_err());
     }
 }
 

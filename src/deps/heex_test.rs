@@ -69,9 +69,3 @@ fn the_owner_is_beside_the_template_or_beside_its_directory() {
         ]
     );
 }
-
-#[test]
-fn a_local_component_is_a_local_call() {
-    let code = code("<.button phx-click=\"go\">Go</.button>");
-    assert_eq!(code.trim(), "button(");
-}

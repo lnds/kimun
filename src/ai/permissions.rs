@@ -32,7 +32,6 @@ pub fn install(project_root: &Path) -> Result<(), Box<dyn std::error::Error>> {
 
     let settings_path = claude_dir.join("settings.local.json");
 
-    // Parse existing settings or start fresh.
     let mut settings: serde_json::Value = if settings_path.exists() {
         let content = fs::read_to_string(&settings_path)?;
         serde_json::from_str(&content)?
@@ -40,7 +39,6 @@ pub fn install(project_root: &Path) -> Result<(), Box<dyn std::error::Error>> {
         serde_json::json!({})
     };
 
-    // Ensure permissions.allow array exists.
     let allow = settings
         .as_object_mut()
         .ok_or("settings.local.json is not a JSON object")?
@@ -67,7 +65,6 @@ pub fn install(project_root: &Path) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    // Write back with pretty formatting.
     let output = serde_json::to_string_pretty(&settings)?;
     fs::write(&settings_path, format!("{output}\n"))?;
 

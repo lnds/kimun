@@ -59,7 +59,6 @@ pub fn print_report(files: &[FileIndentMetrics]) {
     println!(" \"Your Code as a Crime Scene\", Ch.6). Thresholds are heuristic.");
 }
 
-/// JSON-serializable representation of a file's indentation metrics.
 #[derive(Serialize)]
 struct JsonFileEntry {
     path: String,
@@ -69,7 +68,6 @@ struct JsonFileEntry {
     complexity: ComplexityLevel,
 }
 
-/// Serialize indentation metrics as pretty-printed JSON to stdout.
 pub fn print_json(files: &[FileIndentMetrics]) -> Result<(), Box<dyn std::error::Error>> {
     let entries: Vec<JsonFileEntry> = files
         .iter()

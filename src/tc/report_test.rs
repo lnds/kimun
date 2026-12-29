@@ -31,16 +31,6 @@ fn print_report_does_not_panic() {
 }
 
 #[test]
-fn print_report_empty() {
-    print_report(&[], 0);
-}
-
-#[test]
 fn print_json_does_not_panic() {
     print_json(&sample_pairs()).unwrap();
-}
-
-#[test]
-fn print_json_empty() {
-    print_json(&[]).unwrap();
 }

@@ -37,17 +37,6 @@ fn test_score_to_grade_all_boundaries() {
 }
 
 #[test]
-fn graded_of_a_score_carries_its_grade() {
-    assert_eq!(
-        Graded::of(91.4),
-        Graded {
-            score: 91.4,
-            grade: Grade::A
-        }
-    );
-}
-
-#[test]
 fn nothing_to_grade_is_shown_as_a_dash() {
     assert_eq!(score_text(None, 1), "-");
     assert_eq!(grade_text(None), "-");
@@ -58,7 +47,6 @@ fn nothing_to_grade_is_shown_as_a_dash() {
 
 #[test]
 fn grade_numeric_rank_ordering() {
-    // A++ is the best (highest rank), F-- is the worst (lowest rank)
     assert!(Grade::APlusPlus.numeric_rank() > Grade::APlus.numeric_rank());
     assert!(Grade::APlus.numeric_rank() > Grade::A.numeric_rank());
     assert!(Grade::B.numeric_rank() > Grade::BMinus.numeric_rank());

@@ -28,7 +28,6 @@ impl MILevel {
         }
     }
 
-    /// Human-readable label for display in reports.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Good => "good",
@@ -67,9 +66,7 @@ pub struct MIMetrics {
 ///   MI    = MIwoc + MIcw
 ///
 /// `PerCM` is the comment percentage (0–100), converted to radians before
-/// use in the formula. This ensures `sin()` receives a small argument
-/// (0–1.55 rad) that is always in the positive range, so comments always
-/// boost the MI score.
+/// use in the formula, so comments always boost the MI score.
 ///
 /// Returns `None` if code_lines == 0, volume <= 0, or complexity == 0.
 pub fn compute_mi(
@@ -82,7 +79,6 @@ pub fn compute_mi(
         return None;
     }
 
-    // code_lines > 0 is guaranteed by the guard above
     let total_lines = code_lines + comment_lines;
     let comment_percent = comment_lines as f64 / total_lines as f64 * 100.0;
 

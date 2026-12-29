@@ -109,7 +109,6 @@ pub fn scan(text: &str, format: Format) -> Vec<Found> {
     dedup(found)
 }
 
-/// The smells of one line.
 fn of_line(line: &Line<'_>, format: Format, pull_request_target: bool) -> Vec<Told> {
     let code = line.code;
     let mut found: Vec<Told> = lines::assignments(code)
@@ -145,7 +144,6 @@ fn dedup(mut found: Vec<Found>) -> Vec<Found> {
     found
 }
 
-/// The smells of an assignment.
 fn assigned(key: &str, value: &Value<'_>, format: Format) -> Vec<Told> {
     let lower = key.to_ascii_lowercase();
     [

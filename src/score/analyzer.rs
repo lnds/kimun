@@ -1,8 +1,7 @@
 //! Grading system and data structures for the code health score.
 //!
 //! Defines the 16-level letter grade scale (A++ through F--) and the
-//! dimension/file/project score types. Grade thresholds follow a 3-point
-//! spacing pattern: A++ ≥97, A+ ≥93, A ≥90, ..., F-- <40.
+//! dimension/file/project score types.
 
 use std::fmt;
 use std::path::PathBuf;
@@ -78,7 +77,6 @@ impl fmt::Display for Grade {
 
 impl Grade {
     /// Numeric rank where higher = better grade (A++ = 15, F-- = 0).
-    /// Used for gate comparisons: `after.numeric_rank() < before.numeric_rank()` means regression.
     pub fn numeric_rank(self) -> u8 {
         match self {
             Self::APlusPlus => 15,
@@ -127,7 +125,6 @@ impl Grade {
 }
 
 /// Map a numeric score (0–100) to a letter grade.
-/// Thresholds: A++ ≥97, A+ ≥93, A ≥90, A- ≥87, B+ ≥83, B ≥80, etc.
 pub fn score_to_grade(score: f64) -> Grade {
     if score >= 97.0 {
         Grade::APlusPlus

@@ -2,14 +2,12 @@ use super::*;
 
 #[test]
 fn indent_depth_spaces() {
-    // 4 spaces = 1 logical level, 8 spaces = 2 logical levels
     assert_eq!(indent_depth("    code", 4), 1);
     assert_eq!(indent_depth("        code", 4), 2);
 }
 
 #[test]
 fn indent_depth_tabs() {
-    // 1 tab = 1 logical level, 2 tabs = 2 logical levels
     assert_eq!(indent_depth("\tcode", 4), 1);
     assert_eq!(indent_depth("\t\tcode", 4), 2);
 }
@@ -26,15 +24,8 @@ fn indent_depth_no_indent() {
 }
 
 #[test]
-fn indent_depth_empty_line() {
-    assert_eq!(indent_depth("", 4), 0);
-}
-
-#[test]
 fn indent_depth_partial_indent() {
-    // 2 spaces = 0 logical levels (less than one tab_width)
     assert_eq!(indent_depth("  code", 4), 0);
-    // 6 spaces = 1 logical level
     assert_eq!(indent_depth("      code", 4), 1);
 }
 
@@ -79,12 +70,6 @@ fn analyze_filters_non_code() {
 }
 
 #[test]
-fn analyze_empty_returns_none() {
-    let m = analyze(&[], &[], 4);
-    assert!(m.is_none());
-}
-
-#[test]
 fn analyze_all_comments_returns_none() {
     let lines = vec!["// comment".to_string()];
     let kinds = vec![LineKind::Comment];
@@ -114,11 +99,6 @@ fn stddev_calculation() {
 #[test]
 fn stddev_single_value_is_zero() {
     assert_eq!(calculate_stddev(&[5]), 0.0);
-}
-
-#[test]
-fn stddev_empty_is_zero() {
-    assert_eq!(calculate_stddev(&[]), 0.0);
 }
 
 #[test]

@@ -3,140 +3,17 @@ use crate::options::OutputMode;
 use crate::walk::{ExcludeFilter, WalkConfig};
 use std::fs;
 
-// ── run ──────────────────────────────────────────────────────────────────────
-
-#[test]
-fn run_on_empty_dir() {
-    let dir = tempfile::tempdir().unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run_table(&cfg, OutputMode::Table, false, "default", Some(20)).unwrap();
-}
-
-#[test]
-fn run_on_empty_dir_json() {
-    let dir = tempfile::tempdir().unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run_table(&cfg, OutputMode::Json, false, "default", Some(20)).unwrap();
-}
-
-#[test]
-fn run_on_rust_files_no_deps() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("main.rs"), "fn main() {}\n").unwrap();
-    fs::write(dir.path().join("lib.rs"), "pub fn helper() {}\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run_table(&cfg, OutputMode::Table, false, "default", Some(20)).unwrap();
-}
-
 #[test]
 fn run_on_rust_with_mod_declaration() {
     let dir = tempfile::tempdir().unwrap();
-    // lib.rs declares mod foo
     fs::write(dir.path().join("lib.rs"), "mod foo;\n\npub fn bar() {}\n").unwrap();
-    // foo.rs exists
     fs::write(dir.path().join("foo.rs"), "pub fn foo_fn() {}\n").unwrap();
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run_table(&cfg, OutputMode::Table, false, "default", Some(20)).unwrap();
+    for mode in [OutputMode::Table, OutputMode::Json] {
+        run_table(&cfg, mode, false, "default", Some(20)).unwrap();
+    }
 }
-
-#[test]
-fn run_sort_by_fan_in() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("main.rs"), "fn main() {}\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run_table(&cfg, OutputMode::Table, false, "fan-in", Some(20)).unwrap();
-}
-
-#[test]
-fn run_sort_by_fan_out() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("main.rs"), "fn main() {}\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run_table(&cfg, OutputMode::Table, false, "fan-out", Some(20)).unwrap();
-}
-
-#[test]
-fn run_cycles_only_filter() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("main.rs"), "fn main() {}\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run_table(&cfg, OutputMode::Table, true, "default", Some(20)).unwrap();
-}
-
-#[test]
-fn run_cycles_only_json() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("main.rs"), "fn main() {}\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run_table(&cfg, OutputMode::Json, true, "default", Some(20)).unwrap();
-}
-
-#[test]
-fn run_with_go_module() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("go.mod"),
-        "module github.com/example/project\n\ngo 1.21\n",
-    )
-    .unwrap();
-    fs::write(
-        dir.path().join("main.go"),
-        "package main\n\nfunc main() {}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run_table(&cfg, OutputMode::Table, false, "default", Some(20)).unwrap();
-}
-
-#[test]
-fn run_unreadable_file_gracefully_handled() {
-    // Write a file with null bytes so read_to_string fails
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("binary.rs"), b"fn main() \x00{}").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    // Should not panic — errors are handled gracefully
-    run_table(&cfg, OutputMode::Table, false, "default", Some(20)).unwrap();
-}
-
-#[test]
-fn run_json_with_mod_deps() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("lib.rs"), "mod foo;\n").unwrap();
-    fs::write(dir.path().join("foo.rs"), "pub fn f() {}\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run_table(&cfg, OutputMode::Json, false, "default", Some(20)).unwrap();
-}
-
-#[test]
-fn run_short_format() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("main.rs"), "fn main() {}\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run_table(&cfg, OutputMode::Short, false, "default", Some(20)).unwrap();
-}
-
-#[test]
-fn run_terse_format() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("main.rs"), "fn main() {}\n").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run_table(&cfg, OutputMode::Terse, false, "default", Some(20)).unwrap();
-}
-
-// ── Kaikai ───────────────────────────────────────────────────────────────────
 
 fn write(root: &std::path::Path, rel: &str, content: &str) {
     let path = root.join(rel);
@@ -243,8 +120,6 @@ fn kaikai_files_of_a_package_have_only_the_edges_of_their_imports() {
     assert_eq!(metrics(&result, "lib/three.kai"), (0, 0, false));
 }
 
-// ── unsupported languages ────────────────────────────────────────────────────
-
 #[test]
 fn unsupported_languages_are_left_out_of_the_graph() {
     let dir = tempfile::tempdir().unwrap();
@@ -280,12 +155,15 @@ fn run_on_unsupported_languages_only() {
     write(dir.path(), "build.sh", "echo hi\n");
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
-    for mode in [OutputMode::Table, OutputMode::Json, OutputMode::Short] {
+    for mode in [
+        OutputMode::Table,
+        OutputMode::Json,
+        OutputMode::Short,
+        OutputMode::Terse,
+    ] {
         run_table(&cfg, mode, false, "default", Some(20)).unwrap();
     }
 }
-
-// ── sorting and selection ────────────────────────────────────────────────────
 
 fn entry(path: &str, fan_in: usize, fan_out: usize, in_cycle: bool) -> DepEntry {
     DepEntry {
@@ -460,8 +338,6 @@ fn typescript_aliases_and_workspace_packages_add_edges() {
         (1, 0, false)
     );
 }
-
-// ── imports that do not load, and those that name no file ─────────────────────
 
 fn analyze_files(files: &[(&str, &str)]) -> DepResult {
     let dir = tempfile::tempdir().unwrap();

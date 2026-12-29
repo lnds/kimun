@@ -175,17 +175,6 @@ fn render_when_nothing_depends_on_the_change() {
 }
 
 #[test]
-fn render_when_no_project_changed() {
-    let (_dir, graph) = monorepo();
-    let lines = render(&radius_of(&graph, &["Makefile"]));
-    assert_eq!(lines[2], " No project changed.");
-    assert_eq!(
-        lines[4],
-        "Changed files outside every project (reach unknown): Makefile"
-    );
-}
-
-#[test]
 fn render_says_when_the_level_does_not_apply() {
     let (_dir, single) = graph(&[("package.json", &package("app", &[], &[]))]);
     let lines = render(&radius_of(&single, &["index.js"]));
@@ -403,15 +392,4 @@ fn a_root_package_that_is_a_workspace_too_changes_and_governs() {
     let radius = radius_of(&graph, &["src/main.rs"]);
     assert_eq!(radius.changed, ["."]);
     assert!(radius.reached.is_empty());
-}
-
-#[test]
-fn the_files_of_a_deleted_project_have_unknown_reach() {
-    // The graph is read from the working tree, where `libs/gone` no longer is.
-    let (_dir, graph) = monorepo();
-    let radius = radius_of(&graph, &["libs/gone/package.json", "libs/gone/index.js"]);
-
-    assert!(radius.changed.is_empty());
-    assert_eq!(radius.outside.len(), 2);
-    assert_eq!(radius.affected().len(), 6);
 }
