@@ -185,7 +185,7 @@ pub fn install(provider: &str, with_permissions: bool) -> Result<(), Box<dyn std
     println!("  1) Project-level (.claude/skills/km-analyze/)");
     println!("  2) User-level (~/.claude/skills/km-analyze/)");
     print!("Choose [1/2]: ");
-    io::stdout().flush()?;
+    crate::output::check(io::stdout().flush());
 
     let mut choice = String::new();
     io::stdin().read_line(&mut choice)?;

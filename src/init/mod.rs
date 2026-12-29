@@ -48,7 +48,7 @@ pub fn run(path: &Path, yes: bool) -> Result<(), Box<dyn Error>> {
     let cfg = WalkConfig::new(path, false, &filter);
 
     print!("Analyzing project...");
-    io::stdout().flush()?;
+    crate::output::check(io::stdout().flush());
 
     let stats = collect_stats(&cfg)?;
 

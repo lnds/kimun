@@ -4,6 +4,10 @@
 //! the target path (defaulting to "."), and delegate to the module's `run()`
 //! function. All errors are printed to stderr and cause exit code 1.
 
+// Make the pipe-aware print macros available to every command.
+#[macro_use]
+mod output;
+
 /// Code age analysis: Active / Stale / Frozen classification by last git modification.
 mod age;
 mod ai;
@@ -70,8 +74,7 @@ mod walk;
 
 use std::path::PathBuf;
 
-use clap::{CommandFactory, Parser};
-use clap_complete::{Shell, generate};
+use clap::Parser;
 
 use cli::{AiCommands, Cli, Commands, ScoreCommands};
 use run::{maybe_list_excluded, run_command};
@@ -529,61 +532,6 @@ fn main() {
         Commands::Infra { command } => infra::dispatch(command),
         Commands::Ai { command } => dispatch_ai(command),
         Commands::Init { path, yes } => run_command(path, |t| init::run(t, yes)),
-        Commands::Completions { shell } => {
-            write_completions(shell, &mut std::io::stdout());
-        }
-    }
-}
-
-/// Generate shell completions for `km` into `buf`.
-pub fn write_completions(shell: Shell, buf: &mut impl std::io::Write) {
-    let mut cmd = Cli::command();
-    generate(shell, &mut cmd, "km", buf);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn completions_zsh_starts_with_compdef() {
-        let mut buf = Vec::new();
-        write_completions(Shell::Zsh, &mut buf);
-        let out = String::from_utf8(buf).unwrap();
-        assert!(
-            out.starts_with("#compdef km"),
-            "zsh script should start with #compdef km"
-        );
-    }
-
-    #[test]
-    fn completions_bash_and_fish_contain_km() {
-        for shell in [Shell::Bash, Shell::Fish] {
-            let mut buf = Vec::new();
-            write_completions(shell, &mut buf);
-            let out = String::from_utf8(buf).unwrap();
-            assert!(out.contains("km"), "{shell} completion should reference km");
-        }
-    }
-
-    #[test]
-    fn completions_zsh_includes_subcommands() {
-        let mut buf = Vec::new();
-        write_completions(Shell::Zsh, &mut buf);
-        let out = String::from_utf8(buf).unwrap();
-        for cmd in [
-            "loc",
-            "dups",
-            "score",
-            "knowledge",
-            "hotspots",
-            "smells",
-            "completions",
-        ] {
-            assert!(
-                out.contains(cmd),
-                "zsh completion missing subcommand: {cmd}"
-            );
-        }
+        Commands::Completions { shell } => output::completions(shell),
     }
 }
