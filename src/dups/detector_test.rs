@@ -14,6 +14,15 @@ fn make_file(path: &str, lines: &[(usize, &str)]) -> NormalizedFile {
 }
 
 #[test]
+fn zero_min_lines_returns_no_duplicates() {
+    let files = [make_file(
+        "a.rs",
+        &[(1, "fn f() {"), (2, "work();"), (3, "}")],
+    )];
+    assert!(detect_duplicates(&files, 0, true).is_empty());
+}
+
+#[test]
 fn detect_exact_duplicate_two_files() {
     let files = vec![
         make_file(

@@ -145,7 +145,7 @@ Options:
 |------|-------------|
 | `-r`, `--report` | Show detailed report with duplicate locations and code samples |
 | `--show-all` | Show all duplicate groups (default: top 20) |
-| `--min-lines N` | Minimum lines for a duplicate block (default: 6) |
+| `--min-lines N` | Minimum lines for a duplicate block (default: 6). Zero disables duplicate detection. |
 | `--include-tests` | Include tests, examples and benchmarks in analysis (excluded by default) |
 | `--include-imports` | Count [import declarations](#import-declarations) as duplicate code (left out by default) |
 | `--max-duplicates N` | Exit with code 1 if duplicate groups exceed this limit (`--max-duplicates 0` fails on any duplicate) |
@@ -1516,7 +1516,7 @@ Options:
 | `--format {table,json,short,terse}` | Output format (default: table) |
 | `--include-tests` | Include tests, examples and benchmarks in analysis (excluded by default) |
 | `--bottom N` | Number of worst files to show in "needs attention" (default: 10) |
-| `--min-lines N` | Minimum lines for a duplicate block (default: 6) |
+| `--min-lines N` | Minimum lines for a duplicate block (default: 6). Zero disables duplicate detection. |
 | `--include-imports` | Count [import declarations](#import-declarations) as duplicate code (left out by default) |
 
 Example output:
@@ -1587,7 +1587,7 @@ Options:
 | `--model MODEL` | Scoring model: `cogcom` (default), `cogcom-0.35` or `legacy` |
 | `--format {table,json,short,terse}` | Output format (default: table) |
 | `--bottom N` | Number of worst files to show (default: 10) |
-| `--min-lines N` | Minimum lines for a duplicate block (default: 6) |
+| `--min-lines N` | Minimum lines for a duplicate block (default: 6). Zero disables duplicate detection. |
 | `--include-imports` | Count [import declarations](#import-declarations) as duplicate code (left out by default) |
 
 ### `km map` -- Enclosure diagram of the code
@@ -1880,7 +1880,7 @@ Options:
 | Flag | Description |
 |------|-------------|
 | `--top N` | Show only the top N files per section (default: 20) |
-| `--min-lines N` | Minimum lines for a duplicate block (default: 6) |
+| `--min-lines N` | Minimum lines for a duplicate block (default: 6). Zero disables duplicate detection. |
 | `--full` | Show all files instead of truncating to top N |
 | `--format {table,json,short,terse}` | Output format (default: table) |
 
