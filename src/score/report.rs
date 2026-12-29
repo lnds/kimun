@@ -70,11 +70,7 @@ pub fn print_report(score: &ProjectScore, bottom: usize, target: Option<&str>) {
 
     for f in &score.needs_attention[..show] {
         let path_str = crate::report_helpers::shown(&f.path);
-        let truncated = if path_str.len() > max_path {
-            format!("...{}", &path_str[path_str.len() - max_path + 3..])
-        } else {
-            path_str
-        };
+        let truncated = shorten_path(path_str, max_path);
         println!(
             " {:>5.1}  {:<5}  {:<width$}   {}",
             f.score,
@@ -86,6 +82,16 @@ pub fn print_report(score: &ProjectScore, bottom: usize, target: Option<&str>) {
     }
 
     println!("{separator}");
+}
+
+/// Keep the end of a long path, without slicing inside a UTF-8 character.
+fn shorten_path(path: String, max_path: usize) -> String {
+    if path.len() > max_path {
+        let start = path.ceil_char_boundary(path.len() - max_path + 3);
+        format!("...{}", &path[start..])
+    } else {
+        path
+    }
 }
 
 /// The project score line of the table: grade and score, or that there
