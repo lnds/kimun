@@ -142,6 +142,7 @@ has not committed recently. Use --risk-only to show only those files.
 
 --bus-factor: how many contributors have to leave before most of the code
 has no author left. With --since, inactive authors have already left.
+Cannot be combined with --author, --risk-only or --summary.
 
 Requires a git repository. Generated files (lock files, minified JS, etc.)
 are automatically excluded.
