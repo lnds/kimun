@@ -41,29 +41,3 @@ fn print_report_empty() {
 fn print_json_does_not_panic() {
     print_json(&sample_files()).unwrap();
 }
-
-#[test]
-fn print_json_empty() {
-    print_json(&[]).unwrap();
-}
-
-#[test]
-fn json_structure_is_valid() {
-    let files = sample_files();
-    let entries: Vec<serde_json::Value> = files
-        .iter()
-        .map(|f| {
-            serde_json::json!({
-                "path": f.path.display().to_string(),
-                "mi_score": f.metrics.mi_score,
-                "level": f.metrics.level.as_str(),
-            })
-        })
-        .collect();
-
-    let json_str = serde_json::to_string_pretty(&entries).unwrap();
-    let parsed: serde_json::Value = serde_json::from_str(&json_str).unwrap();
-    let arr = parsed.as_array().unwrap();
-    assert_eq!(arr.len(), 2);
-    assert!(arr[0]["mi_score"].as_f64().unwrap() > 0.0);
-}

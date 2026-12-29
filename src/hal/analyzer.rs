@@ -36,8 +36,6 @@ pub fn compute(counts: &TokenCounts) -> Option<HalsteadMetrics> {
     let difficulty = (n1 as f64 / 2.0) * (big_n2 as f64 / n2 as f64);
 
     let effort = difficulty * volume;
-    // Halstead's delivered bugs estimate (B = V / 3000).
-    // See: Halstead, M. (1977) "Elements of Software Science".
     let bugs = volume / 3000.0;
     // Stroud number: 18 elementary mental discriminations per second.
     let time = effort / 18.0;

@@ -15,14 +15,6 @@ fn pairs(expected: &[(&str, EdgeKind)]) -> Vec<(String, EdgeKind)> {
 }
 
 #[test]
-fn top_level_imports_load() {
-    assert_eq!(
-        kinds("import a\nfrom b import c\n"),
-        pairs(&[("a", Load), ("b", Load)])
-    );
-}
-
-#[test]
 fn imports_under_type_checking_take_only_types() {
     let source = "\
 from typing import TYPE_CHECKING

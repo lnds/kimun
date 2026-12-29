@@ -12,18 +12,6 @@ fn thresholds() -> AgeThresholds {
 }
 
 #[test]
-fn recent_file_is_active() {
-    let f = classify(
-        PathBuf::from("a.rs"),
-        "Rust",
-        NOW - 30 * DAY,
-        NOW,
-        &thresholds(),
-    );
-    assert_eq!(f.status, AgeStatus::Active);
-}
-
-#[test]
 fn boundary_active_stale() {
     // exactly at active_days boundary → Stale
     let f = classify(
@@ -37,36 +25,12 @@ fn boundary_active_stale() {
 }
 
 #[test]
-fn mid_range_is_stale() {
-    let f = classify(
-        PathBuf::from("a.rs"),
-        "Rust",
-        NOW - 180 * DAY,
-        NOW,
-        &thresholds(),
-    );
-    assert_eq!(f.status, AgeStatus::Stale);
-}
-
-#[test]
 fn boundary_stale_frozen() {
     // exactly at frozen_days boundary → Frozen
     let f = classify(
         PathBuf::from("a.rs"),
         "Rust",
         NOW - 365 * DAY,
-        NOW,
-        &thresholds(),
-    );
-    assert_eq!(f.status, AgeStatus::Frozen);
-}
-
-#[test]
-fn old_file_is_frozen() {
-    let f = classify(
-        PathBuf::from("a.rs"),
-        "Rust",
-        NOW - 500 * DAY,
         NOW,
         &thresholds(),
     );

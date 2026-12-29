@@ -54,11 +54,6 @@ pub(super) fn is_c_family_function(sig: &str, next_opens: bool) -> bool {
         return false;
     }
 
-    // Assignment before the first '(' means this is a variable assignment
-    // or a shell command substitution, not a function definition. Examples:
-    //   x = foo(bar)             (C-family)
-    //   VAR=$(cmd | filter)      (Bash command substitution)
-    //   local FOO=$(...)         (Bash local assignment)
     // The `=` is checked in the prefix only; a `=` inside the parens
     // (default-argument, comparison) is unrelated.
     if sig[..paren_pos].contains('=') || plain_assign(sig).is_some() {

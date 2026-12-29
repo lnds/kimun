@@ -10,7 +10,6 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 
 /// Skill markdown content embedded at compile time.
-/// Describes all available `km` subcommands and their JSON schemas.
 const SKILL_CONTENT: &str = r#"---
 name: km-analyze
 description: Analyze a code repository using km (code metrics) tool

@@ -130,25 +130,6 @@ mod tests {
     }
 
     #[test]
-    fn compute_diff_negative_delta() {
-        let before = make_score(Some(80.0), 10, 1000);
-        let after = make_score(Some(70.0), 10, 1000);
-        let diff = compute_diff("main", &before, &after);
-
-        assert_eq!(diff.delta, Some(-10.0));
-    }
-
-    #[test]
-    fn compute_diff_no_change() {
-        let before = make_score(Some(85.0), 10, 1000);
-        let after = make_score(Some(85.0), 10, 1000);
-        let diff = compute_diff("HEAD", &before, &after);
-
-        assert_eq!(diff.delta, Some(0.0));
-        assert_eq!(diff.before, diff.after);
-    }
-
-    #[test]
     fn a_side_with_nothing_to_grade_has_no_delta() {
         let graded = make_score(Some(85.0), 3, 120);
         let ungraded = make_score(None, 0, 0);

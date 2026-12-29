@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 
 use super::javascript_config::{self, Modules};
 
-/// What a graph is built with besides the sources.
 #[derive(Default)]
 pub struct Layout {
     /// Paths resolvers may look up besides the sources, such as manifests.

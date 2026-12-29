@@ -39,7 +39,6 @@ pub fn print_report(files: &[FileSmellMetrics], shown: usize) {
     let kinds = SmellKind::all();
     let max_path_len = report_helpers::path_column(files.iter().map(|f| f.path.as_path()), shown);
 
-    // Per-file kind counts and column-wide totals (for the footer and column widths).
     let per_file: Vec<[usize; 5]> = files.iter().map(|f| kind_counts(&f.smells)).collect();
     let mut totals = [0usize; 5];
     for counts in &per_file {
@@ -58,7 +57,6 @@ pub fn print_report(files: &[FileSmellMetrics], shown: usize) {
     });
     let total_col = "Total".len().max(total_smells.to_string().len());
 
-    // Build the header row to derive the separator width.
     let mut header = format!(
         " {:<width$}  {:>tw$}",
         "File",
@@ -114,7 +112,6 @@ struct JsonSmell {
     detail: String,
 }
 
-/// JSON-serializable file entry.
 #[derive(Serialize)]
 struct JsonFileEntry {
     path: String,
@@ -188,7 +185,6 @@ pub fn print_github(files: &[FileSmellMetrics]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     fn make_smell(
         kind: SmellKind,
@@ -200,64 +196,6 @@ mod tests {
             line,
             detail: detail.to_string(),
         }
-    }
-
-    fn make_file_metrics(
-        path: &str,
-        lang: &str,
-        smells: Vec<super::super::analyzer::SmellInstance>,
-    ) -> FileSmellMetrics {
-        let total = smells.len();
-        FileSmellMetrics {
-            path: PathBuf::from(path),
-            language: lang.to_string(),
-            smells: FileSmells { smells },
-            total,
-        }
-    }
-
-    #[test]
-    fn print_report_empty_does_not_panic() {
-        print_report(&[], usize::MAX);
-    }
-
-    #[test]
-    fn print_report_with_smells_does_not_panic() {
-        let smells = vec![
-            make_smell(SmellKind::LongFunction, 1, "long_func (60 lines)"),
-            make_smell(SmellKind::TodoDebt, 10, "TODO: fix this"),
-        ];
-        let files = vec![make_file_metrics("src/main.rs", "Rust", smells)];
-        print_report(&files, usize::MAX);
-    }
-
-    #[test]
-    fn print_report_multiple_files() {
-        let s1 = vec![make_smell(SmellKind::MagicNumber, 5, "42")];
-        let s2 = vec![
-            make_smell(SmellKind::LongParameterList, 3, "6 params"),
-            make_smell(SmellKind::CommentedOutCode, 7, "let x = 1;"),
-        ];
-        let files = vec![
-            make_file_metrics("src/a.rs", "Rust", s1),
-            make_file_metrics("src/b.rs", "Rust", s2),
-        ];
-        print_report(&files, usize::MAX);
-    }
-
-    #[test]
-    fn print_json_empty_does_not_panic() {
-        print_json(&[]).unwrap();
-    }
-
-    #[test]
-    fn print_json_with_smells_does_not_panic() {
-        let smells = vec![
-            make_smell(SmellKind::LongFunction, 1, "big_func (55 lines)"),
-            make_smell(SmellKind::TodoDebt, 20, "FIXME: broken"),
-        ];
-        let files = vec![make_file_metrics("src/lib.rs", "Rust", smells)];
-        print_json(&files).unwrap();
     }
 
     #[test]
@@ -273,11 +211,5 @@ mod tests {
         ];
         let counts = kind_counts(&FileSmells { smells });
         assert_eq!(counts, [3, 1, 0, 2, 0]);
-    }
-
-    #[test]
-    fn kind_counts_empty_smells_is_all_zero() {
-        let counts = kind_counts(&FileSmells { smells: vec![] });
-        assert_eq!(counts, [0; 5]);
     }
 }

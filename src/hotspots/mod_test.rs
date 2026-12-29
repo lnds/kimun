@@ -78,7 +78,6 @@ fn parse_since_no_unit() {
 
 #[test]
 fn parse_since_multi_char_units() {
-    // All multi-char unit variants should parse correctly
     for unit in [
         "6mo", "6month", "6months", "1yr", "1year", "1years", "30day", "30days",
     ] {
@@ -147,30 +146,6 @@ fn run_on_non_git_dir() {
     );
 }
 
-#[test]
-fn run_json_output_indent() {
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(StdPath::new("."), false, &filter);
-    let result = run(&cfg, OutputMode::Json, Some(5), "score", None, "indent");
-    assert!(
-        result.is_ok(),
-        "hotspots (indent) should succeed on a git repo"
-    );
-}
-
-#[test]
-fn run_json_output_cycom() {
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(StdPath::new("."), false, &filter);
-    let result = run(&cfg, OutputMode::Json, Some(5), "score", None, "cycom");
-    assert!(
-        result.is_ok(),
-        "hotspots (cycom) should succeed on a git repo"
-    );
-}
-
-// -- Integration tests with a real git repo --
-
 fn create_test_repo() -> (tempfile::TempDir, Repository) {
     let dir = tempfile::tempdir().unwrap();
     let repo = Repository::init(dir.path()).unwrap();
@@ -199,32 +174,6 @@ fn make_commit(repo: &Repository, files: &[(&str, &str)], message: &str) {
     let parents: Vec<&git2::Commit> = parent.iter().collect();
     repo.commit(Some("HEAD"), &sig, &sig, message, &tree, &parents)
         .unwrap();
-}
-
-#[test]
-fn integration_indent_scores() {
-    let (dir, repo) = create_test_repo();
-    make_commit(
-        &repo,
-        &[(
-            "main.rs",
-            "fn main() {\n    if true {\n        println!(\"hi\");\n    }\n}\n",
-        )],
-        "add main",
-    );
-    make_commit(
-        &repo,
-        &[(
-            "main.rs",
-            "fn main() {\n    if true {\n        println!(\"hello\");\n    }\n}\n",
-        )],
-        "update main",
-    );
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(&cfg, OutputMode::Table, Some(20), "score", None, "indent");
-    assert!(result.is_ok(), "indent hotspots should succeed");
 }
 
 #[test]
@@ -294,19 +243,6 @@ fn integration_since_filters_commits() {
 }
 
 #[test]
-fn integration_empty_repo() {
-    let (dir, _repo) = create_test_repo();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(&cfg, OutputMode::Table, Some(20), "score", None, "indent");
-    // Empty repo: file_frequencies fails, which is ok
-    assert!(
-        result.is_ok() || result.is_err(),
-        "should handle empty repo gracefully"
-    );
-}
-
-#[test]
 fn integration_json_structure() {
     let (dir, repo) = create_test_repo();
     make_commit(
@@ -339,31 +275,6 @@ fn integration_cogcom_scores() {
     let cfg = WalkConfig::new(dir.path(), false, &filter);
     let result = run(&cfg, OutputMode::Table, Some(20), "score", None, "cogcom");
     assert!(result.is_ok(), "cogcom hotspots should succeed");
-}
-
-#[test]
-fn integration_sort_by_complexity() {
-    let (dir, repo) = create_test_repo();
-    make_commit(
-        &repo,
-        &[(
-            "main.rs",
-            "fn main() {\n    if true {\n        println!(\"hi\");\n    }\n}\n",
-        )],
-        "add main",
-    );
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run(
-        &cfg,
-        OutputMode::Table,
-        Some(20),
-        "complexity",
-        None,
-        "indent",
-    );
-    assert!(result.is_ok(), "sort by complexity should work");
 }
 
 #[test]

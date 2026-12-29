@@ -1,7 +1,3 @@
-/// CLI argument definitions for the `km` command.
-///
-/// Defines all subcommands and their arguments using the `clap` derive macros.
-/// Long help text is stored in `cli_help.rs` to keep this file focused on structure.
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};

@@ -1,7 +1,6 @@
 //! Report formatters for cognitive complexity analysis.
 //!
-//! Provides three output modes: per-file table, per-function breakdown,
-//! and JSON. Based on the SonarSource cognitive complexity specification.
+//! Based on the SonarSource cognitive complexity specification.
 use std::path::PathBuf;
 
 use serde::Serialize;

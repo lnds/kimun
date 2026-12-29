@@ -278,7 +278,6 @@ pub fn run(
         largest_block,
     };
 
-    // Always print first so CI logs show the full report before any gate error.
     match output {
         crate::options::OutputMode::Json => {
             let limit = display_limit(groups.len(), show_all);

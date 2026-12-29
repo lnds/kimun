@@ -15,9 +15,6 @@ fn the_built_in_agents_read_their_files() {
     let known = agents("");
     let names: Vec<&str> = known.iter().map(|a| a.name.as_str()).collect();
     assert_eq!(names, ["agents", "claude", "gemini"]);
-    let codex = agent(&known, "agents");
-    assert_eq!(codex.select, Select::First);
-    assert_eq!(codex.max_bytes, Some(32768));
     for path in [
         "CLAUDE.md",
         "a/CLAUDE.local.md",

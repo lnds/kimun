@@ -1,9 +1,4 @@
 //! Shared function detection for complexity analyzers.
-//!
-//! Both cyclomatic and cognitive complexity analyzers need to detect function
-//! boundaries (brace-scoped or indent-scoped). This module provides the shared
-//! detection logic via the `FunctionDetectionMarkers` trait, avoiding ~200 lines
-//! of duplication between `cycom/detection.rs` and `cogcom/detection.rs`.
 
 mod body;
 pub(crate) mod closures;
@@ -153,7 +148,6 @@ fn has_marker(trimmed: &str, markers: &dyn FunctionDetectionMarkers) -> bool {
 }
 
 /// Detect function boundaries and return their bodies.
-/// Works for both brace-scoped and indent-scoped languages.
 pub fn detect_function_bodies<'a>(
     all_lines: &[String],
     code_lines: &[(usize, &'a str)],

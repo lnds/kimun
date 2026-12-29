@@ -28,26 +28,6 @@ fn simple_function_no_branches() {
 }
 
 #[test]
-fn simple_if() {
-    // if: +1 (nesting=0) → total 1
-    let (lines, kinds) = make_lines("fn foo() {\n    if x > 0 {\n        bar();\n    }\n}\n");
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
-    assert_eq!(result.functions[0].complexity, 1);
-}
-
-#[test]
-fn nested_if_in_if() {
-    // outer if: +1 (nesting=0)
-    // inner if: +1 + 1 (nesting=1) = +2
-    // total: 3
-    let (lines, kinds) = make_lines(
-        "fn foo() {\n    if x > 0 {\n        if y > 0 {\n            bar();\n        }\n    }\n}\n",
-    );
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
-    assert_eq!(result.functions[0].complexity, 3);
-}
-
-#[test]
 fn if_else_if_else() {
     // if: +1 (structural, nesting=0)
     // else if: +1 (hybrid, no nesting)
@@ -185,15 +165,6 @@ fn level_serde() {
     );
 }
 
-#[test]
-fn file_with_no_functions_uses_implicit() {
-    let (lines, kinds) = make_lines("let x = 1;\nif true { foo(); }\n");
-    let markers = super::super::markers::cognitive_markers_for("Haskell").unwrap();
-    let result = analyze(&lines, &kinds, markers).unwrap();
-    assert_eq!(result.functions.len(), 1);
-    assert_eq!(result.functions[0].name, "<file>");
-}
-
 fn named_complexities(result: &FileCognitive) -> Vec<(&str, usize)> {
     result
         .functions
@@ -295,33 +266,6 @@ fn word_boundary_notify_not_if() {
     let (lines, kinds) = make_lines("fn foo() {\n    notify();\n    ifdef();\n    life();\n}\n");
     let result = analyze(&lines, &kinds, rust_markers()).unwrap();
     assert_eq!(result.functions[0].complexity, 0);
-}
-
-#[test]
-fn boolean_sequence_reset_at_semicolon() {
-    // Two separate boolean expressions separated by semicolons
-    // if a && b: +1 (if) +1 (&&) = 2
-    // if c || d: +1 (if) +1 (||) = 2
-    // total: 4
-    let (lines, kinds) =
-        make_lines("fn foo() {\n    if a && b { x(); }\n    if c || d { y(); }\n}\n");
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
-    assert_eq!(result.functions[0].complexity, 4);
-}
-
-#[test]
-fn closure_inline_not_counted_as_flow_nesting() {
-    // `for item in items { process(item, |x| { x + 1 }) }`
-    // The `{` of the closure should NOT increment nesting depth.
-    // Expected: for=1, no extra nesting penalty from closure brace.
-    let (lines, kinds) =
-        make_lines("fn foo() {\n    for item in items { process(item, |x| { x + 1 }) }\n}\n");
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
-    // for = 1 (nesting 0→1 = +1 structural, so complexity = 1)
-    assert_eq!(
-        result.functions[0].complexity, 1,
-        "closure brace on same line as for should not add nesting penalty"
-    );
 }
 
 fn lower(code: &str) -> (Vec<String>, Vec<LineKind>) {

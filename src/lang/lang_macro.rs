@@ -4,16 +4,6 @@
 /// various combinations of line comments, block comments, string handling,
 /// pragmas, and shebang detection.
 ///
-/// # Variants
-///
-/// - `line: + block: + pragma:` — full specification (e.g., Haskell)
-/// - `line: + block:` — line and block comments (e.g., Rust, C)
-/// - `line:` only — line comment languages (e.g., Python, Shell)
-/// - `block: + pragma:` — block comments with pragmas, no line comments
-/// - `block:` only — block comment languages (e.g., HTML, CSS)
-/// - `lines: [...]` — multiple line comment markers (e.g., DOS Batch)
-/// - `none` — no comment syntax (e.g., JSON, Markdown)
-///
 /// # Optional flags
 ///
 /// - `nested: true` — enable nested block comment tracking

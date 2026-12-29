@@ -305,8 +305,3 @@ fn constants_no_file_defines_are_found_by_their_path() {
         vec!["app/models/dynamic.rb", "app/models/legacy_record.rb"]
     );
 }
-
-#[test]
-fn ruby_is_measured() {
-    assert!(crate::deps::is_supported("Ruby"));
-}

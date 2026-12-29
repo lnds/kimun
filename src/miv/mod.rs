@@ -2,15 +2,6 @@
 //!
 //! Combines Halstead Volume, Cyclomatic Complexity, LOC, and comment ratio
 //! into a single maintainability score per file. Invoked via `km miv`.
-//!
-//! This module directly calls `hal::analyze_file` and `cycom::analyze_file`
-//! (pub(crate) functions). This creates tight coupling but avoids duplicating
-//! file I/O and parsing logic. Changes to hal/cycom `analyze_file` signatures
-//! must be coordinated with this module.
-//!
-//! Each file is read once via `read_and_classify`, then the resulting lines
-//! and line kinds are passed to `hal::analyze_content` and
-//! `cycom::analyze_content` for Halstead and cyclomatic analysis respectively.
 
 pub(crate) mod analyzer;
 pub(crate) mod report;

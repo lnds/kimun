@@ -30,7 +30,6 @@ pub fn hash_window(lines: &[NormalizedLine]) -> u64 {
             hash ^= *byte as u64;
             hash = hash.wrapping_mul(0x100000001b3); // FNV prime
         }
-        // Separator to avoid "ab"+"cd" colliding with "a"+"bcd"
         hash ^= 0xff;
         hash = hash.wrapping_mul(0x100000001b3);
     }

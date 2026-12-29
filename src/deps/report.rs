@@ -1,8 +1,5 @@
-/// Report formatters for dependency graph analysis.
-///
-/// Provides table and JSON output showing per-file fan-in, fan-out,
-/// coupling classification, and cycle membership. Cycles are printed
-/// separately after the main table.
+//! Report formatters for dependency graph analysis.
+
 use std::path::PathBuf;
 
 use crate::report_helpers;

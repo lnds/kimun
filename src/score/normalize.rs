@@ -9,9 +9,7 @@
 /// A single point on a piecewise linear curve, mapping an `input` metric
 /// value to an output `score` (0–100).
 struct Breakpoint {
-    /// Raw metric value (e.g. complexity count, dup percentage).
     input: f64,
-    /// Corresponding normalized score on the 0–100 scale.
     score: f64,
 }
 
@@ -187,8 +185,6 @@ pub fn normalize_halstead(effort: f64, code_lines: usize) -> f64 {
 pub fn normalize_file_size(code_lines: usize) -> f64 {
     piecewise(code_lines as f64, FILE_SIZE_CURVE)
 }
-
-// --- Legacy model curves (v0.13: MI + Cyclomatic) ---
 
 /// Maintainability Index curve (legacy model): MI score (0–100+) to 0–100.
 /// 100→100 (excellent), 75→90, 50→60, 25→20, 0→0 (unmaintainable).

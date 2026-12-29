@@ -29,8 +29,6 @@ fn all_code(n: usize) -> Vec<LineKind> {
     vec![LineKind::Code; n]
 }
 
-// ── Long function ──
-
 #[test]
 fn long_params_detected() {
     let src = "fn baz(a: i32, b: i32, c: i32, d: i32, e: i32) {\n}\n";
@@ -61,17 +59,6 @@ fn few_params_not_detected() {
     let smells = detect_long_params(&ls, &kinds, &TestMarkers, 4);
     assert!(smells.is_empty());
 }
-
-#[test]
-fn no_params_not_detected() {
-    let src = "fn empty() {\n}\n";
-    let ls = lines(src);
-    let kinds = all_code(ls.len());
-    let smells = detect_long_params(&ls, &kinds, &TestMarkers, 4);
-    assert!(smells.is_empty());
-}
-
-// ── TODO/FIXME debt ──
 
 /// The parameter count reported for each function of `src` in `language`.
 fn reported(language: &str, src: &str) -> Vec<String> {

@@ -3,8 +3,6 @@
 
 use super::*;
 
-/// Indent-scoped languages (Python, Ruby, Elixir): declarations by marker
-/// at the start of a line, the body by indentation.
 pub(super) fn detect_indent_scoped<'a>(
     all_lines: &[String],
     code_lines: &[(usize, &'a str)],

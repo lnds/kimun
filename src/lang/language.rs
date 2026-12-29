@@ -442,10 +442,6 @@ pub fn detect_by_shebang(first_line: &str) -> Option<&'static LanguageSpec> {
         return None;
     }
 
-    // Extract the interpreter name from patterns like:
-    //   #!/usr/bin/env python3
-    //   #!/usr/bin/python
-    //   #!/bin/bash
     let interpreter = line
         .rsplit('/')
         .next()

@@ -1,33 +1,22 @@
 //! `km` (Kimün) — a CLI tool for comprehensive code metrics analysis.
 //!
-//! Supports 12 analysis commands covering static metrics (LOC, duplication,
-//! Halstead, cyclomatic, indentation, MI, code health score) and git-based
-//! metrics (hotspots, knowledge maps, temporal coupling). Each command is
-//! a standalone module that handles its own analysis and reporting.
-//!
 //! The dispatch pattern is uniform: parse CLI args with `clap`, resolve
 //! the target path (defaulting to "."), and delegate to the module's `run()`
 //! function. All errors are printed to stderr and cause exit code 1.
 
 /// Code age analysis: Active / Stale / Frozen classification by last git modification.
 mod age;
-/// AI-powered analysis via external LLM providers.
 mod ai;
-/// A git ref written to a directory, its submodules read as in the working tree.
 mod at_ref;
 /// Author summary: per-author ownership, lines, languages, last active date.
 mod authors;
-/// What reads as a branch in a line, for cyclomatic and cognitive complexity.
 mod branches;
-/// Code of languages that ignore case, read in lower case.
 mod case_fold;
 /// Code churn analysis: pure change frequency per file from git history.
 mod churn;
 /// CLI argument definitions using `clap` derive macros.
 mod cli;
-/// Long help text constants extracted from CLI definitions.
 mod cli_help;
-/// The code of each line, without comments and the text of literals.
 mod code_text;
 mod code_view;
 /// Cognitive complexity analysis (SonarSource, 2017).
@@ -36,80 +25,47 @@ mod cogcom;
 mod config;
 /// Cyclomatic complexity analysis (per-file and per-function).
 mod cycom;
-/// Dependency graph analysis: internal module coupling via import parsing.
 mod deps;
-/// Shared function detection for complexity analyzers.
 mod detection;
-/// Measures of documentation: dead references, links, staleness, agent context.
 mod docs;
-/// Duplicate code detection using sliding-window fingerprinting.
 mod dups;
-/// Files as a tree of directories, for the views that nest them.
 mod file_tree;
-/// Git repository access via libgit2 (change frequency, blame, coupling).
 mod git;
-/// Halstead complexity metrics (volume, effort, bugs, time).
 mod hal;
-/// Hotspot analysis: change frequency × complexity.
 mod hotspots;
-/// Self-contained HTML pages: the shell, base styles and embedded data.
 mod html;
-/// Impact of a diff: diffusion and files that usually change with it.
 mod impact;
-/// Import declarations, left out of duplicate detection.
 mod imports;
-/// Indentation complexity (stddev and max depth).
 mod indent;
-/// Measures of infrastructure code: security smells.
 mod infra;
-/// Lines of infrastructure code split into code and comment, by format.
 mod infra_lines;
-/// Interactive wizard: analyze current project state and write `.kimun.toml`.
 mod init;
-/// What a file is for: code, documentation, infrastructure or data.
 mod kind;
-/// Knowledge maps: code ownership via git blame.
 mod knowledge;
-/// Languages and the classifier of source lines every command reads with.
 mod lang;
 /// Lines of code counting with FSM-based line classification.
 mod loc;
-/// Enclosure diagram: directories as circles holding their files, coloured by a metric.
 mod map;
-/// Maintainability Index (Visual Studio variant, 0–100 scale).
 mod mi;
-/// Maintainability Index (verifysoft variant, with comment weight).
 mod miv;
-/// The nearest of several files, by the directories they share.
 mod nearest;
-/// Commands that read the files of one kind, whatever `--kind` says.
 mod on_kind;
-/// The options every command shares: format, exclusions, gates.
 mod options;
 /// Projects of a repository and their dependencies, read from manifests.
 mod parallel;
 mod projects;
-/// Combined report (`km report`) aggregating all metrics.
 mod report;
 /// Shared report formatting utilities (separators, path widths, JSON output).
 mod report_helpers;
-/// Running a command: its target, its exclusions and its errors.
 mod run;
-/// Rust source with comments and character literals blanked, strings apart.
 mod rust_literals;
-/// Overall code health score (A++ to F--, 5 weighted dimensions).
 mod score;
-/// Code smell detection (long functions, magic numbers, etc.).
 mod smells;
 /// Multi-line string interior detection, shared by the metric analyzers.
 mod string_mask;
-/// Temporal coupling analysis (co-changing files in git history).
 mod tc;
-/// Inline test blocks of Rust (`#[cfg(test)]`), left out with the tests.
 mod test_blocks;
-/// Shared utilities (string masking, file reading, since parsing).
 mod util;
-/// Filesystem walking with .gitignore support and test exclusion.
 mod walk;
 
 use std::path::PathBuf;
@@ -124,7 +80,6 @@ use walk::WalkConfig;
 /// Build filter, handle `--list-excluded`, then run a walk-based command.
 ///
 /// Exposes `$output` (`OutputMode`) and `$cfg` (`WalkConfig`) inside `$body`.
-/// Saves ~7 lines of identical boilerplate per subcommand arm.
 ///
 /// The `$output` identifier is explicit in the call site pattern so that Rust's
 /// macro hygiene allows it to be referenced inside `$body`.
@@ -307,9 +262,6 @@ fn dispatch_ai(command: AiCommands) {
     }
 }
 
-/// Application entry point: parse CLI arguments and dispatch to the
-/// appropriate analysis command. Each subcommand is delegated to its
-/// corresponding module via `run_command`.
 fn main() {
     let cli = Cli::parse();
 
@@ -650,19 +602,13 @@ mod tests {
     }
 
     #[test]
-    fn completions_bash_contains_km() {
-        let mut buf = Vec::new();
-        write_completions(Shell::Bash, &mut buf);
-        let out = String::from_utf8(buf).unwrap();
-        assert!(out.contains("km"), "bash completion should reference km");
-    }
-
-    #[test]
-    fn completions_fish_contains_km() {
-        let mut buf = Vec::new();
-        write_completions(Shell::Fish, &mut buf);
-        let out = String::from_utf8(buf).unwrap();
-        assert!(out.contains("km"), "fish completion should reference km");
+    fn completions_bash_and_fish_contain_km() {
+        for shell in [Shell::Bash, Shell::Fish] {
+            let mut buf = Vec::new();
+            write_completions(shell, &mut buf);
+            let out = String::from_utf8(buf).unwrap();
+            assert!(out.contains("km"), "{shell} completion should reference km");
+        }
     }
 
     #[test]

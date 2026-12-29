@@ -83,7 +83,6 @@ pub fn verify_extended_block(
     let first_end = (first_off + block_size).min(first_file.lines.len());
     let first_lines = &first_file.lines[first_off..first_end];
 
-    // Check each other location line-by-line; return the min matching length.
     let mut verified = first_lines.len();
     for &(fi, off) in &start_locs[1..] {
         let other_file = &files[fi];

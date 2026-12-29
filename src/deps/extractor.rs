@@ -1,11 +1,3 @@
-/// Language-specific import extraction for dependency graph analysis.
-///
-/// Each extractor returns raw import strings that the resolver will map to
-/// project-relative file paths. Only potentially-internal references are
-/// returned: relative imports (JS/TS). Go, Kaikai and Python imports are
-/// returned for the resolver to filter: by module path (Go) or by what
-/// exists in the project (Kaikai, Python). Elixir and Rust are read apart:
-/// their dependencies are names to resolve over the whole graph.
 use super::{golang_source, kaikai, python};
 
 /// Whether imports can be extracted and resolved for this language.

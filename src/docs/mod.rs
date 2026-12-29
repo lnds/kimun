@@ -69,7 +69,6 @@ impl RefsReport {
     }
 }
 
-/// Run a `km docs` subcommand.
 pub fn dispatch(command: DocsCommands) {
     match command {
         DocsCommands::Refs {
@@ -164,7 +163,6 @@ struct Document {
     text: String,
 }
 
-/// The Markdown documents of the walk.
 fn documents(cfg: &WalkConfig<'_>) -> Result<Vec<Document>, Box<dyn Error>> {
     let mut documents = Vec::new();
     for (walked, spec) in cfg.source_files() {

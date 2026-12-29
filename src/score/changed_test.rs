@@ -159,7 +159,6 @@ fn gate_failure_catches_a_file_that_falls_below_the_baseline() {
 
 #[test]
 fn gate_failure_tolerates_a_small_drop_below_the_baseline() {
-    // The #54 case: 75.2 → 75.1 in a project scoring 77.78.
     let s = scope(vec![file("currency_edit.ex", Some(75.2), 75.1)], 0, 0);
     assert!(gate_failure(&s, 0.5, Some(77.78)).is_none());
     assert!(gate_failure(&s, 0.01, Some(77.78)).is_some());

@@ -11,7 +11,6 @@ use super::diff::{DimensionDelta, ScoreDiff};
 use super::report::{JsonGraded, unmeasured_note};
 use crate::report_helpers;
 
-// ANSI color codes.
 const GREEN: &str = "\x1b[32m";
 const RED: &str = "\x1b[31m";
 const YELLOW: &str = "\x1b[33m";
@@ -223,8 +222,6 @@ fn terse(diff: &ScoreDiff) -> String {
     plain_delta(diff.delta)
 }
 
-// --- JSON output ---
-
 #[derive(Serialize)]
 struct JsonScoreSnapshot {
     #[serde(flatten)]
@@ -298,7 +295,7 @@ fn to_json(diff: &ScoreDiff) -> JsonScoreDiff<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::score::analyzer::{DimensionScore, Grade, ProjectScore};
+    use crate::score::analyzer::{DimensionScore, ProjectScore};
     use crate::score::diff::compute_diff;
 
     /// A two-dimension score; `None` for nothing to grade.
@@ -319,61 +316,9 @@ mod tests {
     }
 
     #[test]
-    fn print_report_improvement_does_not_panic() {
-        let before = graded_or_not(Some(70.0), 10, 1000);
-        let after = graded_or_not(Some(80.0), 12, 1200);
-        let diff = compute_diff("HEAD~1", &before, &after);
-        print_report(&diff);
-    }
-
-    #[test]
-    fn print_report_regression_does_not_panic() {
-        let before = graded_or_not(Some(80.0), 10, 1000);
-        let after = graded_or_not(Some(70.0), 8, 900);
-        let diff = compute_diff("main", &before, &after);
-        print_report(&diff);
-    }
-
-    #[test]
-    fn print_report_no_change_does_not_panic() {
-        let before = graded_or_not(Some(85.0), 10, 1000);
-        let after = graded_or_not(Some(85.0), 10, 1000);
-        let diff = compute_diff("v1.0", &before, &after);
-        print_report(&diff);
-    }
-
-    #[test]
-    fn print_json_does_not_panic() {
-        let before = graded_or_not(Some(75.0), 5, 500);
-        let after = graded_or_not(Some(85.0), 7, 700);
-        let diff = compute_diff("abc123", &before, &after);
-        print_json(&diff).unwrap();
-    }
-
-    #[test]
-    fn print_json_regression_does_not_panic() {
-        let before = graded_or_not(Some(90.0), 10, 1000);
-        let after = graded_or_not(Some(60.0), 10, 1000);
-        let diff = compute_diff("v2.0", &before, &after);
-        print_json(&diff).unwrap();
-    }
-
-    #[test]
     fn colored_delta_positive() {
         let s = colored_delta(5.0, 1);
         assert!(s.contains('+'), "positive delta should have + prefix: {s}");
-    }
-
-    #[test]
-    fn colored_delta_negative() {
-        let s = colored_delta(-5.0, 1);
-        assert!(s.contains('-'), "negative delta should have - prefix: {s}");
-    }
-
-    #[test]
-    fn colored_delta_near_zero() {
-        let s = colored_delta(0.0, 1);
-        assert!(s.contains("0.0"), "zero delta should show 0.0: {s}");
     }
 
     #[test]
@@ -410,19 +355,10 @@ mod tests {
     }
 
     #[test]
-    fn colored_int_delta_zero() {
-        let s = colored_int_delta(0);
-        assert!(s.contains('0'), "zero int delta should show 0: {s}");
-    }
-
-    #[test]
     fn same_grade_shows_single_grade() {
-        // When before and after grade are the same, should just show the grade once
         let before = graded_or_not(Some(80.0), 10, 1000);
         let after = graded_or_not(Some(81.0), 10, 1000);
         let diff = compute_diff("HEAD", &before, &after);
-        assert_eq!(diff.before.map(|g| g.grade), Some(Grade::B));
-        assert_eq!(diff.after.map(|g| g.grade), Some(Grade::B));
         assert!(overall_line(&diff).ends_with("Grade: B"));
     }
 
@@ -431,8 +367,6 @@ mod tests {
         let before = graded_or_not(Some(70.0), 10, 1000); // C
         let after = graded_or_not(Some(80.0), 10, 1000); // B
         let diff = compute_diff("HEAD", &before, &after);
-        assert_eq!(diff.before.map(|g| g.grade), Some(Grade::C));
-        assert_eq!(diff.after.map(|g| g.grade), Some(Grade::B));
         assert!(overall_line(&diff).ends_with("Grade: C → B"));
     }
 

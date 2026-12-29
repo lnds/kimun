@@ -40,7 +40,6 @@ pub fn run(
     for (file_path, spec) in cfg.source_files() {
         total_files += 1;
 
-        // Skip duplicate files (same content)
         if let Some(h) = hash_file(&file_path)
             && !seen_hashes.insert(h)
         {

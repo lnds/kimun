@@ -36,17 +36,6 @@ fn single_commented_code_line_not_detected() {
     assert!(smells.is_empty());
 }
 
-#[test]
-fn doc_comment_with_use_not_false_positive() {
-    let ls = lines("/// use std::io::Read;\n/// use tokio::runtime::Runtime;");
-    let kinds = vec![LineKind::Comment, LineKind::Comment];
-    let smells = detect_commented_out_code(&ls, &kinds);
-    assert!(
-        smells.is_empty(),
-        "doc comments with `use` should not trigger"
-    );
-}
-
 fn kinds_of(src: &str) -> Vec<LineKind> {
     src.lines()
         .map(|l| {

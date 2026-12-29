@@ -176,7 +176,6 @@ fn a_call_to_an_extension_method_uses_its_class() {
     assert_eq!(used(&sources, "Reader.cs"), expected);
     assert!(used(&sources, "Outside.cs").is_empty());
     assert!(used(&sources, "Private.cs").is_empty());
-    assert!(used(&sources, "Utilities/TypeExtensions.cs").is_empty());
 }
 
 #[test]

@@ -12,9 +12,6 @@ use crate::walk::ExcludeFilter;
 pub const ERR_CI_FORMAT_ONLY: &str = "--format github and --format codeclimate are only supported by cycom, cogcom, smells, impact, docs refs and infra smells";
 
 /// Output format for analysis commands.
-///
-/// Driven by `--format` on `CommonArgs`. `Github` and `Codeclimate` emit CI
-/// annotations and are only supported by cycom, cogcom, and smells.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, ValueEnum)]
 pub enum OutputMode {
     /// Human-readable table (default)

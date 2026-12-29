@@ -1,7 +1,3 @@
-/// Report formatters for temporal coupling analysis.
-///
-/// Displays file pairs that frequently change together in commits,
-/// ranked by coupling strength (shared_commits / min(commits_a, commits_b)).
 use serde::Serialize;
 
 use super::analyzer::FileCoupling;

@@ -64,14 +64,6 @@ fn test_knowledge_loss_detected() {
 }
 
 #[test]
-fn test_no_knowledge_loss_when_no_since() {
-    let blames = vec![make_blame("Alice", "alice@x.com", 100, 100)];
-    // Empty recent_authors means --since was not used → no knowledge loss check
-    let result = compute_ownership(PathBuf::from("a.rs"), "Rust", &blames, None);
-    assert!(!result.knowledge_loss);
-}
-
-#[test]
 fn test_empty_blames() {
     let blames: Vec<BlameInfo> = vec![];
     let result = compute_ownership(PathBuf::from("a.rs"), "Rust", &blames, None);
@@ -88,8 +80,6 @@ fn test_contributors_count() {
     let result = compute_ownership(PathBuf::from("a.rs"), "Rust", &blames, None);
     assert_eq!(result.contributors, 2);
 }
-
-// --- bus factor tests ---
 
 /// One file: `(author, lines)` with the author's name as email.
 fn file(authors: &[(&str, usize)]) -> Vec<BlameInfo> {

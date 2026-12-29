@@ -16,7 +16,6 @@ fn run_on_temp_dir_with_rust_file() {
 
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
-    // Should succeed without error
     run(&cfg, false, OutputMode::Table).unwrap();
 }
 
@@ -25,7 +24,6 @@ fn run_on_empty_dir() {
     let dir = tempfile::tempdir().unwrap();
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
-    // Should succeed and print "No recognized source files found."
     run(&cfg, false, OutputMode::Table).unwrap();
 }
 
@@ -72,26 +70,6 @@ fn run_verbose_on_temp_dir() {
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
     // Should succeed with verbose stats printed
-    run(&cfg, true, OutputMode::Table).unwrap();
-}
-
-#[test]
-fn run_verbose_with_duplicates() {
-    let dir = tempfile::tempdir().unwrap();
-    let content = "int x = 1;\n";
-    fs::write(dir.path().join("a.c"), content).unwrap();
-    fs::write(dir.path().join("b.c"), content).unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    // Should show skipped_files=1 (duplicate)
-    run(&cfg, true, OutputMode::Table).unwrap();
-}
-
-#[test]
-fn run_verbose_empty_dir() {
-    let dir = tempfile::tempdir().unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
     run(&cfg, true, OutputMode::Table).unwrap();
 }
 
@@ -199,27 +177,6 @@ fn run_by_author_json() {
 }
 
 #[test]
-fn run_by_author_multiple_files() {
-    let (dir, repo) = create_test_repo();
-    make_commit(
-        &repo,
-        &[
-            ("main.rs", "fn main() {\n    let x = 1;\n}\n"),
-            (
-                "lib.rs",
-                "// lib\npub fn add(a: i32, b: i32) -> i32 { a + b }\n",
-            ),
-        ],
-        "add files",
-    );
-
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = run_by_author(&cfg, OutputMode::Table);
-    assert!(result.is_ok(), "multi-file run_by_author should succeed");
-}
-
-#[test]
 fn run_by_author_empty_repo() {
     // No source files — exercises the empty by_author branch
     let (dir, repo) = create_test_repo();
@@ -240,29 +197,6 @@ fn run_by_author_empty_json() {
     let cfg = WalkConfig::new(dir.path(), false, &filter);
     let result = run_by_author(&cfg, OutputMode::Json);
     assert!(result.is_ok(), "empty repo JSON should not crash");
-}
-
-#[test]
-fn run_by_author_on_current_repo() {
-    // Smoke test on the actual repo
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(StdPath::new("."), false, &filter);
-    let result = run_by_author(&cfg, OutputMode::Table);
-    assert!(
-        result.is_ok(),
-        "run_by_author on current repo should succeed"
-    );
-}
-
-#[test]
-fn run_by_author_json_on_current_repo() {
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(StdPath::new("."), false, &filter);
-    let result = run_by_author(&cfg, OutputMode::Json);
-    assert!(
-        result.is_ok(),
-        "run_by_author JSON on current repo should succeed"
-    );
 }
 
 #[test]

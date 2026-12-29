@@ -52,7 +52,6 @@ pub(crate) fn analyze_file(
 pub fn run(cfg: &WalkConfig<'_>, output: crate::options::OutputMode) -> Result<(), Box<dyn Error>> {
     let mut results = cfg.collect_analysis(analyze_file);
 
-    // Sort by stddev descending
     results.sort_by(|a, b| b.stddev.total_cmp(&a.stddev));
 
     match output {

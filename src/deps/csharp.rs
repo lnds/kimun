@@ -49,7 +49,6 @@ enum Frame {
     Block,
 }
 
-/// Read a C# source.
 pub fn read(source: &str) -> CSharpFile {
     let tokens = tokens(source);
     let mut reader = CSharpReader {

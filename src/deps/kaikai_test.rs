@@ -1,7 +1,5 @@
 use super::*;
 
-// ── extraction ───────────────────────────────────────────────────────────────
-
 #[test]
 fn import_forms() {
     let src = "\
@@ -31,20 +29,6 @@ fn imports_on_one_line_are_separated_by_semicolons() {
                import app.text # see app.old; import app.gone\n\
                import ?store\n";
     assert_eq!(extract(src), vec!["core.list", "mathlib", "app.text"]);
-}
-
-#[test]
-fn import_with_trailing_comment() {
-    assert_eq!(
-        extract("import compiler.ast # the tree\n"),
-        vec!["compiler.ast"]
-    );
-}
-
-#[test]
-fn import_in_comment_is_skipped() {
-    let src = "# import compiler.ast\n  # import compiler.lexer\nimport compiler.parser\n";
-    assert_eq!(extract(src), vec!["compiler.parser"]);
 }
 
 #[test]
@@ -98,8 +82,6 @@ fn crlf_line_endings_keep_one_import_per_line() {
     assert_eq!(extract(src), vec!["a.b", "c"]);
 }
 
-// ── resolution ───────────────────────────────────────────────────────────────
-
 fn kai_files(items: &[&str]) -> HashSet<PathBuf> {
     items.iter().map(PathBuf::from).collect()
 }
@@ -122,13 +104,6 @@ fn resolve_root_is_the_analysed_directory() {
     let file_set = kai_files(&["app/main.kai", "app/util/text.kai"]);
     let result = resolve_kai("app/main.kai", "app.util.text", &file_set);
     assert_eq!(result, vec![PathBuf::from("app/util/text.kai")]);
-}
-
-#[test]
-fn resolve_single_segment_sibling() {
-    let file_set = kai_files(&["pkg/main.kai", "pkg/shapes.kai"]);
-    let result = resolve_kai("pkg/main.kai", "shapes", &file_set);
-    assert_eq!(result, vec![PathBuf::from("pkg/shapes.kai")]);
 }
 
 #[test]

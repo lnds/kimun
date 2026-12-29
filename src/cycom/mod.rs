@@ -1,8 +1,3 @@
-/// Cyclomatic complexity analysis module.
-///
-/// Detects functions per file, counts control-flow decision points
-/// (if, for, while, match, etc.), and classifies complexity as
-/// Simple, Moderate, Complex, or HighlyComplex.
 mod analyzer;
 mod detection;
 pub(crate) mod markers;

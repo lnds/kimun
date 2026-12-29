@@ -3,8 +3,6 @@
 //! Extracted from `cli.rs` to keep the argument definitions concise
 //! and reduce the Halstead token count of the main CLI module.
 
-/// Cognitive complexity: measures difficulty of understanding code.
-/// Based on SonarSource specification (2017), used in SonarQube and CodeClimate.
 pub const COGCOM: &str = "\
 Analyze cognitive complexity per file and per function.
 
@@ -44,8 +42,6 @@ Examples:
   km cogcom --format codeclimate      # CodeClimate JSON (GitLab Code Quality)
   km cogcom --format gitlab           # alias for --format codeclimate";
 
-/// Halstead complexity: operator/operand analysis per file.
-/// Shows volume, difficulty, effort, estimated bugs, and development time.
 pub const HAL: &str = "\
 Analyze Halstead complexity metrics per file.
 
@@ -67,8 +63,6 @@ Derived metrics:
 
 Higher effort/volume/bugs indicate more complex and error-prone code.";
 
-/// Maintainability Index (Visual Studio variant, 0–100 scale).
-/// Uses the original formula without comment-weight term.
 pub const MI: &str = "\
 Compute Maintainability Index (MI) per file using the Visual Studio variant.
 
@@ -85,8 +79,6 @@ Thresholds:
   10-19   yellow  -- moderate maintainability
   0-9     red     -- low maintainability";
 
-/// Maintainability Index (verifysoft variant with comment weight).
-/// Adds MIcw term that rewards well-commented code.
 pub const MIV: &str = "\
 Compute Maintainability Index (MI) per file using the verifysoft.com variant.
 
@@ -107,8 +99,6 @@ Thresholds:
   65-84   moderate     -- reasonable maintainability
   <65     difficult    -- hard to maintain";
 
-/// Hotspot analysis: files that change frequently AND have high complexity.
-/// Based on Adam Tornhill's "Your Code as a Crime Scene" methodology.
 pub const HOTSPOTS: &str = "\
 Find hotspots: files that change frequently AND have high complexity.
 
@@ -135,8 +125,6 @@ Examples:
   km hotspots --format short      # compact: top file + score
   km hotspots --format terse      # top hotspot path only";
 
-/// Knowledge maps: code ownership analysis via git blame.
-/// Identifies bus factor risk and knowledge concentration per file.
 pub const KNOWLEDGE: &str = "\
 Analyze code ownership patterns via git blame (knowledge maps).
 
@@ -166,8 +154,6 @@ Examples:
   km knowledge --format short           # compact: files + critical count
   km knowledge --format terse           # critical file count only";
 
-/// Temporal coupling: files that change together in git commits.
-/// Reveals hidden dependencies between modules.
 pub const TC: &str = "\
 Analyze temporal coupling between files via git history.
 
@@ -207,7 +193,6 @@ Examples:
   km tc --format short           # compact: pair count + max strength
   km tc --format terse           # total coupled pair count only";
 
-/// Code smells: detect common patterns that suggest code quality issues.
 pub const SMELLS: &str = "\
 Detect common code smells per file.
 
@@ -234,8 +219,6 @@ Examples:
   km smells --format codeclimate   # CodeClimate JSON (GitLab Code Quality)
   km smells --format gitlab        # alias for --format codeclimate";
 
-/// Overall code health score: weighted aggregate of quality dimensions.
-/// Produces a letter grade from A++ (exceptional) to F-- (severe issues).
 pub const SCORE: &str = "\
 Compute an overall code health score for the project.
 
@@ -291,8 +274,6 @@ Examples:
   km score --bottom 20           # show 20 worst files
   km score --include-tests       # include test files";
 
-/// Score diff: compare current code health against a git ref.
-/// Shows per-dimension deltas with colored output.
 pub const SCORE_DIFF: &str = "\
 Compare the current code health score against a git ref.
 
@@ -328,8 +309,6 @@ Examples:
   km score diff --format terse           # delta only (e.g. +2.1)
   km score diff src/                     # compare a subdirectory";
 
-/// AI-powered repository analysis using an external LLM provider.
-/// The model runs km tools and produces a comprehensive report.
 pub const AI_ANALYZE: &str = "\
 Analyze a repository using an AI provider.
 
@@ -346,8 +325,6 @@ Examples:
   km ai analyze claude --model claude-sonnet-4-5-20250929  # use specific model
   km ai analyze claude --output report.md       # save report to file";
 
-/// Claude Code skill installer for km integration.
-/// Enables Claude Code to use km for code analysis without an API key.
 pub const AI_SKILL: &str = "\
 Install a Claude Code skill that enables Claude Code to use km for code analysis.
 
@@ -362,8 +339,6 @@ Supported providers:
 Examples:
   km ai skill claude                    # install the skill";
 
-/// Claude Code permissions installer for km commands.
-/// Adds bash permission rules so km runs without prompting.
 pub const AI_PERMISSIONS: &str = "\
 Configure Claude Code permissions so that km commands run without prompting.
 

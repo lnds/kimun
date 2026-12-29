@@ -32,26 +32,6 @@ fn sample() -> Vec<FileAge> {
 }
 
 #[test]
-fn print_report_does_not_panic() {
-    print_report(&sample(), &AgeThresholds::default());
-}
-
-#[test]
-fn print_report_empty() {
-    print_report(&[], &AgeThresholds::default());
-}
-
-#[test]
-fn print_json_does_not_panic() {
-    print_json(&sample());
-}
-
-#[test]
-fn print_json_empty() {
-    print_json(&[]);
-}
-
-#[test]
 fn separator_matches_row_width() {
     let files = sample();
     let col_path = report_helpers::max_path_width(files.iter().map(|f| f.path.as_path()), 4);

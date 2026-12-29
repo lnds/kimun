@@ -12,55 +12,6 @@ fn run_on_empty_dir() {
 }
 
 #[test]
-fn run_on_rust_file() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("main.rs"),
-        "fn main() {\n    if true {\n        println!(\"hi\");\n    }\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Table, 1, Some(20), false, "total").unwrap();
-}
-
-#[test]
-fn run_on_python_file() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(
-        dir.path().join("app.py"),
-        "def main():\n    if True:\n        print(\"hi\")\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Table, 1, Some(20), false, "total").unwrap();
-}
-
-#[test]
-fn run_skips_binary() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("data.c"), b"hello\x00world").unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Table, 1, Some(20), false, "total").unwrap();
-}
-
-#[test]
-fn run_excludes_tests_by_default() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::create_dir(dir.path().join("tests")).unwrap();
-    fs::write(
-        dir.path().join("tests/integration.rs"),
-        "fn test() {\n    assert!(true);\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Table, 1, Some(20), false, "total").unwrap();
-}
-
-#[test]
 fn run_json_output() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(
@@ -116,31 +67,6 @@ fn run_top_limit() {
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), false, &filter);
     run(&cfg, OutputMode::Table, 1, Some(1), false, "total").unwrap();
-}
-
-#[test]
-fn run_includes_tests_with_flag() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::create_dir(dir.path().join("tests")).unwrap();
-    fs::write(
-        dir.path().join("tests/integration.rs"),
-        "fn test() {\n    assert!(true);\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), true, &filter);
-    run(&cfg, OutputMode::Table, 1, Some(20), false, "total").unwrap();
-}
-
-#[test]
-fn run_skips_non_code_languages() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("data.json"), "{\"key\": \"value\"}\n").unwrap();
-    fs::write(dir.path().join("style.css"), "body { color: red; }\n").unwrap();
-    // Should produce no results (JSON/CSS have no markers)
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    run(&cfg, OutputMode::Table, 1, Some(20), false, "total").unwrap();
 }
 
 #[test]

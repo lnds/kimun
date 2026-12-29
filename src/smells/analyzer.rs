@@ -53,7 +53,6 @@ impl SmellKind {
     }
 }
 
-/// A single detected smell instance at a specific line.
 #[derive(Debug, Clone)]
 pub struct SmellInstance {
     pub kind: SmellKind,

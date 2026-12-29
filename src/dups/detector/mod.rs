@@ -8,8 +8,7 @@
 ///
 /// **Phase 2 — Validation:** Keep only hashes that appear at 2+ distinct
 /// locations (after dedup). Verify that matching hashes have truly identical
-/// text content (guards against FNV collisions). Also builds a reverse
-/// lookup from `LocationSet → hash` used by Phase 3.
+/// text content (guards against FNV collisions).
 ///
 /// **Phase 3 — Extension-based merging:** A sliding window finds the
 /// *minimum* duplicate block, but the actual duplicated region may be
@@ -157,7 +156,6 @@ pub fn detect_duplicates(
     let window_hash = window_hashes(&hash_map);
     let valid_hashes = validate_hashes(&hash_map, files, min_lines, quiet);
 
-    // Phase 3: extension-based merging
     let mut consumed: HashSet<u64> = HashSet::new();
     let mut groups: Vec<DuplicateGroup> = Vec::new();
 
@@ -183,7 +181,6 @@ pub fn detect_duplicates(
         }
     }
 
-    // Sort by severity (Critical first), then by duplicated lines descending
     groups.sort_by(|a, b| match a.severity.cmp(&b.severity) {
         std::cmp::Ordering::Equal => b.duplicated_lines().cmp(&a.duplicated_lines()),
         other => other,

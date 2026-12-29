@@ -122,7 +122,7 @@ pub fn mask_literals(line: &str, line_comments: &[&str], apostrophe: Apostrophe)
         }
     }
 
-    // SAFETY: we only replaced ASCII bytes with ASCII spaces
+    // Stays UTF-8: every byte of a masked character is blanked.
     String::from_utf8(result).unwrap_or_else(|_| line.to_string())
 }
 
@@ -162,8 +162,6 @@ pub fn read_and_classify(
 
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
-    // A source in Latin-1 or Windows-1252 is read whole, its other bytes
-    // replaced, and without the byte order mark it may start with.
     let content = String::from_utf8_lossy(without_bom(&bytes));
     // Normalize CRLF → LF before splitting, so the FSM never sees trailing \r.
     let normalized = content.replace("\r\n", "\n");

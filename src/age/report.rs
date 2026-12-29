@@ -72,7 +72,6 @@ fn print_summary(files: &[FileAge], thresholds: &AgeThresholds) {
     println!("  FROZEN  {frozen:>5}  (not modified > {f} days)");
 }
 
-/// JSON-serializable representation of a single file's age data.
 #[derive(Serialize)]
 struct JsonEntry {
     path: String,
@@ -82,7 +81,6 @@ struct JsonEntry {
     status: String,
 }
 
-/// Serialize file age data as pretty-printed JSON to stdout.
 pub fn print_json(files: &[FileAge]) {
     let entries: Vec<JsonEntry> = files
         .iter()

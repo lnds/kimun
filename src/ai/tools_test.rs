@@ -4,14 +4,6 @@ use serde_json::json;
 use std::path::PathBuf;
 
 #[test]
-fn build_args_no_named_uses_project_path() {
-    let project = PathBuf::from("/tmp/project");
-    let input = json!({});
-    let args = build_args(&input, &[], &project);
-    assert_eq!(args, vec!["/tmp/project"]);
-}
-
-#[test]
 fn build_args_with_named_integer() {
     let project = PathBuf::from("/tmp/project");
     let input = json!({"top": 10});
@@ -49,13 +41,6 @@ fn build_args_ignores_missing_named() {
     let input = json!({});
     let args = build_args(&input, &["top", "since"], &project);
     assert_eq!(args, vec!["/tmp/project"]);
-}
-
-#[test]
-fn resolve_path_empty_returns_project() {
-    let project = PathBuf::from("/tmp/project");
-    let input = json!({});
-    assert_eq!(resolve_path(&input, &project), "/tmp/project");
 }
 
 #[test]

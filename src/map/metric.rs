@@ -48,7 +48,6 @@ pub struct Words {
     pub good_callout: Option<&'static str>,
 }
 
-/// The words of `color_by`.
 pub fn words(color_by: ColorBy) -> Words {
     let (risk, fine, good, risk_callout, good_callout) = match color_by {
         ColorBy::Score => (

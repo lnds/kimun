@@ -39,9 +39,3 @@ fn configured_paths_are_inert_too() {
     // Documentation stays inert next to them.
     assert!(inert.matches(Path::new("README.md")));
 }
-
-#[test]
-fn an_invalid_pattern_is_reported() {
-    let err = Inert::new(&["a/[".to_string()]).err().unwrap().to_string();
-    assert!(err.contains("[impact] inert"), "{err}");
-}

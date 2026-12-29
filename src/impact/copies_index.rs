@@ -5,9 +5,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use super::copies::{Edit, literals};
 
-/// The edits by the values they held before the change, so that a group is
-/// compared only with the edits it holds enough values of, and a file that
-/// holds too few for any of them is not read for groups at all.
 pub(super) struct Index<'e> {
     edits: &'e [Edit],
     /// The edits, by position, whose `before` holds each value.

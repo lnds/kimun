@@ -24,10 +24,6 @@ fn nodes() -> Vec<Placed> {
     layout(&files)
 }
 
-fn name(nodes: &[Placed], i: usize) -> &str {
-    &nodes[i].name
-}
-
 #[test]
 fn shares_count_lines_with_a_value_on_each_side() {
     let nodes = nodes();
@@ -52,9 +48,9 @@ fn a_metric_without_a_good_side_has_two_shares_and_one_callout() {
 fn callouts_point_at_the_directories_where_each_side_gathers() {
     let nodes = nodes();
     let callouts = callouts(&nodes, &words(ColorBy::Llm));
-    assert_eq!(name(&nodes, callouts[0].node), "bad/");
+    assert_eq!(nodes[callouts[0].node].name, "bad/");
     assert_eq!(callouts[0].label, "Most LLM risk: bad/");
-    assert_eq!(name(&nodes, callouts[1].node), "good/");
+    assert_eq!(nodes[callouts[1].node].name, "good/");
     assert_eq!(callouts[1].label, "Most LLM-friendly: good/");
 }
 

@@ -20,22 +20,16 @@ use super::data::{CycomEntry, HalsteadEntry, IndentEntry, MiVerifysoftEntry, MiV
 
 /// Per-file analysis results collected during report building.
 ///
-/// Each field is `Option` because not all analyzers succeed on every file
-/// (e.g., empty files produce no Halstead or cyclomatic metrics).
+/// Metrics are `None` when an analyzer has nothing to measure (e.g., empty files).
 pub struct FileReportData {
-    /// Number of blank lines in the file.
     pub blank: usize,
     /// Number of comment-only lines.
     pub comment_lines: usize,
     /// Number of code lines (lines with at least some executable content).
     pub code_lines: usize,
-    /// Normalized code lines for project-level duplicate detection.
     pub dup_normalized: Vec<crate::dups::detector::NormalizedLine>,
-    /// Indentation complexity result (stddev, max depth).
     pub indent: Option<IndentEntry>,
-    /// Halstead metrics result (volume, effort, bugs, time).
     pub halstead: Option<HalsteadEntry>,
-    /// Cyclomatic complexity result (total, max, average).
     pub cycom: Option<CycomEntry>,
     /// Visual Studio MI result (0–100 normalized scale).
     pub mi_vs: Option<MiVisualStudioEntry>,

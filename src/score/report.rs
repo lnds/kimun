@@ -233,13 +233,9 @@ struct JsonProjectScore {
     /// Overall weighted project score (0–100 scale) and grade (A++ to F--).
     #[serde(flatten)]
     graded: JsonGraded,
-    /// Number of source files included in the analysis.
     files_analyzed: usize,
-    /// Total lines of code across all analyzed files.
     total_loc: usize,
-    /// Per-dimension breakdown of the score.
     dimensions: Vec<JsonDimension>,
-    /// Worst-scoring files that need attention.
     needs_attention: Vec<JsonFileScore>,
     /// The score of the default model, when this one is experimental.
     #[serde(skip_serializing_if = "Option::is_none")]

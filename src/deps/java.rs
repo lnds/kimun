@@ -31,7 +31,6 @@ pub struct JavaFile {
 
 const DECLARATIONS: &[&str] = &["class", "interface", "enum", "record"];
 
-/// Read a Java source.
 pub fn read(source: &str) -> JavaFile {
     let tokens = tokens(source);
     let mut reader = JavaReader {

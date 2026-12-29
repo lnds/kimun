@@ -29,7 +29,6 @@ impl CouplingLevel {
     }
 }
 
-/// Classify a coupling strength value into Strong, Moderate, or Weak.
 pub fn classify_level(strength: f64) -> CouplingLevel {
     if strength >= 0.5 {
         CouplingLevel::Strong
@@ -71,14 +70,12 @@ pub fn compute_coupling(
     let mut pair_counts: HashMap<(PathBuf, PathBuf), usize> = HashMap::new();
 
     for commit_files in co_changes {
-        // Filter to files that pass the min_degree threshold
         let mut eligible: Vec<&PathBuf> = commit_files
             .iter()
             .filter(|p| freq_map.get(*p).is_some_and(|&c| c >= min_degree))
             .collect();
         eligible.sort_unstable();
 
-        // Generate all pairs ordered lexicographically
         for i in 0..eligible.len() {
             for j in (i + 1)..eligible.len() {
                 let key = (eligible[i].clone(), eligible[j].clone());

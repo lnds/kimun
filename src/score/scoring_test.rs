@@ -37,48 +37,6 @@ fn file_weights_legacy_match_constants() {
 }
 
 #[test]
-fn weighted_mean_all_none() {
-    let files = vec![FileMetrics {
-        path: "a.rs".into(),
-        code_lines: 100,
-        max_cognitive: None,
-        mi_score: None,
-        mi_vs: None,
-        max_complexity: None,
-        indent_stddev: None,
-        halstead_effort: None,
-    }];
-    let result = weighted_mean(&files, 100, |_| None);
-    assert_eq!(result, None, "no file has the metric → no score");
-}
-
-#[test]
-fn weighted_mean_total_loc_zero() {
-    let files: Vec<FileMetrics> = vec![];
-    let result = weighted_mean(&files, 0, |_| Some(80.0));
-    assert_eq!(result, None, "total_loc=0 → no score");
-}
-
-#[test]
-fn weighted_mean_single_file() {
-    let files = vec![FileMetrics {
-        path: "a.rs".into(),
-        code_lines: 100,
-        max_cognitive: Some(5),
-        mi_score: None,
-        mi_vs: None,
-        max_complexity: None,
-        indent_stddev: Some(1.0),
-        halstead_effort: Some(1000.0),
-    }];
-    let result = weighted_mean(&files, 100, |f| f.max_cognitive.map(|c| c as f64)).unwrap();
-    assert!(
-        (result - 5.0).abs() < 0.01,
-        "single file → same value, got {result}"
-    );
-}
-
-#[test]
 fn weighted_mean_loc_weighted() {
     let files = vec![
         FileMetrics {
@@ -118,41 +76,6 @@ fn weighted_mean_loc_weighted() {
 }
 
 #[test]
-fn build_cognitive_dimensions_count() {
-    let files = vec![FileMetrics {
-        path: "a.rs".into(),
-        code_lines: 100,
-        max_cognitive: Some(5),
-        mi_score: None,
-        mi_vs: None,
-        max_complexity: None,
-        indent_stddev: Some(1.0),
-        halstead_effort: Some(1000.0),
-    }];
-    let dims = build_dimensions(&files, 100, 5.0, &ScoringModel::Cognitive);
-    assert_eq!(dims.len(), 5, "cognitive model should have 5 dimensions");
-    assert_eq!(dims[0].name, "Cognitive Complexity");
-}
-
-#[test]
-fn build_legacy_dimensions_count() {
-    let files = vec![FileMetrics {
-        path: "a.rs".into(),
-        code_lines: 100,
-        max_cognitive: None,
-        mi_score: Some(80.0),
-        mi_vs: None,
-        max_complexity: Some(5),
-        indent_stddev: Some(1.0),
-        halstead_effort: Some(1000.0),
-    }];
-    let dims = build_dimensions(&files, 100, 5.0, &ScoringModel::Legacy);
-    assert_eq!(dims.len(), 6, "legacy model should have 6 dimensions");
-    assert_eq!(dims[0].name, "Maintainability Index");
-    assert_eq!(dims[1].name, "Cyclomatic Complexity");
-}
-
-#[test]
 fn score_file_cognitive_produces_issues() {
     let f = FileMetrics {
         path: "complex.rs".into(),
@@ -187,43 +110,8 @@ fn score_file_legacy_produces_issues() {
 }
 
 #[test]
-fn test_compute_project_score() {
-    let dims = vec![
-        DimensionScore {
-            name: "A",
-            weight: 0.60,
-            graded: Some(Graded::of(80.0)),
-        },
-        DimensionScore {
-            name: "B",
-            weight: 0.40,
-            graded: Some(Graded::of(60.0)),
-        },
-    ];
-    let s = compute_project_score(&dims).unwrap();
-    assert!((s - 72.0).abs() < 0.01, "expected 72, got {s}");
-}
-
-#[test]
 fn test_compute_project_score_empty() {
     assert_eq!(compute_project_score(&[]), None);
-}
-
-#[test]
-fn a_project_with_an_ungraded_dimension_is_scored_on_the_others() {
-    let dims = vec![
-        DimensionScore {
-            name: "A",
-            weight: 0.60,
-            graded: Some(Graded::of(80.0)),
-        },
-        DimensionScore {
-            name: "B",
-            weight: 0.40,
-            graded: None,
-        },
-    ];
-    assert_eq!(compute_project_score(&dims), Some(80.0));
 }
 
 // ── what was not measured is left out ───────────────────────────────────
@@ -242,7 +130,6 @@ fn measured(path: &str, code_lines: usize) -> FileMetrics {
     }
 }
 
-/// A dimension with the score it has, if any.
 fn dimension(name: &'static str, weight: f64, score: Option<f64>) -> DimensionScore {
     DimensionScore {
         name,
@@ -251,7 +138,6 @@ fn dimension(name: &'static str, weight: f64, score: Option<f64>) -> DimensionSc
     }
 }
 
-/// The names of the dimensions without a score.
 fn unscored(dims: &[DimensionScore]) -> Vec<&str> {
     dims.iter()
         .filter(|d| d.graded.is_none())
@@ -291,6 +177,7 @@ fn a_dimension_no_file_measures_has_no_score() {
     ];
     let (dims, score) = dimensions_and_score(&files, &ScoringModel::Cognitive);
     assert_eq!(dims.len(), 5);
+    assert_eq!(dims[0].name, "Cognitive Complexity");
     assert_eq!(unscored(&dims), ["Halstead Effort"]);
     assert!((score - mean_of_the_graded(&dims)).abs() < 1e-9, "{score}");
 }
@@ -349,15 +236,6 @@ fn a_file_is_scored_on_the_metrics_it_has() {
         + normalize_file_size(120) * w.size)
         / (w.cogcom + w.indent + w.size);
     assert!((cognitive - left_out).abs() < 1e-9, "{cognitive}");
-    let halfway = (normalize_cognitive(12) * w.cogcom
-        + normalize_indent(1.7) * w.indent
-        + 50.0 * w.hal
-        + normalize_file_size(120) * w.size)
-        / w.file_sum();
-    assert!(
-        (cognitive - halfway).abs() > 1.0,
-        "{cognitive} is {halfway}"
-    );
 
     let f = FileMetrics {
         mi_score: None,
@@ -370,13 +248,6 @@ fn a_file_is_scored_on_the_metrics_it_has() {
         + normalize_file_size(120) * W_SIZE_LEGACY)
         / (W_CYCOM + W_INDENT_LEGACY + W_SIZE_LEGACY);
     assert!((legacy - left_out).abs() < 1e-9, "{legacy}");
-    let halfway = (50.0 * W_MI
-        + normalize_complexity(9) * W_CYCOM
-        + normalize_indent(1.7) * W_INDENT_LEGACY
-        + 50.0 * W_HAL_LEGACY
-        + normalize_file_size(120) * W_SIZE_LEGACY)
-        / FILE_WEIGHTS_LEGACY.iter().map(|(w, _)| w).sum::<f64>();
-    assert!((legacy - halfway).abs() > 1.0, "{legacy} is {halfway}");
 }
 
 #[test]

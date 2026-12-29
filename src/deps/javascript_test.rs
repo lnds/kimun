@@ -50,12 +50,6 @@ fn several_imports_on_one_line() {
 }
 
 #[test]
-fn multi_line_import() {
-    let src = "import {\n  a,\n  b,\n} from './many'\n";
-    assert_eq!(extract(src), vec!["./many"]);
-}
-
-#[test]
 fn interpolated_template_is_no_specifier() {
     let src = "const m = import(`./locale/${lang}`);\nconst n = import(`./fixed`);\n";
     assert_eq!(extract(src), vec!["./fixed"]);

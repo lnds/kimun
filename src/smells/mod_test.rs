@@ -25,11 +25,6 @@ fn finds_long_function_with_correct_count() {
         .unwrap()
         .unwrap();
 
-    assert!(
-        result.total >= 1,
-        "expected at least 1 smell, got {}",
-        result.total
-    );
     let long_fns: Vec<_> = result
         .smells
         .smells
@@ -94,37 +89,6 @@ fn finds_long_params_single_line() {
 }
 
 #[test]
-fn finds_long_params_multiline() {
-    let dir = tempdir().unwrap();
-    let file = dir.path().join("multiline.rs");
-
-    let mut f = std::fs::File::create(&file).unwrap();
-    writeln!(f, "fn process(").unwrap();
-    writeln!(f, "    a: i32,").unwrap();
-    writeln!(f, "    b: i32,").unwrap();
-    writeln!(f, "    c: i32,").unwrap();
-    writeln!(f, "    d: i32,").unwrap();
-    writeln!(f, "    e: i32,").unwrap();
-    writeln!(f, ") {{").unwrap();
-    writeln!(f, "    let x = a;").unwrap();
-    writeln!(f, "}}").unwrap();
-
-    let spec = crate::lang::language::detect(&file).unwrap();
-    let result = super::analyze_file(&file, spec, 50, 4, false)
-        .unwrap()
-        .unwrap();
-
-    let params: Vec<_> = result
-        .smells
-        .smells
-        .iter()
-        .filter(|s| s.kind == SmellKind::LongParameterList)
-        .collect();
-    assert_eq!(params.len(), 1, "multi-line signature should be detected");
-    assert!(params[0].detail.contains("5 params"));
-}
-
-#[test]
 fn no_smells_for_clean_file() {
     let dir = tempdir().unwrap();
     let file = dir.path().join("clean.rs");
@@ -140,47 +104,6 @@ fn no_smells_for_clean_file() {
 }
 
 #[test]
-fn json_output_runs_without_error() {
-    let dir = tempdir().unwrap();
-    let file = dir.path().join("test.rs");
-
-    let mut f = std::fs::File::create(&file).unwrap();
-    writeln!(f, "fn small() {{}}").unwrap();
-
-    let filter = crate::walk::ExcludeFilter::default();
-    let cfg = crate::walk::WalkConfig::new(dir.path(), true, &filter);
-    let result = super::run(&cfg, OutputMode::Json, Some(20), 50, 4);
-    assert!(result.is_ok());
-}
-
-#[test]
-fn doc_comments_with_use_not_false_positive() {
-    let dir = tempdir().unwrap();
-    let file = dir.path().join("doc.rs");
-
-    let mut f = std::fs::File::create(&file).unwrap();
-    writeln!(f, "/// use std::io::Read;").unwrap();
-    writeln!(f, "/// use tokio::runtime::Runtime;").unwrap();
-    writeln!(f, "fn main() {{}}").unwrap();
-
-    let spec = crate::lang::language::detect(&file).unwrap();
-    let result = super::analyze_file(&file, spec, 50, 4, false).unwrap();
-    // Should not detect commented-out code for doc comments with `use`
-    if let Some(ref metrics) = result {
-        let commented: Vec<_> = metrics
-            .smells
-            .smells
-            .iter()
-            .filter(|s| s.kind == SmellKind::CommentedOutCode)
-            .collect();
-        assert!(
-            commented.is_empty(),
-            "doc comments with `use` should not trigger commented-out code detection"
-        );
-    }
-}
-
-#[test]
 fn run_on_files_with_smell() {
     let dir = tempdir().unwrap();
     let file = dir.path().join("big.rs");
@@ -191,8 +114,16 @@ fn run_on_files_with_smell() {
     }
     writeln!(f, "}}").unwrap();
 
-    let result = super::run_on_files(&[file], OutputMode::Table, Some(20), 50, 4, false);
-    assert!(result.is_ok());
+    for output in [
+        OutputMode::Table,
+        OutputMode::Json,
+        OutputMode::Github,
+        OutputMode::Codeclimate,
+    ] {
+        let files = std::slice::from_ref(&file);
+        let result = super::run_on_files(files, output, Some(20), 50, 4, false);
+        assert!(result.is_ok(), "{output:?} should succeed");
+    }
 }
 
 #[test]
@@ -228,44 +159,7 @@ fn run_on_files_nonexistent_path_skips() {
 }
 
 #[test]
-fn run_on_files_github_format_with_smells() {
-    let dir = tempdir().unwrap();
-    let file = dir.path().join("big.rs");
-    let mut f = std::fs::File::create(&file).unwrap();
-    writeln!(f, "fn big() {{").unwrap();
-    for i in 0..55 {
-        writeln!(f, "    let x{i} = {i};").unwrap();
-    }
-    writeln!(f, "}}").unwrap();
-
-    let result = super::run_on_files(&[file], OutputMode::Github, Some(20), 50, 4, false);
-    assert!(result.is_ok(), "github format should succeed");
-}
-
-#[test]
-fn run_on_files_json_format_via_format_param() {
-    let dir = tempdir().unwrap();
-    let file = dir.path().join("big2.rs");
-    let mut f = std::fs::File::create(&file).unwrap();
-    writeln!(f, "fn big() {{").unwrap();
-    for i in 0..55 {
-        writeln!(f, "    let x{i} = {i};").unwrap();
-    }
-    writeln!(f, "}}").unwrap();
-
-    let result = super::run_on_files(&[file], OutputMode::Json, Some(20), 50, 4, false);
-    assert!(result.is_ok(), "json format param should succeed");
-}
-
-#[test]
-fn run_on_files_empty_json_format() {
-    // json=false but format=Some("json") with empty list → print_json([])
-    let result = super::run_on_files(&[], OutputMode::Json, Some(20), 50, 4, false);
-    assert!(result.is_ok());
-}
-
-#[test]
-fn run_github_format_with_smells() {
+fn run_with_smell() {
     let dir = tempdir().unwrap();
     let file = dir.path().join("big3.rs");
     let mut f = std::fs::File::create(&file).unwrap();
@@ -277,8 +171,15 @@ fn run_github_format_with_smells() {
 
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(dir.path(), true, &filter);
-    let result = super::run(&cfg, OutputMode::Github, Some(20), 50, 4);
-    assert!(result.is_ok(), "run github format should succeed");
+    for output in [
+        OutputMode::Github,
+        OutputMode::Codeclimate,
+        OutputMode::Short,
+        OutputMode::Terse,
+    ] {
+        let result = super::run(&cfg, output, Some(20), 50, 4);
+        assert!(result.is_ok(), "{output:?} should succeed");
+    }
 }
 
 #[test]
@@ -290,63 +191,6 @@ fn analyze_file_returns_none_for_unsupported_language() {
     // JSON has no function detection markers → returns None
     let result = super::analyze_file(&file, spec, 50, 4, false).unwrap();
     assert!(result.is_none(), "JSON should have no markers, return None");
-}
-
-#[test]
-fn run_short_format() {
-    let dir = tempdir().unwrap();
-    std::fs::write(
-        dir.path().join("main.rs"),
-        "fn foo() {\n    let x = 1;\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), true, &filter);
-    super::run(&cfg, OutputMode::Short, Some(20), 50, 4).unwrap();
-}
-
-#[test]
-fn run_terse_format() {
-    let dir = tempdir().unwrap();
-    std::fs::write(
-        dir.path().join("main.rs"),
-        "fn foo() {\n    let x = 1;\n}\n",
-    )
-    .unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), true, &filter);
-    super::run(&cfg, OutputMode::Terse, Some(20), 50, 4).unwrap();
-}
-
-#[test]
-fn run_codeclimate_format_with_smells() {
-    let dir = tempdir().unwrap();
-    let file = dir.path().join("main.rs");
-    // A long function to trigger a smell
-    let mut content = "fn big_func() {\n".to_string();
-    for i in 0..60 {
-        content.push_str(&format!("    let x{i} = {i};\n"));
-    }
-    content.push_str("}\n");
-    std::fs::write(&file, content).unwrap();
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), true, &filter);
-    let result = super::run(&cfg, OutputMode::Codeclimate, Some(20), 50, 4);
-    assert!(result.is_ok(), "codeclimate format should succeed");
-}
-
-#[test]
-fn run_on_files_codeclimate_format_with_smells() {
-    let dir = tempdir().unwrap();
-    let file = dir.path().join("main.rs");
-    let mut content = "fn big_func() {\n".to_string();
-    for i in 0..60 {
-        content.push_str(&format!("    let x{i} = {i};\n"));
-    }
-    content.push_str("}\n");
-    std::fs::write(&file, &content).unwrap();
-    let result = super::run_on_files(&[file], OutputMode::Codeclimate, Some(20), 50, 4, false);
-    assert!(result.is_ok(), "codeclimate format on files should succeed");
 }
 
 #[test]

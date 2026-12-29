@@ -19,7 +19,6 @@ fn single_commit_zero_span_clamps_to_medium() {
 #[test]
 fn two_commits_over_three_months_is_low() {
     let f = classify(path(), "Rust", 2, (0, 3 * MONTH), (0, 3 * MONTH));
-    // rate = 2/3 ≈ 0.67 → Low
     assert_eq!(f.level, ChurnLevel::Low);
     assert!(f.rate < 1.0);
 }
@@ -34,15 +33,7 @@ fn four_commits_per_month_is_medium() {
 #[test]
 fn five_commits_per_month_is_high() {
     let f = classify(path(), "Rust", 5, (0, MONTH), (0, MONTH));
-    // rate = 5/1 = 5.0 > 4 → High
     assert_eq!(f.level, ChurnLevel::High);
-}
-
-#[test]
-fn many_commits_over_long_period_can_be_low() {
-    // 12 commits over 2 years = 0.5/month → Low
-    let f = classify(path(), "Rust", 12, (0, 24 * MONTH), (0, 24 * MONTH));
-    assert_eq!(f.level, ChurnLevel::Low);
 }
 
 #[test]

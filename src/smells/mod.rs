@@ -128,7 +128,6 @@ pub fn run(
         analyze_file(path, spec, max_lines, max_params, exclude_tests)
     });
 
-    // Sort by smell count descending
     results.sort_by_key(|r| Reverse(r.total));
     dispatch_output(output, &results, top)
 }

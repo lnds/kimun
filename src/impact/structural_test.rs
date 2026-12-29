@@ -207,6 +207,8 @@ fn a_change_outside_functions_exposes_every_user_of_the_file() {
         ]
     );
     assert_eq!(radius.unprotected().count(), 2);
+    assert_eq!(radius.by_distance, [3, 1]);
+    assert_eq!(radius.upper_bound, radius.reached());
 }
 
 #[test]
@@ -537,14 +539,6 @@ fn the_radius_carries_on_from_the_files_the_change_concerns() {
         lines[7],
         " Upper bound, whatever the function: 5 files (71%)"
     );
-}
-
-#[test]
-fn without_functions_the_radius_is_the_upper_bound() {
-    let changes = [change("lib/booking/insights.ex", &[line_of("defstruct")])];
-    let radius = radius(project(&[]), &changes);
-    assert_eq!(radius.by_distance, [3, 1]);
-    assert_eq!(radius.upper_bound, radius.reached());
 }
 
 #[test]

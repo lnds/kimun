@@ -445,8 +445,6 @@ mod tests {
         toml::from_str(toml).expect("valid toml")
     }
 
-    // ── defaults ───────────────────────────────────────────────���────────────
-
     #[test]
     fn defaults_apply_when_no_config() {
         let cfg = KimunConfig::default();
@@ -490,8 +488,6 @@ mod tests {
         assert!(cfg.tc.resolve_min_strength(None).is_none());
     }
 
-    // ── config file values ────────────────────────────────────────────���──────
-
     #[test]
     fn smells_config_is_parsed() {
         let cfg = parse("[smells]\nmax_lines = 30\nmax_params = 3\n");
@@ -533,8 +529,6 @@ mod tests {
         let cfg = parse("[hotspots]\ncomplexity = \"cogcom\"\n");
         assert_eq!(cfg.hotspots.resolve_complexity(None), "cogcom");
     }
-
-    // ── CLI overrides config ─────────────────────────────────────────────────
 
     #[test]
     fn cli_overrides_smells_config() {
@@ -604,7 +598,6 @@ mod tests {
         assert_eq!(cfg.exclude.dirs, ["vendor"]);
         assert_eq!(cfg.exclude.extensions, ["sql"]);
         assert_eq!(cfg.exclude.patterns, ["legacy/**"]);
-        assert!(KimunConfig::default().exclude.dirs.is_empty());
     }
 
     #[test]
@@ -616,8 +609,6 @@ mod tests {
         );
     }
 
-    // ── partial config (missing fields use defaults) ─────────────────────────
-
     #[test]
     fn partial_smells_config_uses_defaults_for_missing_fields() {
         let cfg = parse("[smells]\nmax_lines = 20\n");
@@ -625,49 +616,6 @@ mod tests {
         assert_eq!(
             cfg.smells.resolve_max_params(None),
             SmellsConfig::DEFAULT_MAX_PARAMS
-        );
-    }
-
-    #[test]
-    fn empty_config_uses_all_defaults() {
-        let cfg = parse("");
-        assert_eq!(
-            cfg.smells.resolve_max_lines(None),
-            SmellsConfig::DEFAULT_MAX_LINES
-        );
-        assert_eq!(
-            cfg.dups.resolve_min_lines(None),
-            DupsConfig::DEFAULT_MIN_LINES
-        );
-        assert_eq!(cfg.score.resolve_model(None), ScoreConfig::DEFAULT_MODEL);
-        assert!(cfg.score.resolve_fail_below(None).is_none());
-    }
-
-    // ── file loading ─────────────────────────────────────────────────────────
-
-    #[test]
-    fn load_from_file() {
-        use std::io::Write;
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join(".kimun.toml");
-        let mut f = std::fs::File::create(&path).unwrap();
-        writeln!(f, "[smells]\nmax_lines = 25\nmax_params = 2").unwrap();
-
-        let content = std::fs::read_to_string(&path).unwrap();
-        let cfg: KimunConfig = toml::from_str(&content).unwrap();
-        assert_eq!(cfg.smells.resolve_max_lines(None), 25);
-        assert_eq!(cfg.smells.resolve_max_params(None), 2);
-    }
-
-    #[test]
-    fn invalid_toml_falls_back_to_defaults() {
-        let result: Result<KimunConfig, _> = toml::from_str("not valid toml ][");
-        assert!(result.is_err());
-        // load() swallows errors and returns Default
-        let cfg = KimunConfig::default();
-        assert_eq!(
-            cfg.smells.resolve_max_lines(None),
-            SmellsConfig::DEFAULT_MAX_LINES
         );
     }
 

@@ -28,13 +28,6 @@ fn simple_function_no_branches() {
 }
 
 #[test]
-fn function_with_if() {
-    let (lines, kinds) = make_lines("fn foo() {\n    if x > 0 {\n        bar();\n    }\n}\n");
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
-    assert_eq!(result.functions[0].complexity, 2);
-}
-
-#[test]
 fn function_with_if_and_and() {
     let (lines, kinds) =
         make_lines("fn foo() {\n    if x > 0 && y > 0 {\n        bar();\n    }\n}\n");
@@ -77,6 +70,9 @@ fn two_rust_functions() {
     assert_eq!(result.functions[0].name, "foo");
     assert_eq!(result.functions[1].complexity, 1);
     assert_eq!(result.functions[1].name, "bar");
+    assert_eq!(result.total_complexity, 3);
+    assert_eq!(result.max_complexity, 2);
+    assert!((result.avg_complexity - 1.5).abs() < 0.01);
 }
 
 #[test]
@@ -253,16 +249,6 @@ fn braces_in_char_literals_not_counted() {
     assert_eq!(result.functions[0].complexity, 2);
     assert_eq!(result.functions[1].name, "bar");
     assert_eq!(result.functions[1].complexity, 1);
-}
-
-#[test]
-fn aggregation_stats() {
-    let (lines, kinds) =
-        make_lines("fn foo() {\n    if x > 0 {\n        a();\n    }\n}\nfn bar() {\n    b();\n}\n");
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
-    assert_eq!(result.total_complexity, 3);
-    assert_eq!(result.max_complexity, 2);
-    assert!((result.avg_complexity - 1.5).abs() < 0.01);
 }
 
 #[test]

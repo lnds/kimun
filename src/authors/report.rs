@@ -66,7 +66,6 @@ pub fn print_report(authors: &[AuthorSummary]) {
     println!("{separator}");
 }
 
-/// JSON-serializable representation of a single author summary.
 #[derive(Serialize)]
 struct JsonEntry<'a> {
     name: &'a str,
@@ -106,7 +105,3 @@ pub fn print_short(authors: &[AuthorSummary]) {
 pub fn print_terse(authors: &[AuthorSummary]) {
     println!("{}", authors.len());
 }
-
-#[cfg(test)]
-#[path = "report_test.rs"]
-mod tests;

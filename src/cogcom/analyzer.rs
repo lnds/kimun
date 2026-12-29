@@ -143,7 +143,6 @@ enum BraceContext {
 /// Count the cognitive complexity of a sequence of code lines.
 ///
 /// Tracks nesting depth via brace counting for brace-scoped languages.
-/// For indent-scoped languages, uses indentation level relative to function base.
 pub fn count_cognitive_for_lines(
     func_lines: &[(usize, &str)],
     markers: &CognitiveMarkers,
@@ -492,7 +491,6 @@ pub(super) enum LineClassification {
 /// Checks hybrid keywords first (multi-word like "else if") to avoid
 /// partial matches with structural/fundamental keywords.
 pub(super) fn classify_line(stripped: &str, markers: &CognitiveMarkers) -> LineClassification {
-    // Check hybrid keywords first (multi-word, e.g. "else if", "elif")
     let kinds = keyword_kinds(markers);
     kinds
         .into_iter()

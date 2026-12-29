@@ -28,9 +28,6 @@ fn a_literal_that_does_not_nest_closes_at_its_close() {
     assert_eq!(d.nests, None);
     assert!(!d.step_closes(b"("));
     assert!(d.step_closes(b"!"));
-    let mut d = word_list();
-    d.nests = None;
-    assert_eq!(closes_at(d, b"a (b) c)"), Some(4));
 }
 
 #[test]

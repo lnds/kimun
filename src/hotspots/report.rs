@@ -1,13 +1,8 @@
-/// Report formatters for hotspot analysis.
-///
-/// Provides table and JSON output showing files ranked by their
-/// hotspot score (commits x complexity), identifying prime refactoring targets.
 use serde::Serialize;
 
 use super::FileHotspot;
 use crate::report_helpers;
 
-/// Map the metric to a human-readable column header.
 fn complexity_label(metric: &str) -> &'static str {
     match metric {
         "cycom" => "Cyclomatic",
@@ -18,7 +13,6 @@ fn complexity_label(metric: &str) -> &'static str {
     }
 }
 
-/// Return a description of the scoring formula for the metric.
 fn method_description(metric: &str) -> &'static str {
     match metric {
         "cycom" => "Score = Commits × Cyclomatic Complexity.",

@@ -17,7 +17,6 @@ pub struct Edge {
     pub kind: EdgeKind,
 }
 
-/// JSON-serializable edge.
 #[derive(Serialize)]
 pub struct JsonEdge {
     pub from: String,

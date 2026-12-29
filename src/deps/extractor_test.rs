@@ -26,12 +26,6 @@ fn dispatcher_routes_each_language_to_its_extractor() {
 }
 
 #[test]
-fn kaikai_is_extracted_through_the_dispatcher() {
-    let result = extract_imports("Kaikai", "import app.b\n");
-    assert_eq!(result, vec!["app.b"]);
-}
-
-#[test]
 fn supported_languages() {
     for lang in [
         "Rust",

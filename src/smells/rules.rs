@@ -59,11 +59,8 @@ const DEBT_KEYWORDS_CS: &[&str] = &["BUG"];
 
 /// Detect TODO/FIXME debt in comment lines.
 ///
-/// Matches whole-word debt-marker tokens. TODO/FIXME/HACK/XXX are matched
-/// case-insensitively; BUG is matched case-sensitively (uppercase only)
-/// because it's a common English word. In both branches the match uses
-/// whole-word boundaries, so `debugging`, `todolist`, `hackathon`, `buggy`
-/// don't fire.
+/// Matches whole-word debt-marker tokens, so `debugging`, `todolist`,
+/// `hackathon`, `buggy` don't fire.
 pub fn detect_todo_debt(lines: &[String], kinds: &[LineKind]) -> Vec<SmellInstance> {
     let mut smells = Vec::new();
 

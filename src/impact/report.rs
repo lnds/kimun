@@ -20,13 +20,11 @@ const MAX_WIDTH: usize = 100;
 const COL_CONFIDENCE: usize = 10;
 const COL_SHARED: usize = 7;
 
-/// Print the impact report as a table.
 pub fn print_report(impact: &Impact, top: usize) {
     print!("{}", render_report(impact, top));
 }
 
-/// Render the project block, the diffusion block, the logical radius table
-/// and the notes.
+/// Render the impact report as a table.
 fn render_report(impact: &Impact, top: usize) -> String {
     if impact.diffusion.files == 0 {
         let mut lines = vec![format!("No changes: {}.", impact.source)];
@@ -312,7 +310,6 @@ fn to_json(impact: &Impact, top: usize) -> JsonImpact<'_> {
     }
 }
 
-/// Serialize the impact report as pretty-printed JSON to stdout.
 pub fn print_json(impact: &Impact, top: usize) -> Result<(), Box<dyn std::error::Error>> {
     report_helpers::print_json_stdout(&to_json(impact, top))
 }
@@ -341,7 +338,6 @@ fn render_short(impact: &Impact) -> String {
     )
 }
 
-/// Print the impact report as a single compact line.
 pub fn print_short(impact: &Impact) {
     println!("{}", render_short(impact));
 }

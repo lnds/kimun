@@ -105,7 +105,6 @@ pub struct MissingCoChange {
 }
 
 impl MissingCoChange {
-    /// The strongest trigger.
     pub fn best(&self) -> &Trigger {
         &self.triggers[0]
     }
