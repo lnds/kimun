@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - "v*"
+  # Run by hand it only builds: nothing is published without a tag.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -55,7 +57,7 @@ jobs:
 
       - name: Install cargo-zigbuild
         if: matrix.glibc
-        run: cargo install --locked cargo-zigbuild --version 0.24.1
+        run: cargo install --locked cargo-zigbuild --version 0.25.1
 
       - name: Build
         if: ${{ !matrix.glibc }}
@@ -93,6 +95,7 @@ jobs:
 
   release:
     needs: build
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
