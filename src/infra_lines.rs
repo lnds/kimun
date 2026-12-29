@@ -206,10 +206,7 @@ fn assignment(code: &str) -> Option<(&str, Value<'_>)> {
         .rfind(|&(_, c)| !(c.is_alphanumeric() || matches!(c, '_' | '-' | '.')))
         .map_or(0, |(i, c)| i + c.len_utf8());
     let key = &unquoted[start..];
-    match key.is_empty() {
-        true => None,
-        false => Some((key, value_of(code[at + 1..].trim()))),
-    }
+    (!key.is_empty()).then(|| (key, value_of(code[at + 1..].trim())))
 }
 
 fn value_of(text: &str) -> Value<'_> {

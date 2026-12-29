@@ -58,7 +58,6 @@ pub enum ContentBlock {
 #[derive(Deserialize, Debug)]
 pub struct ApiResponse {
     pub content: Vec<ContentBlock>,
-    #[allow(dead_code)]
     pub stop_reason: String,
 }
 
@@ -89,6 +88,5 @@ pub fn send_message(
         return Err(format!("API error ({status}): {body}").into());
     }
 
-    let response: ApiResponse = resp.json()?;
-    Ok(response)
+    Ok(resp.json()?)
 }

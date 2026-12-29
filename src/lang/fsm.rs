@@ -66,12 +66,9 @@ impl StepResult {
     /// Advance past comment content (block comment body or delimiter).
     fn comment(advance: usize, new_state: Option<State>) -> Self {
         Self {
-            advance,
-            new_state,
             has_code: false,
             has_comment: true,
-            break_line: false,
-            heredoc: None,
+            ..Self::code(advance, new_state)
         }
     }
 
@@ -86,12 +83,8 @@ impl StepResult {
     /// Signal that a line comment was found — mark as comment and stop processing.
     fn line_comment() -> Self {
         Self {
-            advance: 0,
-            new_state: None,
-            has_code: false,
-            has_comment: true,
             break_line: true,
-            heredoc: None,
+            ..Self::comment(0, None)
         }
     }
 }
@@ -119,34 +112,22 @@ pub(super) fn step_normal(
     full_bytes: &[u8],
     pos: usize,
 ) -> StepResult {
-    let at = At {
-        bytes: full_bytes,
-        pos,
-    };
-    literal_step(at, spec, syntax)
-        .or_else(|| comment_step(at, spec, syntax))
+    literal_step(full_bytes, pos, spec, syntax)
+        .or_else(|| comment_step(full_bytes, pos, spec, syntax))
         .unwrap_or_else(|| StepResult::plain(1, !rest[0].is_ascii_whitespace()))
-}
-
-/// A position on a line.
-#[derive(Clone, Copy)]
-struct At<'l> {
-    bytes: &'l [u8],
-    pos: usize,
-}
-
-impl<'l> At<'l> {
-    fn rest(&self) -> &'l [u8] {
-        &self.bytes[self.pos..]
-    }
 }
 
 /// The step of a literal that starts at `pos`: a string (triple quotes are
 /// matched before the single-byte ones, so `"""` never reads as an empty
 /// string followed by a quote), a quote that opens none, a regular
 /// expression, whose quotes open none either, or the marker of a heredoc.
-fn literal_step(at: At, spec: &LanguageSpec, syntax: &Syntax) -> Option<StepResult> {
-    let (rest, full_bytes, pos) = (at.rest(), at.bytes, at.pos);
+fn literal_step(
+    full_bytes: &[u8],
+    pos: usize,
+    spec: &LanguageSpec,
+    syntax: &Syntax,
+) -> Option<StepResult> {
+    let rest = &full_bytes[pos..];
     if let Some((width, kind)) = literal_open(full_bytes, pos, spec, syntax) {
         return Some(open_literal(width, kind, spec));
     }
@@ -164,8 +145,13 @@ fn literal_step(at: At, spec: &LanguageSpec, syntax: &Syntax) -> Option<StepResu
 /// line comments, as Kaikai's `#[doc(` starts with `#`), a pragma (before
 /// block comments, as `{-#` starts with `{-`), a block comment and a line
 /// comment.
-fn comment_step(at: At, spec: &LanguageSpec, syntax: &Syntax) -> Option<StepResult> {
-    let (rest, full_bytes, pos) = (at.rest(), at.bytes, at.pos);
+fn comment_step(
+    full_bytes: &[u8],
+    pos: usize,
+    spec: &LanguageSpec,
+    syntax: &Syntax,
+) -> Option<StepResult> {
+    let rest = &full_bytes[pos..];
     if let Some((open, close)) = spec
         .doc_attributes
         .iter()

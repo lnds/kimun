@@ -230,12 +230,13 @@ impl Budget {
     /// Codex, which cuts a file before telling whether it is blank.
     fn take(&mut self, page: &Page) -> Taken {
         let size = page.text.len();
+        let whole = Taken {
+            bytes: size,
+            tokens: page.tokens,
+            cut: None,
+        };
         let Some(left) = &mut self.0 else {
-            return Taken {
-                bytes: size,
-                tokens: page.tokens,
-                cut: None,
-            };
+            return whole;
         };
         if page.text.trim().is_empty() {
             return Taken::default();
@@ -248,11 +249,7 @@ impl Budget {
         }
         if size <= *left {
             *left -= size;
-            return Taken {
-                bytes: size,
-                tokens: page.tokens,
-                cut: None,
-            };
+            return whole;
         }
         let start = String::from_utf8_lossy(&page.text.as_bytes()[..*left]);
         let cut = Some(Reason::Truncated);

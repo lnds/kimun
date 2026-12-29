@@ -35,12 +35,11 @@ pub struct FileMetrics {
     pub halstead_effort: Option<f64>,
 }
 
-/// Result of analyzing a single file for scoring: raw metrics,
-/// normalized content for duplication detection, and line count.
+/// Result of analyzing a single file for scoring: raw metrics and
+/// normalized content for duplication detection.
 pub struct SingleFileResult {
     pub metrics: FileMetrics,
     pub dup_file: dups::detector::NormalizedFile,
-    pub normalized_count: usize,
 }
 
 /// Analyze every code file of `cfg`, with a warning for each one that
@@ -126,7 +125,6 @@ pub fn analyze_single_file(
     }
 
     let normalized = dups::normalize_content(&lines, &kinds, spec, include_imports);
-    let normalized_count = normalized.len();
 
     Ok(Some(SingleFileResult {
         metrics: FileMetrics {
@@ -143,7 +141,6 @@ pub fn analyze_single_file(
             path: file_path.to_path_buf(),
             lines: normalized,
         },
-        normalized_count,
     }))
 }
 

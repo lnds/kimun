@@ -22,8 +22,8 @@ fn write(repo: &Repository, path: &str, content: &str) {
     fs::write(full_path, content).unwrap();
 }
 
-/// Commit `files` as written, and `removed` as deletions.
-fn commit(repo: &Repository, files: &[(&str, &str)], removed: &[&str]) {
+/// Commit `files` as written, and `removed` as deletions; returns the commit id.
+fn commit(repo: &Repository, files: &[(&str, &str)], removed: &[&str]) -> String {
     let sig = git2::Signature::new("Test", "test@test.com", &git2::Time::new(SIG_TIME, 0)).unwrap();
     let mut index = repo.index().unwrap();
     for (path, content) in files {
@@ -39,7 +39,8 @@ fn commit(repo: &Repository, files: &[(&str, &str)], removed: &[&str]) {
     let parent = repo.head().ok().and_then(|h| h.peel_to_commit().ok());
     let parents: Vec<&git2::Commit> = parent.iter().collect();
     repo.commit(Some("HEAD"), &sig, &sig, "commit", &tree, &parents)
-        .unwrap();
+        .unwrap()
+        .to_string()
 }
 
 /// Commit `paths` together `times` times, with new content each time.
@@ -170,18 +171,17 @@ fn a_file_changed_along_is_not_missing() {
 #[test]
 fn commits_of_the_diff_are_not_evidence() {
     let (dir, repo) = create_test_repo();
-    commit(
+    let base = commit(
         &repo,
         &[("a.rs", "a\n"), ("b.rs", "b\n"), ("c.rs", "c\n")],
         &[],
     );
-    let base = repo.head().unwrap().peel_to_commit().unwrap().id();
     // The branch itself changes a.rs and b.rs together, over and over.
     co_change(&repo, &["a.rs", "b.rs"], 5);
     // Restore b.rs so that only a.rs differs from the base.
     commit(&repo, &[("b.rs", "b\n")], &[]);
 
-    let impact = analyze(dir.path(), &opts(&base.to_string())).unwrap();
+    let impact = analyze(dir.path(), &opts(&base)).unwrap();
 
     assert_eq!(impact.diffusion.files, 1);
     // Before the base a.rs has a single commit: too little to expect anything.
@@ -576,14 +576,7 @@ fn between_two_refs_the_tree_of_the_second_decides_what_exists() {
         .to_string();
     // The change edits a.rs and deletes dropped.rs along the way... in a
     // later commit that is not part of what is measured.
-    commit(&repo, &[("a.rs", "changed\n")], &[]);
-    let until = repo
-        .head()
-        .unwrap()
-        .peel_to_commit()
-        .unwrap()
-        .id()
-        .to_string();
+    let until = commit(&repo, &[("a.rs", "changed\n")], &[]);
     commit(&repo, &[], &["kept.rs"]);
 
     let o = ImpactOptions {
@@ -608,18 +601,7 @@ fn between_two_refs_the_tree_of_the_second_decides_what_exists() {
 #[test]
 fn a_patch_reaches_projects_like_any_other_change() {
     let (dir, repo) = create_test_repo();
-    commit(
-        &repo,
-        &[
-            ("libs/core/Cargo.toml", "[package]\nname = \"core\"\n"),
-            ("libs/core/src/lib.rs", "pub fn f() {}\n"),
-            (
-                "apps/api/Cargo.toml",
-                "[package]\nname = \"api\"\n\n[dependencies]\ncore = { path = \"../../libs/core\" }\n",
-            ),
-        ],
-        &[],
-    );
+    two_crates(&repo);
     let patch = dir.path().join("change.patch");
     fs::write(
         &patch,

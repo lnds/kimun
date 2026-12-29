@@ -235,12 +235,14 @@ fn an_empty_patch_has_no_changes() {
     assert!(Change::resolve(&git_repo, &source).unwrap().diff.is_empty());
 }
 
-/// Commits a and b together `times` times.
-fn co_change(repo: &Repository, times: usize) {
+/// Commits a and b together `times` times; returns the last commit id.
+fn co_change(repo: &Repository, times: usize) -> String {
+    let mut last = String::new();
     for i in 0..times {
         let text = format!("v{i}\n");
-        commit(repo, &[("a.rs", &text), ("b.rs", &text)], &[]);
+        last = commit(repo, &[("a.rs", &text), ("b.rs", &text)], &[]);
     }
+    last
 }
 
 fn shared_with_a(change: &Change, git_repo: &GitRepo) -> usize {
@@ -252,14 +254,7 @@ fn shared_with_a(change: &Change, git_repo: &GitRepo) -> usize {
 #[test]
 fn history_of_a_patch_ends_at_head_or_where_the_base_diverged() {
     let (dir, repo) = create_test_repo();
-    co_change(&repo, 2);
-    let base = repo
-        .head()
-        .unwrap()
-        .peel_to_commit()
-        .unwrap()
-        .id()
-        .to_string();
+    let base = co_change(&repo, 2);
     co_change(&repo, 3);
     let patch = dir.path().join("p.patch");
     fs::write(&patch, PATCH).unwrap();
@@ -283,14 +278,7 @@ fn history_of_a_patch_ends_at_head_or_where_the_base_diverged() {
 #[test]
 fn history_between_two_refs_ends_where_they_diverged() {
     let (dir, repo) = create_test_repo();
-    co_change(&repo, 2);
-    let base = repo
-        .head()
-        .unwrap()
-        .peel_to_commit()
-        .unwrap()
-        .id()
-        .to_string();
+    let base = co_change(&repo, 2);
     co_change(&repo, 3);
     let git_repo = GitRepo::open(dir.path()).unwrap();
 
@@ -376,14 +364,7 @@ mod pull_requests {
     #[test]
     fn the_history_of_a_merged_pull_request_ends_before_its_merge() {
         let (dir, repo) = create_test_repo();
-        co_change(&repo, 2);
-        let base = repo
-            .head()
-            .unwrap()
-            .peel_to_commit()
-            .unwrap()
-            .id()
-            .to_string();
+        let base = co_change(&repo, 2);
         co_change(&repo, 1);
         let merge = commit(&repo, &[("a.rs", "merged\n"), ("b.rs", "merged\n")], &[]);
         co_change(&repo, 3);

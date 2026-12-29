@@ -34,11 +34,7 @@ impl Triggers {
             opens[usize::from(*byte)] = true;
         }
         for marker in markers(spec) {
-            match marker.as_bytes().first() {
-                Some(byte) => opens[usize::from(*byte)] = true,
-                // An empty marker opens anywhere.
-                None => opens = [true; 256],
-            }
+            opens[usize::from(marker.as_bytes()[0])] = true;
         }
         Self(opens)
     }

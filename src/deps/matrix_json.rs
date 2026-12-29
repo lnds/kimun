@@ -7,7 +7,7 @@ use serde::Serialize;
 use super::analyzer::UnsupportedLanguage;
 use super::matrix::{Line, Mark, Matrix};
 
-#[derive(Serialize)]
+#[derive(Default, Serialize)]
 pub struct JsonMatrix {
     /// Directories shown expanded, which head the rows under them.
     pub groups: Vec<String>,
@@ -67,29 +67,19 @@ fn mark_name(mark: Mark) -> &'static str {
     }
 }
 
-fn shown_path(m: &Matrix, node: usize) -> String {
-    let n = &m.tree.nodes[node];
-    let slash = if n.is_dir() { "/" } else { "" };
-    format!("{}{slash}", n.path.display())
-}
-
 /// The JSON of `m`, or an empty matrix when no file was analysed.
 pub fn of(m: Option<&Matrix>, unsupported: &[UnsupportedLanguage]) -> JsonMatrix {
     let mut json = JsonMatrix {
-        groups: vec![],
-        rows: vec![],
-        cells: vec![],
-        above_diagonal: vec![],
-        inside: vec![],
         unsupported: unsupported.to_vec(),
+        ..JsonMatrix::default()
     };
     let Some(m) = m else { return json };
     for line in &m.lines {
         match *line {
-            Line::Group { node, .. } => json.groups.push(shown_path(m, node)),
+            Line::Group { node, .. } => json.groups.push(m.shown_path(node)),
             Line::Row { node, level } => json.rows.push(JsonRow {
                 number: json.rows.len() + 1,
-                path: shown_path(m, node),
+                path: m.shown_path(node),
                 level,
             }),
         }
@@ -115,7 +105,7 @@ pub fn of(m: Option<&Matrix>, unsupported: &[UnsupportedLanguage]) -> JsonMatrix
         .iter()
         .map(|&(row, uses)| JsonInside {
             row: row + 1,
-            path: shown_path(m, m.rows[row]),
+            path: m.shown_path(m.rows[row]),
             uses,
         })
         .collect();

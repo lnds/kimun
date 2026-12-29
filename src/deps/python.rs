@@ -276,10 +276,8 @@ fn module_file(root: &Path, segments: &[&str], known: &HashSet<PathBuf>) -> Opti
     ["py", "pyi"]
         .iter()
         .flat_map(|ext| {
-            let file = segments.split_last().map(|(last, above)| {
-                let dir = above.iter().fold(root.to_path_buf(), |p, s| p.join(s));
-                dir.join(format!("{last}.{ext}"))
-            });
+            // A segment is an identifier, so the extension replaces nothing.
+            let file = (!segments.is_empty()).then(|| package.with_extension(ext));
             file.into_iter()
                 .chain([package.join(format!("__init__.{ext}"))])
         })

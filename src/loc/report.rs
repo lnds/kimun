@@ -57,17 +57,10 @@ pub fn print_report(mut reports: Vec<LanguageReport>, verbose: Option<VerboseSta
 
     if let Some(stats) = &verbose {
         let secs = stats.elapsed.as_secs_f64();
-        let files_per_sec = if secs > 0.0 {
-            stats.unique_files as f64 / secs
-        } else {
-            0.0
-        };
+        let per_sec = |n: usize| if secs > 0.0 { n as f64 / secs } else { 0.0 };
+        let files_per_sec = per_sec(stats.unique_files);
         let total_lines: usize = reports.iter().map(|r| r.blank + r.comment + r.code).sum();
-        let lines_per_sec = if secs > 0.0 {
-            total_lines as f64 / secs
-        } else {
-            0.0
-        };
+        let lines_per_sec = per_sec(total_lines);
         println!("{:>8} text files.", stats.total_files);
         println!("{:>8} unique files.", stats.unique_files);
         println!("{:>8} files ignored (duplicates).", stats.duplicate_files);
@@ -88,26 +81,18 @@ pub fn print_report(mut reports: Vec<LanguageReport>, verbose: Option<VerboseSta
     );
     println!("{separator}");
 
-    let mut total_files = 0usize;
-    let mut total_blank = 0usize;
-    let mut total_comment = 0usize;
-    let mut total_code = 0usize;
-
     for r in &reports {
         println!(
             " {:<COL_LANG$} {:>COL_FILES$} {:>COL_NUM$} {:>COL_NUM$} {:>COL_NUM$}",
             r.name, r.files, r.blank, r.comment, r.code
         );
-        total_files += r.files;
-        total_blank += r.blank;
-        total_comment += r.comment;
-        total_code += r.code;
     }
 
+    let totals = language_totals(&reports);
     println!("{separator}");
     println!(
         " {:<COL_LANG$} {:>COL_FILES$} {:>COL_NUM$} {:>COL_NUM$} {:>COL_NUM$}",
-        "SUM:", total_files, total_blank, total_comment, total_code
+        "SUM:", totals.files, totals.blank, totals.comment, totals.code
     );
     println!("{separator}");
 }
@@ -142,28 +127,41 @@ pub fn print_kinds(kinds: &[KindReport]) {
 struct JsonOutput {
     languages: Vec<LanguageReport>,
     kinds: Vec<KindReport>,
-    totals: JsonTotals,
+    totals: Totals,
 }
 
-/// Aggregated totals across all languages.
+/// Aggregated totals across all languages or authors.
 #[derive(Serialize)]
-struct JsonTotals {
+struct Totals {
     files: usize,
     blank: usize,
     comment: usize,
     code: usize,
 }
 
-/// Serialize line counts as pretty-printed JSON to stdout.
-pub fn print_json(mut reports: Vec<LanguageReport>, kinds: Vec<KindReport>) {
-    sort_languages(&mut reports);
-
-    let totals = JsonTotals {
+fn language_totals(reports: &[LanguageReport]) -> Totals {
+    Totals {
         files: reports.iter().map(|r| r.files).sum(),
         blank: reports.iter().map(|r| r.blank).sum(),
         comment: reports.iter().map(|r| r.comment).sum(),
         code: reports.iter().map(|r| r.code).sum(),
-    };
+    }
+}
+
+fn author_totals(reports: &[AuthorReport]) -> Totals {
+    Totals {
+        files: reports.iter().map(|r| r.files).sum(),
+        blank: reports.iter().map(|r| r.blank).sum(),
+        comment: reports.iter().map(|r| r.comment).sum(),
+        code: reports.iter().map(|r| r.code).sum(),
+    }
+}
+
+/// Serialize line counts as pretty-printed JSON to stdout.
+pub fn print_json(mut reports: Vec<LanguageReport>, kinds: Vec<KindReport>) {
+    sort_languages(&mut reports);
+
+    let totals = language_totals(&reports);
 
     let output = JsonOutput {
         languages: reports,
@@ -212,11 +210,6 @@ pub fn print_author_report(mut reports: Vec<AuthorReport>) {
     );
     println!("{separator}");
 
-    let mut total_files = 0usize;
-    let mut total_blank = 0usize;
-    let mut total_comment = 0usize;
-    let mut total_code = 0usize;
-
     for r in &reports {
         println!(
             " {} {:>COL_FILES$} {:>COL_NUM$} {:>COL_NUM$} {:>COL_NUM$}",
@@ -226,20 +219,17 @@ pub fn print_author_report(mut reports: Vec<AuthorReport>) {
             r.comment,
             r.code
         );
-        total_files += r.files;
-        total_blank += r.blank;
-        total_comment += r.comment;
-        total_code += r.code;
     }
 
+    let totals = author_totals(&reports);
     println!("{separator}");
     println!(
         " {} {:>COL_FILES$} {:>COL_NUM$} {:>COL_NUM$} {:>COL_NUM$}",
         report_helpers::pad_to("SUM:", col_author),
-        total_files,
-        total_blank,
-        total_comment,
-        total_code
+        totals.files,
+        totals.blank,
+        totals.comment,
+        totals.code
     );
     println!("{separator}");
 }
@@ -251,15 +241,10 @@ pub fn print_author_json(mut reports: Vec<AuthorReport>) {
     #[derive(Serialize)]
     struct JsonOutput {
         authors: Vec<AuthorReport>,
-        totals: JsonTotals,
+        totals: Totals,
     }
 
-    let totals = JsonTotals {
-        files: reports.iter().map(|r| r.files).sum(),
-        blank: reports.iter().map(|r| r.blank).sum(),
-        comment: reports.iter().map(|r| r.comment).sum(),
-        code: reports.iter().map(|r| r.code).sum(),
-    };
+    let totals = author_totals(&reports);
 
     report_helpers::print_json_stdout(&JsonOutput {
         authors: reports,
@@ -282,14 +267,14 @@ fn sort_authors(reports: &mut [AuthorReport]) {
 
 /// Print LOC as a single compact line.
 pub fn print_short(reports: &[LanguageReport]) {
-    let total_code: usize = reports.iter().map(|r| r.code).sum();
-    let total_comment: usize = reports.iter().map(|r| r.comment).sum();
-    let total_blank: usize = reports.iter().map(|r| r.blank).sum();
-    let total_files: usize = reports.iter().map(|r| r.files).sum();
+    let Totals {
+        files,
+        blank,
+        comment,
+        code,
+    } = language_totals(reports);
     let langs = reports.len();
-    println!(
-        "loc code:{total_code} cmt:{total_comment} blank:{total_blank} files:{total_files} langs:{langs}"
-    );
+    println!("loc code:{code} cmt:{comment} blank:{blank} files:{files} langs:{langs}");
 }
 
 /// Print only the total code line count.
@@ -300,13 +285,14 @@ pub fn print_terse(reports: &[LanguageReport]) {
 
 /// Print author LOC as a single compact line.
 pub fn print_author_short(reports: &[AuthorReport]) {
-    let total_code: usize = reports.iter().map(|r| r.code).sum();
-    let total_comment: usize = reports.iter().map(|r| r.comment).sum();
-    let total_blank: usize = reports.iter().map(|r| r.blank).sum();
+    let Totals {
+        blank,
+        comment,
+        code,
+        ..
+    } = author_totals(reports);
     let authors = reports.len();
-    println!(
-        "loc_authors code:{total_code} cmt:{total_comment} blank:{total_blank} authors:{authors}"
-    );
+    println!("loc_authors code:{code} cmt:{comment} blank:{blank} authors:{authors}");
 }
 
 /// Print only the total code line count for author mode.

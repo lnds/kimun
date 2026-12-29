@@ -13,12 +13,11 @@ use crate::walk::{self, ExcludeFilter};
 /// the kinds paired.
 pub fn read(path: &Path, opts: &TcOptions<'_>) -> bool {
     let kinds = opts.filter.kinds();
-    match opts.across {
-        true => {
-            !crate::util::is_generated(path)
-                && kind_of(path, opts.filter).is_some_and(|kind| kinds.across(kind))
-        }
-        false => walk::is_code_path(path, opts.filter),
+    if opts.across {
+        !crate::util::is_generated(path)
+            && kind_of(path, opts.filter).is_some_and(|kind| kinds.across(kind))
+    } else {
+        walk::is_code_path(path, opts.filter)
     }
 }
 

@@ -362,23 +362,6 @@ fn first() -> u32 { 1 }
     );
 }
 
-struct Indented;
-
-impl FunctionDetectionMarkers for Indented {
-    fn function_markers(&self) -> &[&str] {
-        &["def "]
-    }
-    fn brace_scoped(&self) -> bool {
-        false
-    }
-    fn function_syntax(&self) -> FunctionSyntax {
-        FunctionSyntax::Loose
-    }
-    fn line_comments(&self) -> &[&str] {
-        &["#"]
-    }
-}
-
 #[test]
 fn an_indented_body_holds_every_line_deeper_than_its_declaration() {
     let lines: Vec<String> = "\
@@ -392,7 +375,8 @@ def second():
     .map(String::from)
     .collect();
     let code_lines: Vec<(usize, &str)> = lines.iter().map(String::as_str).enumerate().collect();
-    let found: Vec<(String, usize)> = detect_function_bodies(&lines, &code_lines, &Indented)
+    let markers = crate::cycom::markers::markers_for("Python").unwrap();
+    let found: Vec<(String, usize)> = detect_function_bodies(&lines, &code_lines, markers)
         .into_iter()
         .map(|b| (b.name, b.code_lines.len()))
         .collect();
@@ -419,10 +403,6 @@ fn functions_in(language: &str, src: &str) -> Vec<(String, usize)> {
         .collect()
 }
 
-fn at(pairs: &[(&str, usize)]) -> Vec<(String, usize)> {
-    named(pairs)
-}
-
 #[test]
 fn go_method_is_named_after_the_receiver() {
     let src = "\
@@ -432,7 +412,10 @@ func (n *node) getValue(x int) int {
 func (n node) size() int {
 	return n.n
 }";
-    assert_eq!(functions_in("Go", src), at(&[("getValue", 1), ("size", 4)]));
+    assert_eq!(
+        functions_in("Go", src),
+        named(&[("getValue", 1), ("size", 4)])
+    );
 }
 
 #[test]
@@ -447,7 +430,7 @@ int add(int x,
 {
     return x + y;
 }";
-    assert_eq!(functions_in("C", src), at(&[("g", 1), ("add", 5)]));
+    assert_eq!(functions_in("C", src), named(&[("g", 1), ("add", 5)]));
 }
 
 #[test]
@@ -459,7 +442,7 @@ jvp_strtod
 {
   return 1;
 }";
-    assert_eq!(functions_in("C", src), at(&[("jvp_strtod", 2)]));
+    assert_eq!(functions_in("C", src), named(&[("jvp_strtod", 2)]));
 }
 
 #[test]
@@ -474,7 +457,7 @@ y->wds*sizeof(Long) + 2*sizeof(int))
 static int first(int x) {
   return x;
 }";
-    assert_eq!(functions_in("C++", src), at(&[("first", 7)]));
+    assert_eq!(functions_in("C++", src), named(&[("first", 7)]));
     let lines: Vec<String> = src.lines().map(String::from).collect();
     let kinds = vec![LineKind::Code; lines.len()];
     let markers = crate::cycom::markers::markers_for("C").unwrap();
@@ -498,7 +481,7 @@ class Reader
         return true;
     }
 }";
-    assert_eq!(functions_in("C#", src), at(&[("Calculate", 3)]));
+    assert_eq!(functions_in("C#", src), named(&[("Calculate", 3)]));
 }
 
 #[test]
@@ -520,7 +503,7 @@ public final class Adapters {
 }";
     assert_eq!(
         functions_in("Java", src),
-        at(&[("doPeek", 4), ("read", 10)])
+        named(&[("doPeek", 4), ("read", 10)])
     );
 }
 
@@ -545,7 +528,7 @@ defineGetter(req, 'fresh', function(){
 });";
     assert_eq!(
         functions_in("JavaScript", src),
-        at(&[("res.format", 1), ("res.cookie", 11), ("<anonymous>", 14)])
+        named(&[("res.format", 1), ("res.cookie", 11), ("<anonymous>", 14)])
     );
 }
 
@@ -584,7 +567,7 @@ const handlers: Record<string, () => T> = {
 }";
     assert_eq!(
         functions_in("TypeScript", src),
-        at(&[
+        named(&[
             ("equal", 1),
             ("buildMatcher", 4),
             ("handle", 9),
@@ -605,7 +588,7 @@ function second(x: number): number {
 }";
     assert_eq!(
         functions_in("TypeScript", src),
-        at(&[("wildcard", 1), ("second", 4)])
+        named(&[("wildcard", 1), ("second", 4)])
     );
 }
 
@@ -650,7 +633,7 @@ callmyfunction(a, b)
 function real() {
   return 1
 }";
-    assert_eq!(functions_in("JavaScript", src), at(&[("real", 2)]));
+    assert_eq!(functions_in("JavaScript", src), named(&[("real", 2)]));
 }
 
 #[test]
@@ -688,7 +671,7 @@ fun interface Action {
 }";
     assert_eq!(
         functions_in("Kotlin", src),
-        at(&[
+        named(&[
             ("find", 2),
             ("ok", 8),
             ("hex", 14),
@@ -711,7 +694,7 @@ class Checks(val logger: Logger) {
         return this[1]
     }
 }";
-    assert_eq!(functions_in("Kotlin", src), at(&[("second", 7)]));
+    assert_eq!(functions_in("Kotlin", src), named(&[("second", 7)]));
 }
 
 #[test]
@@ -731,7 +714,7 @@ class Reader {
 }";
     assert_eq!(
         functions_in("Java", src),
-        at(&[("readField", 2), ("depth", 8)])
+        named(&[("readField", 2), ("depth", 8)])
     );
 }
 
@@ -749,7 +732,10 @@ class Impl(val db: Db) : Store {
     override fun all(): List<Row> =
         db.rows()
 }";
-    assert_eq!(functions_in("Kotlin", src), at(&[("get", 6), ("all", 9)]));
+    assert_eq!(
+        functions_in("Kotlin", src),
+        named(&[("get", 6), ("all", 9)])
+    );
 }
 
 #[test]
@@ -760,7 +746,7 @@ public record Point(int x, int y) {
         return x + y + z;
     }
 }";
-    assert_eq!(functions_in("Java", java), at(&[("sum", 2)]));
+    assert_eq!(functions_in("Java", java), named(&[("sum", 2)]));
     let csharp = "\
 public class Svc(ILogger log) {
     public int Run(int n) {
@@ -772,7 +758,7 @@ public readonly record struct Pair<A, B>(A First, B Second) {
         return First;
     }
 }";
-    assert_eq!(functions_in("C#", csharp), at(&[("Run", 2), ("Get", 7)]));
+    assert_eq!(functions_in("C#", csharp), named(&[("Run", 2), ("Get", 7)]));
 }
 
 #[test]
@@ -784,14 +770,14 @@ struct node *make(int v) {
 enum color pick(int x) {
     return RED;
 }";
-    assert_eq!(functions_in("C", c), at(&[("make", 1), ("pick", 4)]));
+    assert_eq!(functions_in("C", c), named(&[("make", 1), ("pick", 4)]));
     let js = "\
 class Log {
   record(event) {
     return event;
   }
 }";
-    assert_eq!(functions_in("JavaScript", js), at(&[("record", 2)]));
+    assert_eq!(functions_in("JavaScript", js), named(&[("record", 2)]));
 }
 
 #[test]
@@ -809,7 +795,7 @@ class A {
 }";
     assert_eq!(
         functions_in("JavaScript", src),
-        at(&[("#count", 2), ("#reset", 7)])
+        named(&[("#count", 2), ("#reset", 7)])
     );
 }
 
@@ -830,7 +816,7 @@ Box& operator<<(Box& b, int x) {
 }";
     assert_eq!(
         functions_in("C++", src),
-        at(&[
+        named(&[
             ("Box::operator==", 1),
             ("Box::operator=", 4),
             ("Box::operator", 7),
@@ -854,7 +840,7 @@ fn csharp_operators_are_functions() {
 public static bool operator ==(Box a, Box b) {
     return a.v == b.v;
 }";
-    assert_eq!(functions_in("C#", src), at(&[("==", 1)]));
+    assert_eq!(functions_in("C#", src), named(&[("==", 1)]));
 }
 
 #[test]

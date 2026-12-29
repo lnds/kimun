@@ -42,7 +42,7 @@ use crate::walk::WalkConfig;
 use crate::options::{GateScope, OutputMode};
 use analyzer::{FileScore, Graded, ProjectScore};
 use collector::FileMetrics;
-use report::{print_json, print_report, print_short, print_terse};
+use report::{print_json_against, print_report, print_short, print_terse};
 use scoring::{build_dimensions, build_empty_dimensions, compute_project_score, score_file};
 
 // What `km score` and `km score diff` both take to measure a tree. A doc
@@ -134,20 +134,16 @@ pub fn run(
     }
 
     // Show target in header when user specified an explicit path (not ".")
-    let target = cfg
-        .path
-        .to_str()
-        .filter(|s| *s != ".")
-        .map(|s| s.to_string());
+    let target = cfg.path.to_str().filter(|s| *s != ".");
 
     match output {
-        OutputMode::Json => print_json(&score, target.as_deref())?,
+        OutputMode::Json => print_json_against(&score, target, None)?,
         OutputMode::Short => print_short(&score),
         OutputMode::Terse => print_terse(&score),
         OutputMode::Github | OutputMode::Codeclimate => {
             return Err(crate::options::ERR_CI_FORMAT_ONLY.into());
         }
-        OutputMode::Table => print_report(&score, bottom, target.as_deref()),
+        OutputMode::Table => print_report(&score, bottom, target),
     }
 
     Ok(())
@@ -353,7 +349,7 @@ pub(crate) fn measure(cfg: &WalkConfig<'_>, min_lines: usize, model: &ScoringMod
 
     let (analyzed, unreadable) = collector::analyze_files(cfg, model);
     for result in analyzed {
-        total_code_lines += result.normalized_count;
+        total_code_lines += result.dup_file.lines.len();
         dup_files.push(result.dup_file);
         file_metrics.push(result.metrics);
     }

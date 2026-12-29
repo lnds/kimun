@@ -110,17 +110,13 @@ pub fn run(
                 return Err(crate::options::ERR_CI_FORMAT_ONLY.into());
             }
             crate::options::OutputMode::Table => {
-                let verbose_stats = if verbose {
-                    Some(VerboseStats {
-                        total_files,
-                        unique_files,
-                        duplicate_files,
-                        binary_files,
-                        elapsed: start.elapsed(),
-                    })
-                } else {
-                    None
-                };
+                let verbose_stats = verbose.then(|| VerboseStats {
+                    total_files,
+                    unique_files,
+                    duplicate_files,
+                    binary_files,
+                    elapsed: start.elapsed(),
+                });
                 print_report(reports, verbose_stats);
                 print_kinds(&kinds);
             }
@@ -163,9 +159,7 @@ pub fn run_by_author(
 
         for hunk in hunks {
             let key = crate::git::identity(&hunk.author, &hunk.email);
-            let entry = by_author
-                .entry(key)
-                .or_insert_with(|| (hunk.author.clone(), FileStats::default(), HashSet::new()));
+            let entry = by_author.entry(key).or_default();
 
             entry.0 = hunk.author.clone();
             entry.2.insert(file_key.clone());

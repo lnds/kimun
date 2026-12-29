@@ -37,12 +37,6 @@ impl MILevel {
     }
 }
 
-impl std::fmt::Display for MILevel {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
 /// Per-file MI metrics: input values (volume, complexity, LOC) and
 /// the computed MI score with its traffic-light classification.
 #[derive(Debug, Clone)]

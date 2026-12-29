@@ -84,17 +84,11 @@ impl Chain {
     /// nearest to the origin; the pair starting at `placed`, the circle just
     /// placed, is not one.
     fn nearest(&self, circles: &[Circle], from: usize, placed: usize) -> usize {
-        let mut pairs = self.around(from);
-        pairs.retain(|&c| c != placed);
-        let by_score =
-            |&a: &usize, &b: &usize| self.score(circles, a).total_cmp(&self.score(circles, b));
         // The first of equal ones, as the walk around the chain meets them.
-        pairs
+        self.around(from)
             .into_iter()
-            .reduce(|best, c| match by_score(&c, &best) {
-                std::cmp::Ordering::Less => c,
-                _ => best,
-            })
+            .filter(|&c| c != placed)
+            .min_by(|&a, &b| self.score(circles, a).total_cmp(&self.score(circles, b)))
             .unwrap_or(from)
     }
 

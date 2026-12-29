@@ -99,11 +99,6 @@ fn is_number(word: &str) -> bool {
     word.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// The words of a Fortran statement, without its label.
-fn fortran_words(line: &str) -> Vec<String> {
-    fortran_statement(line).1
-}
-
 /// The name of the program unit a statement opens, if it opens one.
 fn fortran_unit(words: &[String]) -> Option<String> {
     let at = words
@@ -144,7 +139,10 @@ fn fortran_interface(words: &[String]) -> Option<bool> {
 /// to the `end` that closes them. Units contained in one are part of it;
 /// those of an interface block are no functions.
 pub fn fortran<'a>(code_lines: &[(usize, &'a str)]) -> Vec<FunctionBody<'a>> {
-    let statements: Vec<Vec<String>> = code_lines.iter().map(|(_, l)| fortran_words(l)).collect();
+    let statements: Vec<Vec<String>> = code_lines
+        .iter()
+        .map(|(_, l)| fortran_statement(l).1)
+        .collect();
     let mut in_interface = false;
     let declares = |i: usize| {
         if let Some(opens) = fortran_interface(&statements[i]) {

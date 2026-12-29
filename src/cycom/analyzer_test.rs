@@ -1,15 +1,16 @@
 use super::*;
 
-fn rust_markers() -> &'static ComplexityMarkers {
-    super::super::markers::markers_for("Rust").unwrap()
+fn markers(language: &str) -> &'static ComplexityMarkers {
+    super::super::markers::markers_for(language).unwrap()
 }
 
-fn python_markers() -> &'static ComplexityMarkers {
-    super::super::markers::markers_for("Python").unwrap()
-}
-
-fn c_markers() -> &'static ComplexityMarkers {
-    super::super::markers::markers_for("C").unwrap()
+/// Name and complexity of each function measured.
+fn measured(result: &FileComplexity) -> Vec<(&str, usize)> {
+    result
+        .functions
+        .iter()
+        .map(|f| (f.name.as_str(), f.complexity))
+        .collect()
 }
 
 fn make_lines(code: &str) -> (Vec<String>, Vec<LineKind>) {
@@ -21,7 +22,7 @@ fn make_lines(code: &str) -> (Vec<String>, Vec<LineKind>) {
 #[test]
 fn simple_function_no_branches() {
     let (lines, kinds) = make_lines("fn main() {\n    let x = 1;\n}\n");
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
+    let result = analyze(&lines, &kinds, markers("Rust")).unwrap();
     assert_eq!(result.functions.len(), 1);
     assert_eq!(result.functions[0].complexity, 1);
     assert_eq!(result.functions[0].level, CyclomaticLevel::Simple);
@@ -31,7 +32,7 @@ fn simple_function_no_branches() {
 fn function_with_if_and_and() {
     let (lines, kinds) =
         make_lines("fn foo() {\n    if x > 0 && y > 0 {\n        bar();\n    }\n}\n");
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
+    let result = analyze(&lines, &kinds, markers("Rust")).unwrap();
     assert_eq!(result.functions[0].complexity, 3);
 }
 
@@ -40,14 +41,14 @@ fn nested_if_and_for() {
     let (lines, kinds) = make_lines(
         "fn foo() {\n    if x > 0 {\n        for i in items {\n            bar();\n        }\n    }\n}\n",
     );
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
+    let result = analyze(&lines, &kinds, markers("Rust")).unwrap();
     assert_eq!(result.functions[0].complexity, 3);
 }
 
 #[test]
 fn word_boundary_notify_not_if() {
     let (lines, kinds) = make_lines("fn foo() {\n    notify();\n    ifdef();\n    life();\n}\n");
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
+    let result = analyze(&lines, &kinds, markers("Rust")).unwrap();
     assert_eq!(result.functions[0].complexity, 1);
 }
 
@@ -56,7 +57,7 @@ fn else_if_counts_as_one() {
     let (lines, kinds) = make_lines(
         "fn foo() {\n    if x > 0 {\n        a();\n    } else if y > 0 {\n        b();\n    }\n}\n",
     );
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
+    let result = analyze(&lines, &kinds, markers("Rust")).unwrap();
     assert_eq!(result.functions[0].complexity, 3);
 }
 
@@ -64,7 +65,7 @@ fn else_if_counts_as_one() {
 fn two_rust_functions() {
     let (lines, kinds) =
         make_lines("fn foo() {\n    if x > 0 {\n        a();\n    }\n}\nfn bar() {\n    b();\n}\n");
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
+    let result = analyze(&lines, &kinds, markers("Rust")).unwrap();
     assert_eq!(result.functions.len(), 2);
     assert_eq!(result.functions[0].complexity, 2);
     assert_eq!(result.functions[0].name, "foo");
@@ -81,7 +82,7 @@ fn python_function_by_indent() {
         make_lines("def foo():\n    if x > 0:\n        bar()\n\ndef baz():\n    pass\n");
     let mut kinds = kinds;
     kinds[3] = LineKind::Blank;
-    let result = analyze(&lines, &kinds, python_markers()).unwrap();
+    let result = analyze(&lines, &kinds, markers("Python")).unwrap();
     assert_eq!(result.functions.len(), 2);
     assert_eq!(result.functions[0].name, "foo");
     assert_eq!(result.functions[0].complexity, 2);
@@ -94,7 +95,7 @@ fn c_family_function_detection() {
     let (lines, kinds) = make_lines(
         "int main(int argc, char *argv[]) {\n    if (argc > 1) {\n        printf(\"hi\");\n    }\n    return 0;\n}\n",
     );
-    let result = analyze(&lines, &kinds, c_markers()).unwrap();
+    let result = analyze(&lines, &kinds, markers("C")).unwrap();
     assert_eq!(result.functions.len(), 1);
     assert_eq!(result.functions[0].name, "main");
     assert_eq!(result.functions[0].complexity, 2);
@@ -103,8 +104,7 @@ fn c_family_function_detection() {
 #[test]
 fn file_with_no_functions_uses_implicit() {
     let (lines, kinds) = make_lines("let x = 1;\nif true { foo(); }\n");
-    let markers = super::super::markers::markers_for("Haskell").unwrap();
-    let result = analyze(&lines, &kinds, markers).unwrap();
+    let result = analyze(&lines, &kinds, markers("Haskell")).unwrap();
     assert_eq!(result.functions.len(), 1);
     assert_eq!(result.functions[0].name, "<file>");
 }
@@ -114,13 +114,8 @@ fn code_outside_functions_that_branches_is_file() {
     let (lines, kinds) = make_lines(
         "import sys\n\ndef f(x):\n    return x\n\nif len(sys.argv) > 1 and sys.argv[1]:\n    for a in sys.argv:\n        print(f(a))\n",
     );
-    let result = analyze(&lines, &kinds, python_markers()).unwrap();
-    let found: Vec<_> = result
-        .functions
-        .iter()
-        .map(|f| (f.name.as_str(), f.complexity))
-        .collect();
-    assert_eq!(found, vec![("<file>", 4), ("f", 1)]);
+    let result = analyze(&lines, &kinds, markers("Python")).unwrap();
+    assert_eq!(measured(&result), [("<file>", 4), ("f", 1)]);
     assert_eq!(result.total_complexity, 5);
     assert_eq!(result.max_complexity, 4);
 }
@@ -130,7 +125,7 @@ fn code_outside_functions_without_branches_is_not_measured() {
     let (lines, kinds) = make_lines(
         "use std::io;\nconst N: u32 = 1;\nimpl Display for Level {\n    fn fmt(&self) {\n        if x {}\n    }\n}\nunsafe impl<T> Send for Box<T> {}\n",
     );
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
+    let result = analyze(&lines, &kinds, markers("Rust")).unwrap();
     assert_eq!(result.functions.len(), 1);
     assert_eq!(result.functions[0].name, "fmt");
 }
@@ -140,14 +135,8 @@ fn methods_of_a_kotlin_class_with_a_constructor_are_measured_apart() {
     let (lines, kinds) = make_lines(
         "class Repo(private val db: Db) {\n    fun find(id: Int): Row? {\n        if (id < 0) return null\n        return db.get(id)\n    }\n    fun all(limit: Int): List<Row> {\n        if (limit <= 0) return emptyList()\n        for (r in db.rows()) { if (r.ok) out.add(r) }\n        return out\n    }\n}\n",
     );
-    let markers = super::super::markers::markers_for("Kotlin").unwrap();
-    let result = analyze(&lines, &kinds, markers).unwrap();
-    let found: Vec<_> = result
-        .functions
-        .iter()
-        .map(|f| (f.name.as_str(), f.complexity))
-        .collect();
-    assert_eq!(found, vec![("find", 2), ("all", 4)]);
+    let result = analyze(&lines, &kinds, markers("Kotlin")).unwrap();
+    assert_eq!(measured(&result), [("find", 2), ("all", 4)]);
 }
 
 #[test]
@@ -186,15 +175,14 @@ fn threshold_boundaries() {
 
 #[test]
 fn empty_input_returns_none() {
-    let markers = rust_markers();
-    assert!(analyze(&[], &[], markers).is_none());
+    assert!(analyze(&[], &[], markers("Rust")).is_none());
 }
 
 #[test]
 fn all_comments_returns_none() {
     let lines = vec!["// comment".to_string()];
     let kinds = vec![LineKind::Comment];
-    assert!(analyze(&lines, &kinds, rust_markers()).is_none());
+    assert!(analyze(&lines, &kinds, markers("Rust")).is_none());
 }
 
 #[test]
@@ -234,7 +222,7 @@ fn keywords_in_strings_not_counted() {
     let (lines, kinds) = make_lines(
         "fn foo() {\n    let kw = [\"if\", \"for\", \"while\", \"match\"];\n    let s = \"if x && y || z\";\n}\n",
     );
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
+    let result = analyze(&lines, &kinds, markers("Rust")).unwrap();
     assert_eq!(result.functions[0].complexity, 1);
 }
 
@@ -243,7 +231,7 @@ fn braces_in_char_literals_not_counted() {
     let (lines, kinds) = make_lines(
         "fn foo() {\n    if c == '{' {\n        bar();\n    }\n}\nfn bar() {\n    baz();\n}\n",
     );
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
+    let result = analyze(&lines, &kinds, markers("Rust")).unwrap();
     assert_eq!(result.functions.len(), 2);
     assert_eq!(result.functions[0].name, "foo");
     assert_eq!(result.functions[0].complexity, 2);
@@ -286,15 +274,9 @@ defmodule Branches do
     Enum.map(xs, fn x -> x + 1 end)
   end
 end";
-    let markers = super::super::markers::markers_for("Elixir").unwrap();
     let (lines, kinds) = make_lines(code);
-    let found: Vec<(String, usize)> = analyze(&lines, &kinds, markers)
-        .unwrap()
-        .functions
-        .into_iter()
-        .map(|f| (f.name, f.complexity))
-        .collect();
-    let expected: Vec<(String, usize)> = [
+    let result = analyze(&lines, &kinds, markers("Elixir")).unwrap();
+    let expected = [
         ("with_it", 2),
         ("unless_it", 2),
         ("receive_it", 3),
@@ -302,20 +284,16 @@ end";
         ("case_it", 3),
         ("bool_it", 4),
         ("map_it", 1),
-    ]
-    .iter()
-    .map(|(n, c)| (n.to_string(), *c))
-    .collect();
-    assert_eq!(found, expected);
+    ];
+    assert_eq!(measured(&result), expected);
 }
 
 #[test]
 fn kaikai_default_of_an_option_is_a_branch() {
-    let markers = super::super::markers::markers_for("Kaikai").unwrap();
     let code = "fn port(env: Map[String, Int]) : Int {\n  \
                 let p = env |> map.get(\"PORT\") ?? 8080; p\n}\n";
     let (lines, kinds) = make_lines(code);
-    let result = analyze(&lines, &kinds, markers).unwrap();
+    let result = analyze(&lines, &kinds, markers("Kaikai")).unwrap();
     assert_eq!(result.functions[0].complexity, 2);
 }
 
@@ -337,13 +315,8 @@ def after():
     return 1
 ";
     let (lines, kinds) = make_lines(src);
-    let result = analyze(&lines, &kinds, python_markers()).unwrap();
-    let found: Vec<(&str, usize)> = result
-        .functions
-        .iter()
-        .map(|f| (f.name.as_str(), f.complexity))
-        .collect();
-    assert_eq!(found, [("black_style", 5), ("after", 1)]);
+    let result = analyze(&lines, &kinds, markers("Python")).unwrap();
+    assert_eq!(measured(&result), [("black_style", 5), ("after", 1)]);
 }
 
 #[test]
@@ -359,9 +332,8 @@ rescue StandardError
   nil
 end
 ";
-    let markers = super::super::markers::markers_for("Ruby").unwrap();
     let (lines, kinds) = make_lines(src);
-    let result = analyze(&lines, &kinds, markers).unwrap();
+    let result = analyze(&lines, &kinds, markers("Ruby")).unwrap();
     assert_eq!(result.functions.len(), 1);
     assert_eq!(result.functions[0].complexity, 6);
 }
@@ -383,23 +355,16 @@ defmodule R do
   def next_one(x), do: x
 end
 ";
-    let markers = super::super::markers::markers_for("Elixir").unwrap();
     let (lines, kinds) = make_lines(src);
-    let result = analyze(&lines, &kinds, markers).unwrap();
-    let found: Vec<(&str, usize)> = result
-        .functions
-        .iter()
-        .map(|f| (f.name.as_str(), f.complexity))
-        .collect();
+    let result = analyze(&lines, &kinds, markers("Elixir")).unwrap();
     // if, and, <, the `e in ArgumentError` clause and the `if` in it; the
     // catch-all `_` clause is no branch.
-    assert_eq!(found, [("with_rescue", 6), ("next_one", 1)]);
+    assert_eq!(measured(&result), [("with_rescue", 6), ("next_one", 1)]);
 }
 
 fn complexity_of(language: &str, code: &str) -> Vec<usize> {
-    let markers = super::super::markers::markers_for(language).unwrap();
     let (lines, kinds) = make_lines(code);
-    analyze(&lines, &kinds, markers)
+    analyze(&lines, &kinds, markers(language))
         .unwrap()
         .functions
         .iter()
@@ -462,7 +427,7 @@ fn a_keyword_naming_a_key_a_symbol_or_a_method_is_no_branch() {
 fn a_rust_closure_without_parameters_is_no_decision() {
     let complexity = |code: &str| {
         let (lines, kinds) = make_lines(code);
-        analyze(&lines, &kinds, rust_markers()).unwrap().functions[0].complexity
+        analyze(&lines, &kinds, markers("Rust")).unwrap().functions[0].complexity
     };
     assert_eq!(
         complexity("fn f(x: Option<u8>) -> u8 {\n    x.unwrap_or_else(|| 0)\n}\n"),
@@ -479,6 +444,6 @@ fn a_rust_closure_without_parameters_is_no_decision() {
 #[test]
 fn a_bar_pair_is_an_operator_where_bars_head_no_closure() {
     let (lines, kinds) = make_lines("int f(int a, int b) {\n    return g(|| a);\n}\n");
-    let result = analyze(&lines, &kinds, c_markers()).unwrap();
+    let result = analyze(&lines, &kinds, markers("C")).unwrap();
     assert_eq!(result.functions[0].complexity, 2);
 }

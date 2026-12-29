@@ -27,14 +27,12 @@ pub(crate) fn analyze_file(
     spec: &LanguageSpec,
     exclude_tests: bool,
 ) -> Result<Option<FileIndentMetrics>, Box<dyn Error>> {
-    let (lines, kinds) = match read_and_classify(path, spec, exclude_tests)? {
-        Some(v) => v,
-        None => return Ok(None),
+    let Some((lines, kinds)) = read_and_classify(path, spec, exclude_tests)? else {
+        return Ok(None);
     };
 
-    let metrics = match analyze(&lines, &kinds, TAB_WIDTH) {
-        Some(m) => m,
-        None => return Ok(None),
+    let Some(metrics) = analyze(&lines, &kinds, TAB_WIDTH) else {
+        return Ok(None);
     };
 
     Ok(Some(FileIndentMetrics {

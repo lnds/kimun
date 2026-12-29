@@ -14,6 +14,7 @@ use serde::Serialize;
 use crate::branches::{count_ternaries, names_something};
 use crate::detection::closures;
 use crate::lang::counter::LineKind;
+use crate::lang::literals::is_word_byte;
 use crate::util::mask_strings;
 
 use super::detection::detect_functions;
@@ -89,10 +90,6 @@ pub fn analyze(
     kinds: &[LineKind],
     markers: &ComplexityMarkers,
 ) -> Option<FileComplexity> {
-    if lines.is_empty() || kinds.is_empty() {
-        return None;
-    }
-
     let code_lines = crate::detection::code_lines(lines, kinds, markers);
 
     if code_lines.is_empty() {
@@ -151,13 +148,12 @@ fn count_multiword_keywords(line: &str, markers: &ComplexityMarkers) -> (usize, 
 
 /// Count single-word keywords using the (already multi-word-masked) line.
 fn count_singleword_keywords(masked_line: &str, markers: &ComplexityMarkers) -> usize {
-    let mut count = 0;
-    for kw in markers.keywords {
-        if !kw.contains(' ') {
-            count += count_keyword_as(masked_line, kw, markers.keys);
-        }
-    }
-    count
+    markers
+        .keywords
+        .iter()
+        .filter(|kw| !kw.contains(' '))
+        .map(|kw| count_keyword_as(masked_line, kw, markers.keys))
+        .sum()
 }
 
 /// Count operator occurrences (substring match on the original stripped
@@ -235,12 +231,7 @@ fn count_keyword_as(line: &str, keyword: &str, keys: bool) -> usize {
 /// Whether the `len` bytes at `at` are a whole word.
 fn is_word_at(line: &[u8], at: usize, len: usize) -> bool {
     let before = at.checked_sub(1).map(|b| line[b]);
-    !before.is_some_and(is_word_char) && !line.get(at + len).is_some_and(|b| is_word_char(*b))
-}
-
-/// Check whether a byte is a word character (alphanumeric or underscore).
-fn is_word_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
+    !before.is_some_and(is_word_byte) && !line.get(at + len).is_some_and(|b| is_word_byte(*b))
 }
 
 /// Count non-overlapping occurrences of an operator substring in a line.

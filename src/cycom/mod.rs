@@ -26,14 +26,9 @@ pub(crate) fn analyze_view(code: &CodeView) -> Option<analyzer::FileComplexity> 
     let cm = markers_for(code.spec.name)?;
     let (view, kinds) = code.read();
     let mut fc = analyze(view, kinds, cm)?;
-    as_written(&mut fc, code.lines, code.spec);
-    Some(fc)
-}
-
-/// The names of the functions of `fc` as `lines` write them.
-fn as_written(fc: &mut analyzer::FileComplexity, lines: &[String], spec: &LanguageSpec) {
     let functions = fc.functions.iter_mut().map(|f| (&mut f.name, f.start_line));
-    case_fold::names_as_written(functions, lines, spec);
+    case_fold::names_as_written(functions, code.lines, code.spec);
+    Some(fc)
 }
 
 /// Read a file from disk, classify lines, detect functions, and compute

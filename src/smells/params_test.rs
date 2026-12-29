@@ -1,40 +1,14 @@
-use crate::detection::{FunctionDetectionMarkers, FunctionSyntax};
-use crate::lang::counter::LineKind;
+use crate::cycom::markers::markers_for;
+use crate::smells::tests::{all_code, lines};
 
 use super::*;
-
-/// Minimal markers for testing (Rust-like).
-struct TestMarkers;
-
-impl FunctionDetectionMarkers for TestMarkers {
-    fn function_markers(&self) -> &[&str] {
-        &["fn "]
-    }
-    fn brace_scoped(&self) -> bool {
-        true
-    }
-    fn function_syntax(&self) -> FunctionSyntax {
-        FunctionSyntax::KeywordWithLifetimes
-    }
-    fn line_comments(&self) -> &[&str] {
-        &["//"]
-    }
-}
-
-fn lines(s: &str) -> Vec<String> {
-    s.lines().map(String::from).collect()
-}
-
-fn all_code(n: usize) -> Vec<LineKind> {
-    vec![LineKind::Code; n]
-}
 
 #[test]
 fn long_params_detected() {
     let src = "fn baz(a: i32, b: i32, c: i32, d: i32, e: i32) {\n}\n";
     let ls = lines(src);
     let kinds = all_code(ls.len());
-    let smells = detect_long_params(&ls, &kinds, &TestMarkers, 4);
+    let smells = detect_long_params(&ls, &kinds, markers_for("Rust").unwrap(), 4);
     assert_eq!(smells.len(), 1);
     assert_eq!(smells[0].kind, SmellKind::LongParameterList);
     assert!(smells[0].detail.contains("5 params"));
@@ -46,7 +20,7 @@ fn long_params_multiline_detected() {
         "fn process(\n    a: i32,\n    b: i32,\n    c: i32,\n    d: i32,\n    e: i32,\n) {\n}\n";
     let ls = lines(src);
     let kinds = all_code(ls.len());
-    let smells = detect_long_params(&ls, &kinds, &TestMarkers, 4);
+    let smells = detect_long_params(&ls, &kinds, markers_for("Rust").unwrap(), 4);
     assert_eq!(smells.len(), 1, "multi-line signature should be detected");
     assert!(smells[0].detail.contains("5 params"));
 }
@@ -56,13 +30,13 @@ fn few_params_not_detected() {
     let src = "fn qux(a: i32, b: i32) {\n}\n";
     let ls = lines(src);
     let kinds = all_code(ls.len());
-    let smells = detect_long_params(&ls, &kinds, &TestMarkers, 4);
+    let smells = detect_long_params(&ls, &kinds, markers_for("Rust").unwrap(), 4);
     assert!(smells.is_empty());
 }
 
 /// The parameter count reported for each function of `src` in `language`.
 fn reported(language: &str, src: &str) -> Vec<String> {
-    let markers = crate::cycom::markers::markers_for(language).unwrap();
+    let markers = markers_for(language).unwrap();
     let ls = lines(src);
     let kinds = all_code(ls.len());
     detect_long_params(&ls, &kinds, markers, 0)

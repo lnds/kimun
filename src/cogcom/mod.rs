@@ -34,14 +34,10 @@ pub(crate) fn analyze_view(code: &CodeView) -> Option<analyzer::FileCognitive> {
     let cm = cognitive_markers_for(code.spec.name)?;
     let (view, kinds) = code.read();
     let mut fc = analyze(view, kinds, cm)?;
-    as_written(&mut fc, code.lines, code.spec);
-    Some(fc)
-}
-
-/// The names of the functions of `fc` as `lines` write them.
-fn as_written(fc: &mut analyzer::FileCognitive, lines: &[String], spec: &LanguageSpec) {
+    // Function names are given as the source writes them.
     let functions = fc.functions.iter_mut().map(|f| (&mut f.name, f.start_line));
-    case_fold::names_as_written(functions, lines, spec);
+    case_fold::names_as_written(functions, code.lines, code.spec);
+    Some(fc)
 }
 
 /// Read a file from disk, classify lines, and compute cognitive complexity.

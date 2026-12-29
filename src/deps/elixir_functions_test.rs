@@ -44,9 +44,9 @@ const CONTEXT: &str = r#"defmodule Booking.Insights do
 end
 "#;
 
-/// The 1-based number of the first line of `CONTEXT` holding `needle`.
-fn line_of(needle: &str) -> usize {
-    CONTEXT
+/// The 1-based number of the first line of `source` holding `needle`.
+fn line_of(source: &str, needle: &str) -> usize {
+    source
         .lines()
         .position(|l| l.contains(needle))
         .unwrap_or_else(|| panic!("no line with {needle:?}"))
@@ -54,7 +54,7 @@ fn line_of(needle: &str) -> usize {
 }
 
 fn changed(needles: &[&str]) -> Result<Vec<String>, Unnarrowed> {
-    let lines: Vec<usize> = needles.iter().map(|n| line_of(n)).collect();
+    let lines: Vec<usize> = needles.iter().map(|n| line_of(CONTEXT, n)).collect();
     told(CONTEXT, &lines)
 }
 
@@ -69,13 +69,15 @@ fn functions_with_their_lines() {
     // The doc and the spec above a function are part of it.
     assert_eq!(
         span("arrange"),
-        (true, line_of("@doc"), line_of("|> record(:arranged)") + 1)
+        (
+            true,
+            line_of(CONTEXT, "@doc"),
+            line_of(CONTEXT, "|> record(:arranged)") + 1
+        )
     );
-    assert_eq!(span("revoke").2, line_of("def revoke"));
-    assert_eq!(
-        span("check"),
-        (false, line_of("defp check"), line_of("defp check") + 2)
-    );
+    assert_eq!(span("revoke").2, line_of(CONTEXT, "def revoke"));
+    let check = line_of(CONTEXT, "defp check");
+    assert_eq!(span("check"), (false, check, check + 2));
     // Each clause is listed.
     assert_eq!(found.iter().filter(|f| f.name == "allowed?").count(), 2);
     let names: Vec<&str> = found.iter().map(|f| f.name.as_str()).collect();
@@ -215,12 +217,8 @@ const COMPONENTS: &str = r#"defmodule Web.Components do
 end
 "#;
 
-fn component_line(needle: &str) -> usize {
-    COMPONENTS.lines().position(|l| l.contains(needle)).unwrap() + 1
-}
-
 fn changed_component(needle: &str) -> Result<Vec<String>, Unnarrowed> {
-    told(COMPONENTS, &[component_line(needle)])
+    told(COMPONENTS, &[line_of(COMPONENTS, needle)])
 }
 
 #[test]
@@ -256,8 +254,8 @@ fn a_rescue_at_the_indentation_of_a_function_is_part_of_it() {
         .into_iter()
         .find(|f| f.name == "fetch")
         .unwrap();
-    assert_eq!(fetch.first_line, component_line("def fetch"));
-    assert_eq!(fetch.last_line, component_line("cleanup()") + 1);
+    assert_eq!(fetch.first_line, line_of(COMPONENTS, "def fetch"));
+    assert_eq!(fetch.last_line, line_of(COMPONENTS, "cleanup()") + 1);
 }
 
 #[test]
@@ -298,29 +296,25 @@ const COUNTRIES: &str = r#"defmodule Geo do
 end
 "#;
 
-fn country_line(needle: &str) -> usize {
-    COUNTRIES.lines().position(|l| l.contains(needle)).unwrap() + 1
-}
-
 #[test]
 fn every_line_of_an_attribute_value_changes_its_readers() {
     for needle in ["\"PE\"", "# Peru", "  ]", "@valid_countries ["] {
         assert_eq!(
-            told(COUNTRIES, &[country_line(needle)]).unwrap(),
+            told(COUNTRIES, &[line_of(COUNTRIES, needle)]).unwrap(),
             ["valid?", "valid_countries"],
             "{needle}"
         );
     }
     // Inside a sigil, the words are blank once literals are set aside.
     assert_eq!(
-        told(COUNTRIES, &[country_line("    PE")]).unwrap(),
+        told(COUNTRIES, &[line_of(COUNTRIES, "    PE")]).unwrap(),
         ["check", "known?"]
     );
 }
 
 #[test]
 fn an_attribute_that_reads_a_changed_one_changes_too() {
-    let narrowed = changed_functions(COUNTRIES, &[country_line("    CL")]).unwrap();
+    let narrowed = changed_functions(COUNTRIES, &[line_of(COUNTRIES, "    CL")]).unwrap();
     assert_eq!(
         narrowed.functions.into_iter().collect::<Vec<_>>(),
         ["check", "known?"]
@@ -336,7 +330,7 @@ fn an_attribute_that_reads_a_changed_one_changes_too() {
         [("@all_codes".to_string(), vec!["known?".to_string()])]
     );
 
-    let pattern = changed_functions(COUNTRIES, &[country_line("@pattern")]).unwrap();
+    let pattern = changed_functions(COUNTRIES, &[line_of(COUNTRIES, "@pattern")]).unwrap();
     assert_eq!(pattern.functions.into_iter().collect::<Vec<_>>(), ["check"]);
     assert_eq!(pattern.attributes.keys().collect::<Vec<_>>(), ["@pattern"]);
 }

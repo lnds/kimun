@@ -57,32 +57,20 @@
 use serde::Deserialize;
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(default)]
 pub struct KimunConfig {
-    #[serde(default)]
     pub smells: SmellsConfig,
-    #[serde(default)]
     pub dups: DupsConfig,
-    #[serde(default)]
     pub score: ScoreConfig,
-    #[serde(default)]
     pub age: AgeConfig,
-    #[serde(default)]
     pub tc: TcConfig,
-    #[serde(default)]
     pub hotspots: HotspotsConfig,
-    #[serde(default)]
     pub impact: ImpactConfig,
-    #[serde(default)]
     pub map: MapConfig,
-    #[serde(default)]
     pub exclude: ExcludeConfig,
-    #[serde(default)]
     pub kinds: KindsConfig,
-    #[serde(default)]
     pub docs: DocsConfig,
-    #[serde(default)]
     pub walk: WalkSettings,
-    #[serde(default)]
     pub blame: BlameConfig,
 }
 
@@ -106,14 +94,13 @@ impl BlameConfig {
 /// What the walk of every command goes into: submodules, and other
 /// repositories nested in the tree, only when `submodules` is true.
 #[derive(Debug, Deserialize)]
+#[serde(default)]
 pub struct WalkSettings {
     /// Read submodules, at a ref as in the working tree, as `--submodules` does.
-    #[serde(default)]
     pub submodules: bool,
     /// Honor `.gitignore`, `.git/info/exclude` and the global excludes file,
     /// at a ref as in the working tree; false reads what they match, as
     /// `--no-gitignore` does.
-    #[serde(default = "WalkSettings::default_gitignore")]
     pub gitignore: bool,
 }
 
@@ -127,10 +114,6 @@ impl Default for WalkSettings {
 }
 
 impl WalkSettings {
-    fn default_gitignore() -> bool {
-        true
-    }
-
     /// Whether `.gitignore` is honored: unless `--no-gitignore` is given or the key is false.
     pub fn honors_gitignore(&self, no_flag: bool) -> bool {
         self.gitignore && !no_flag
@@ -145,16 +128,14 @@ impl WalkSettings {
 /// Which documents describe which code, for the documentation block of
 /// `km impact`.
 #[derive(Debug, Default, Deserialize)]
+#[serde(default)]
 pub struct DocsConfig {
     /// Globs of code, relative to the repository, and the documents that
     /// describe them: `"apps/payments/**" = "kb/payments/**"`.
-    #[serde(default)]
     pub covers: std::collections::BTreeMap<String, OneOrMany>,
     /// Globs of documents that never need to follow the code.
-    #[serde(default)]
     pub ignore: Vec<String>,
     /// What each coding agent reads, for `km docs context`, by its name.
-    #[serde(default)]
     pub agents: std::collections::BTreeMap<String, AgentConfig>,
 }
 
@@ -199,34 +180,28 @@ impl OneOrMany {
 /// What kind each file is, besides what its language and path say, and
 /// whether infrastructure is measured apart from code by default.
 #[derive(Debug, Default, Deserialize)]
+#[serde(default)]
 pub struct KindsConfig {
     /// Infrastructure written in a language of code (Terraform,
     /// Dockerfiles) is no longer measured as code unless `--kind` asks.
-    #[serde(default)]
     pub separate: bool,
     /// Globs against the path relative to the analysis root.
-    #[serde(default)]
     pub code: Vec<String>,
-    #[serde(default)]
     pub docs: Vec<String>,
-    #[serde(default)]
     pub infra: Vec<String>,
-    #[serde(default)]
     pub data: Vec<String>,
 }
 
 /// Files and directories every command leaves out, added to the
 /// `--exclude-dir`, `--exclude-ext` and `--exclude` flags.
 #[derive(Debug, Default, Deserialize)]
+#[serde(default)]
 pub struct ExcludeConfig {
     /// Directory names, matched at any depth, as `--exclude-dir`.
-    #[serde(default)]
     pub dirs: Vec<String>,
     /// File extensions, case-insensitive, as `--exclude-ext`.
-    #[serde(default)]
     pub extensions: Vec<String>,
     /// Globs against the path relative to the analysis root, as `--exclude`.
-    #[serde(default)]
     pub patterns: Vec<String>,
 }
 
@@ -404,20 +379,18 @@ impl KimunConfig {
     /// Load `.kimun.toml` from the git root or current directory.
     /// Returns default config if no file is found or it cannot be parsed.
     pub fn load() -> Self {
-        Self::try_load().unwrap_or_default()
+        Self::find()
+            .and_then(|path| Self::read(&path))
+            .unwrap_or_default()
     }
 
     /// The configuration of the repository at `root`; defaults when it has
     /// none or it cannot be read.
     pub fn load_from(root: &std::path::Path) -> Self {
-        std::fs::read_to_string(root.join(".kimun.toml"))
-            .ok()
-            .and_then(|content| toml::from_str(&content).ok())
-            .unwrap_or_default()
+        Self::read(&root.join(".kimun.toml")).unwrap_or_default()
     }
 
-    fn try_load() -> Option<Self> {
-        let path = Self::find()?;
+    fn read(path: &std::path::Path) -> Option<Self> {
         let content = std::fs::read_to_string(path).ok()?;
         toml::from_str(&content).ok()
     }

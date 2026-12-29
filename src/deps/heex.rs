@@ -21,17 +21,14 @@ pub fn owners(path: &Path) -> Vec<PathBuf> {
     let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
         return Vec::new();
     };
-    let Some(dir) = path.parent() else {
-        return Vec::new();
-    };
+    let dir = path.parent().unwrap_or(Path::new(""));
     let beside = name
         .strip_suffix(EXTENSION)
         .map(|stem| dir.join(format!("{stem}.ex")));
-    let above = dir.file_name().and_then(|d| d.to_str()).map(|d| {
-        dir.parent()
-            .unwrap_or(Path::new(""))
-            .join(format!("{d}.ex"))
-    });
+    let above = dir
+        .file_name()
+        .and_then(|d| d.to_str())
+        .map(|d| dir.with_file_name(format!("{d}.ex")));
     beside.into_iter().chain(above).collect()
 }
 

@@ -79,6 +79,7 @@ impl TokenRules {
 }
 
 /// Raw token counts extracted from source code.
+#[derive(Default)]
 pub struct TokenCounts {
     pub distinct_operators: HashSet<String>,
     pub distinct_operands: HashSet<String>,
@@ -95,12 +96,8 @@ fn classify_alphanumeric_token(token: &str, rules: &TokenRules, counts: &mut Tok
         counts.total_operators += 1;
     } else if rules.ignored_keywords.contains(&token) || rules.type_names.contains(&token) {
         // Skip ignored tokens
-    } else if is_numeric(token) {
-        // Numeric literal → operand
-        counts.distinct_operands.insert(token.to_string());
-        counts.total_operands += 1;
     } else {
-        // Identifier (variable name, function name, etc.) → operand.
+        // Identifier or numeric literal → operand.
         // Function names are operands; the call mechanism ()
         // is already counted as an operator via operator_symbols.
         counts.distinct_operands.insert(token.to_string());
@@ -124,12 +121,7 @@ pub fn count_tokens(
     rules: &TokenRules,
     line_comments: &[&str],
 ) -> TokenCounts {
-    let mut counts = TokenCounts {
-        distinct_operators: HashSet::new(),
-        distinct_operands: HashSet::new(),
-        total_operators: 0,
-        total_operands: 0,
-    };
+    let mut counts = TokenCounts::default();
 
     for line in code_lines {
         let masked = mask_literals(line, line_comments, rules.apostrophe);
@@ -192,17 +184,6 @@ fn try_match_symbol<'a>(rest: &[u8], symbols: &[&'a str]) -> Option<&'a str> {
         .iter()
         .find(|sym| rest.starts_with(sym.as_bytes()))
         .copied()
-}
-
-/// Check if a token is a numeric literal (starts with an ASCII digit).
-/// Covers decimal, hex (0x), binary (0b), and octal (0o) prefixes.
-fn is_numeric(token: &str) -> bool {
-    let bytes = token.as_bytes();
-    if bytes.is_empty() {
-        return false;
-    }
-    // Starts with digit, or 0x/0b/0o prefix
-    bytes[0].is_ascii_digit()
 }
 
 #[cfg(test)]

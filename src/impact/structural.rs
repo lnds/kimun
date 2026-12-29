@@ -185,11 +185,13 @@ impl Reverse {
         Self { sources, tests }
     }
 
-    /// The sources that use `frontier`, then those that use them, and so
-    /// on, each group one step further. Files in `seen` are not reached again.
-    fn levels_beyond(&self, frontier: &[usize], mut seen: HashSet<usize>) -> Vec<Vec<usize>> {
+    /// The sources reached from `origins`, grouped by distance from 1: those
+    /// that use them, then those that use these, and so on. No file is
+    /// reached twice.
+    fn levels(&self, origins: &[usize]) -> Vec<Vec<usize>> {
+        let mut seen: HashSet<usize> = origins.iter().copied().collect();
         let mut levels = Vec::new();
-        let mut frontier = frontier.to_vec();
+        let mut frontier = origins.to_vec();
         loop {
             let mut next: Vec<usize> = frontier
                 .iter()
@@ -204,11 +206,6 @@ impl Reverse {
             levels.push(next.clone());
             frontier = next;
         }
-    }
-
-    /// The sources reached from `origins`, grouped by distance from 1.
-    fn levels(&self, origins: &[usize]) -> Vec<Vec<usize>> {
-        self.levels_beyond(origins, origins.iter().copied().collect())
     }
 }
 

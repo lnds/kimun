@@ -9,11 +9,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use git2::{
-    Config, ConfigEntry, Delta, DiffDelta, FileMode, ObjectType, Oid, Repository, Tree, TreeEntry,
+    Config, ConfigEntry, DiffDelta, FileMode, ObjectType, Oid, Repository, Tree, TreeEntry,
 };
 
-use super::changeset::diff_workdir;
-use super::{FileChange, GitRepo};
+use super::changeset::{classify, diff_workdir};
+use super::{ChangeKind, FileChange, GitRepo};
 
 /// A submodule the extraction could not read, with what to run about it.
 pub struct LeftOut {
@@ -200,7 +200,7 @@ impl<'r> Level<'r> {
             repo,
             workdir,
             names: gitmodules
-                .map(|t| gitmodules_names(repo, t))
+                .and_then(|t| read_gitmodules(repo, t))
                 .unwrap_or_default(),
             links: checks_out_links(repo),
         }
@@ -218,7 +218,7 @@ impl<'r> Level<'r> {
                     .map(Opened::of)
                     .map_err(|_| self.no_repository(rel));
             }
-            if self.has_gitlink(rel) {
+            if has_gitlink(self.repo, rel) {
                 return Err(Unreadable::NotCheckedOut {
                     parent: at.parent(),
                 });
@@ -244,22 +244,21 @@ impl<'r> Level<'r> {
     fn no_repository(&self, rel: &Path) -> Unreadable {
         if !self.names.contains_key(rel) {
             Unreadable::NoUrl
-        } else if !self.has_gitlink(rel) {
+        } else if !has_gitlink(self.repo, rel) {
             Unreadable::Gone
         } else {
             Unreadable::NoRepository
         }
     }
+}
 
-    /// Whether the index of this repository holds a gitlink at `rel`.
-    fn has_gitlink(&self, rel: &Path) -> bool {
-        let gitlink = u32::from(FileMode::Commit);
-        self.repo
-            .index()
-            .ok()
-            .and_then(|index| index.get_path(rel, 0))
-            .is_some_and(|entry| entry.mode == gitlink)
-    }
+/// Whether the index of `repo` holds a gitlink at `rel`.
+fn has_gitlink(repo: &Repository, rel: &Path) -> bool {
+    let gitlink = u32::from(FileMode::Commit);
+    repo.index()
+        .ok()
+        .and_then(|index| index.get_path(rel, 0))
+        .is_some_and(|entry| entry.mode == gitlink)
 }
 
 /// Mark `dir`, where a tree is written, as a repository: an empty `.git`
@@ -313,13 +312,8 @@ fn checks_out_links(repo: &Repository) -> bool {
 }
 
 /// The name of each submodule by its path, from the `.gitmodules` at the
-/// root of `tree`. Read by libgit2's parser through a temporary file.
-fn gitmodules_names(repo: &Repository, tree: &Tree) -> HashMap<PathBuf, String> {
-    read_gitmodules(repo, tree).unwrap_or_default()
-}
-
-/// The names of [`gitmodules_names`], or none when `tree` has no
-/// `.gitmodules` or it cannot be parsed.
+/// root of `tree`, read by libgit2's parser through a temporary file. `None`
+/// when `tree` has no `.gitmodules` or it cannot be parsed.
 fn read_gitmodules(repo: &Repository, tree: &Tree) -> Option<HashMap<PathBuf, String>> {
     let blob = repo.find_blob(tree.get_name(".gitmodules")?.id()).ok()?;
     let file = tempfile::NamedTempFile::new().ok()?;
@@ -345,14 +339,8 @@ impl GitRepo {
     /// of the repository: its directory holds `.git`, or the index records a
     /// gitlink there.
     pub fn is_submodule_now(&self, path: &Path) -> bool {
-        let gitlink = u32::from(FileMode::Commit);
         self.root.join(path).join(".git").symlink_metadata().is_ok()
-            || self
-                .repo
-                .index()
-                .ok()
-                .and_then(|index| index.get_path(path, 0))
-                .is_some_and(|entry| entry.mode == gitlink)
+            || has_gitlink(&self.repo, path)
     }
 }
 
@@ -509,17 +497,10 @@ pub(super) fn collect_changes(
 /// The change a delta stands for, under `prefix`: files added, modified or
 /// renamed, not deleted.
 fn file_change(delta: &DiffDelta, prefix: &Path) -> Option<FileChange> {
-    let old_path = match delta.status() {
-        Delta::Added | Delta::Untracked | Delta::Copied => None,
-        Delta::Modified | Delta::Renamed | Delta::Typechange => {
-            delta.old_file().path().map(|p| prefix.join(p))
-        }
-        _ => return None,
-    };
-    let path = delta.new_file().path()?;
-    Some(FileChange {
+    let (kind, path, old_path) = classify(delta)?;
+    (kind != ChangeKind::Deleted).then(|| FileChange {
         path: prefix.join(path),
-        old_path,
+        old_path: old_path.map(|p| prefix.join(p)),
     })
 }
 

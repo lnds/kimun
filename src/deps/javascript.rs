@@ -287,11 +287,7 @@ fn file_at(path: &Path, known: &HashSet<PathBuf>) -> Option<PathBuf> {
         _ => &[],
     };
     let source = sources.iter().map(|ext| path.with_extension(ext));
-    let with_ext = EXTENSIONS.iter().map(|ext| {
-        let mut name = path.clone().into_os_string();
-        name.push(format!(".{ext}"));
-        PathBuf::from(name)
-    });
+    let with_ext = EXTENSIONS.iter().map(|ext| path.with_added_extension(ext));
     let index = EXTENSIONS
         .iter()
         .map(|ext| path.join(format!("index.{ext}")));

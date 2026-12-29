@@ -18,7 +18,6 @@ use crate::code_view::CodeView;
 use crate::lang::counter::LineKind;
 use crate::lang::language::LanguageSpec;
 use crate::report_helpers;
-use crate::string_mask::code_view;
 use crate::util::read_and_classify;
 use crate::walk::WalkConfig;
 use analyzer::compute;
@@ -72,28 +71,17 @@ pub(crate) fn analyze_file(
     spec: &LanguageSpec,
     exclude_tests: bool,
 ) -> Result<Option<FileHalsteadMetrics>, Box<dyn Error>> {
-    let rules = match rules_for(spec.name) {
-        Some(r) => r,
-        None => return Ok(None),
-    };
-
-    let (lines, kinds) = match read_and_classify(path, spec, exclude_tests)? {
-        Some(v) => v,
-        None => return Ok(None),
-    };
-    let (lines, kinds) = code_view(&lines, &kinds, spec);
-    let code_lines = measured_lines(&lines, &kinds, spec);
-    if code_lines.is_empty() {
+    // An unsupported language is not even read.
+    if rules_for(spec.name).is_none() {
         return Ok(None);
     }
 
-    let counts = count_tokens(&code_lines, rules, spec.line_comments);
-    let metrics = match compute(&counts) {
-        Some(m) => m,
-        None => return Ok(None),
+    let Some((lines, kinds)) = read_and_classify(path, spec, exclude_tests)? else {
+        return Ok(None);
     };
+    let metrics = analyze_view(&CodeView::of(&lines, &kinds, spec));
 
-    Ok(Some(FileHalsteadMetrics {
+    Ok(metrics.map(|metrics| FileHalsteadMetrics {
         path: path.to_path_buf(),
         language: spec.name.to_string(),
         metrics,

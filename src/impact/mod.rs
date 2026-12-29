@@ -345,12 +345,13 @@ pub fn run(path: &Path, opts: &ImpactOptions) -> Result<(), Box<dyn Error>> {
         .iter()
         .filter(|s| s.signal != Signal::CoChanged)
         .count();
-    match left_behind {
-        n if opts.fail_on_stale_docs && n > 0 => {
-            Err(format!("{n} document(s) describe what changed and were not updated").into())
-        }
-        _ => Ok(()),
+    if opts.fail_on_stale_docs && left_behind > 0 {
+        return Err(format!(
+            "{left_behind} document(s) describe what changed and were not updated"
+        )
+        .into());
     }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -27,8 +27,7 @@ fn is_signature(line: &str) -> bool {
     let Some((names, _)) = line.split_once("::") else {
         return false;
     };
-    let mut names = names.split(',').map(str::trim).peekable();
-    names.peek().is_some_and(|n| !n.is_empty()) && names.all(is_bound_name)
+    names.split(',').map(str::trim).all(is_bound_name)
 }
 
 /// A variable (`go`, `x'`) or an operator in parentheses (`(<+>)`).

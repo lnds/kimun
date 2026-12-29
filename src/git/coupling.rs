@@ -78,10 +78,7 @@ impl GitRepo {
         let mut renames = Renames::default();
         self.walk_commits(since, |commit| {
             let (size, paths) = self.co_changed_following(commit, &mut renames)?;
-            if !reverts.counts(commit) {
-                return Ok(ControlFlow::Continue(()));
-            }
-            if size > max_changeset {
+            if !reverts.counts(commit) || size > max_changeset {
                 return Ok(ControlFlow::Continue(()));
             }
             for path in &paths {

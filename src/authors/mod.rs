@@ -27,7 +27,7 @@ pub fn run(
 
     let (walk_root, prefix) = git.walk_prefix(cfg.path)?;
 
-    let mut file_blames: Vec<(String, Vec<crate::git::BlameInfo>)> = Vec::new();
+    let mut file_blames: Vec<(&str, Vec<crate::git::BlameInfo>)> = Vec::new();
 
     let files: Vec<_> = walk::source_files(&walk_root, cfg.exclude_tests(), cfg.filter)
         .into_iter()
@@ -38,7 +38,7 @@ pub fn run(
     let blamed = git.blame_files_or_warn(&paths, since_ts);
     for ((_, spec), blames) in files.into_iter().zip(blamed) {
         if let Some(blames) = blames.filter(|b| !b.is_empty()) {
-            file_blames.push((spec.name.to_string(), blames));
+            file_blames.push((spec.name, blames));
         }
     }
 
@@ -51,12 +51,7 @@ pub fn run(
         return Ok(());
     }
 
-    let refs: Vec<(&str, &[crate::git::BlameInfo])> = file_blames
-        .iter()
-        .map(|(lang, blames)| (lang.as_str(), blames.as_slice()))
-        .collect();
-
-    let mut authors = compute_authors(&refs);
+    let mut authors = compute_authors(&file_blames);
     set_last_commits(&mut authors, &git.last_commit_times()?);
 
     match output {

@@ -6,7 +6,6 @@ pub mod analyzer;
 mod report;
 
 use std::error::Error;
-use std::path::PathBuf;
 
 use chrono::Utc;
 
@@ -34,13 +33,9 @@ pub fn run(
 
     let (walk_root, prefix) = git.walk_prefix(cfg.path)?;
 
-    let source_files: Vec<(PathBuf, &'static crate::lang::language::LanguageSpec)> =
-        walk::source_files(&walk_root, cfg.exclude_tests(), cfg.filter);
+    let source_files = walk::source_files(&walk_root, cfg.exclude_tests(), cfg.filter);
 
-    let git_paths: Vec<PathBuf> = source_files
-        .iter()
-        .map(|(p, _)| GitRepo::to_git_path(&walk_root, &prefix, p))
-        .collect();
+    let git_paths = GitRepo::to_git_paths(&walk_root, &prefix, &source_files);
 
     let last_modified = git.last_modified_per_file(&git_paths)?;
 

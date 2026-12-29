@@ -1,14 +1,7 @@
 use crate::lang::counter::LineKind;
+use crate::smells::tests::{all_code, lines};
 
 use super::*;
-
-fn lines(s: &str) -> Vec<String> {
-    s.lines().map(String::from).collect()
-}
-
-fn all_code(n: usize) -> Vec<LineKind> {
-    vec![LineKind::Code; n]
-}
 
 #[test]
 fn magic_number_detected() {

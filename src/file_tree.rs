@@ -32,19 +32,13 @@ pub struct Tree {
 /// The directory components every file sits under.
 fn common_dir(files: &[PathBuf]) -> PathBuf {
     let dirs = files.iter().map(|f| f.parent().unwrap_or(Path::new("")));
-    let mut common: Option<Vec<_>> = None;
-    for dir in dirs {
-        let parts: Vec<_> = dir.components().collect();
-        common = Some(match common {
-            None => parts,
-            Some(c) => c
-                .into_iter()
-                .zip(parts)
-                .take_while(|(a, b)| a == b)
-                .map(|(a, _)| a)
-                .collect(),
-        });
-    }
+    let common =
+        dirs.map(|dir| dir.components().collect::<Vec<_>>())
+            .reduce(|mut common, parts| {
+                let shared = common.iter().zip(&parts).take_while(|(a, b)| a == b);
+                common.truncate(shared.count());
+                common
+            });
     common.unwrap_or_default().iter().collect()
 }
 

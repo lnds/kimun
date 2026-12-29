@@ -108,7 +108,7 @@ impl<'s> Lexer<'s> {
             cur.blank_n(comment.open.len());
             self.state = State::Comment(comment);
         } else if self.line_comment_at(cur) {
-            cur.blank_n(cur.left());
+            cur.blank_n(cur.bytes.len());
         } else if let Some((literal, len)) =
             opener_at(cur.bytes, cur.i, &self.syntax, self.spec.backslash_escapes)
         {

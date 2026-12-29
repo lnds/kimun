@@ -128,7 +128,6 @@ fn mark_doc_examples(lines: &[String], kinds: &[LineKind], doc: &mut [bool]) {
 fn has_code_patterns(line: &str) -> bool {
     let stripped = line
         .trim()
-        .trim_start_matches("///")
         .trim_start_matches("//")
         .trim_start_matches('#')
         .trim_start_matches("--")

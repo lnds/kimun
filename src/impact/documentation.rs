@@ -70,9 +70,10 @@ struct Named<'a> {
     gone: bool,
 }
 
-fn named(changes: &[FileDiffStat]) -> Vec<Named<'_>> {
+fn named<'a>(changes: &[&'a FileDiffStat]) -> Vec<Named<'a>> {
     changes
         .iter()
+        .copied()
         .flat_map(|c| {
             let current = Named {
                 name: &c.path,
@@ -91,7 +92,11 @@ fn named(changes: &[FileDiffStat]) -> Vec<Named<'_>> {
 
 /// Where `document` names the changed files: each one described, with the
 /// first line that names it.
-fn referenced(document: &Path, text: &str, changes: &[Named<'_>]) -> Vec<(PathBuf, usize, bool)> {
+fn referenced(
+    document: &Path,
+    text: &str,
+    changes: &[Named<'_>],
+) -> BTreeMap<PathBuf, (usize, bool)> {
     let mut found: BTreeMap<PathBuf, (usize, bool)> = BTreeMap::new();
     for reference in markdown::scan(text).references {
         let Some((name, whole)) = names_of(document, &reference) else {
@@ -107,9 +112,6 @@ fn referenced(document: &Path, text: &str, changes: &[Named<'_>]) -> Vec<(PathBu
         }
     }
     found
-        .into_iter()
-        .map(|(path, (line, gone))| (path, line, gone))
-        .collect()
 }
 
 /// The documents left behind by `changes`. `documents` are the Markdown
@@ -126,11 +128,7 @@ pub fn stale(
         .flat_map(|c| std::iter::once(c.path.as_path()).chain(c.old_path.as_deref()))
         .collect();
     // Documents describe; they are not described.
-    let code: Vec<FileDiffStat> = changes
-        .iter()
-        .filter(|c| !is_document(&c.path))
-        .cloned()
-        .collect();
+    let code: Vec<&FileDiffStat> = changes.iter().filter(|c| !is_document(&c.path)).collect();
     let changed = named(&code);
     let mut found: Vec<Stale> = documents
         .iter()
@@ -169,7 +167,12 @@ pub fn stale(
     found
 }
 
-fn declared(document: &Path, text: &str, changes: &[FileDiffStat], rules: &Rules) -> Option<Stale> {
+fn declared(
+    document: &Path,
+    text: &str,
+    changes: &[&FileDiffStat],
+    rules: &Rules,
+) -> Option<Stale> {
     let covered = rules.covered_by(document, text);
     let mut first = None;
     let mut describes = Vec::new();
@@ -197,15 +200,13 @@ fn declared(document: &Path, text: &str, changes: &[FileDiffStat], rules: &Rules
 
 fn referenced_stale(document: &Path, text: &str, changed: &[Named<'_>]) -> Option<Stale> {
     let found = referenced(document, text, changed);
-    let (_, line, _) = found.iter().min_by_key(|(_, line, _)| *line)?;
+    let line = found.values().map(|&(line, _)| line).min()?;
+    let gone = found.values().any(|&(_, gone)| gone);
     Some(Stale {
         document: document.to_path_buf(),
         signal: Signal::Referenced,
-        describes: found.iter().map(|(path, _, _)| path.clone()).collect(),
-        why: Why::Names {
-            line: *line,
-            gone: found.iter().any(|(_, _, gone)| *gone),
-        },
+        describes: found.into_keys().collect(),
+        why: Why::Names { line, gone },
     })
 }
 

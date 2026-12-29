@@ -40,7 +40,7 @@ pub fn set_blame_copies(follow: bool) {
 }
 
 /// The lines of each author, and when the newest of them was written,
-/// ordered as [`GitRepo::blame_file`] says.
+/// ordered as [`GitRepo::blame_files_since`] says.
 fn per_author(hunks: impl Iterator<Item = Hunk>) -> Vec<BlameInfo> {
     let mut map: HashMap<String, BlameInfo> = HashMap::new();
     for hunk in hunks {
@@ -84,33 +84,23 @@ struct Hunk {
 }
 
 impl GitRepo {
-    /// Run git blame on a file and return per-author contributions.
-    /// `rel_path` is relative to the git root.
-    ///
-    /// Authors come by lines, most first; a tie goes to the author of the
-    /// most recent of those lines, then to the identity first in
-    /// alphabetical order, so the first one is the file's owner on every run.
+    /// Run git blame on a file and return per-author contributions, ordered
+    /// as [`Self::blame_files_since`] says. `rel_path` is relative to the git
+    /// root.
     #[cfg(test)]
     pub fn blame_file(&self, rel_path: &Path) -> Result<Vec<BlameInfo>, Box<dyn Error>> {
-        self.blame_file_since(rel_path, None)
-    }
-
-    /// Like [`Self::blame_file`], counting only the lines committed since
-    /// `since`, by commit date as the history walks read it.
-    #[cfg(test)]
-    pub fn blame_file_since(
-        &self,
-        rel_path: &Path,
-        since: Option<i64>,
-    ) -> Result<Vec<BlameInfo>, Box<dyn Error>> {
-        self.blame_files_since(&[rel_path.to_path_buf()], since)
+        self.blame_files_since(&[rel_path.to_path_buf()], None)
             .remove(0)
     }
 
     /// The per-author contributions of each of `paths`, relative to the git
-    /// root, in their order and ordered as [`Self::blame_file`] says. With
-    /// `since`, only the lines committed since it count, by commit date as
-    /// the history walks read it.
+    /// root, in their order.
+    ///
+    /// Authors come by lines, most first; a tie goes to the author of the
+    /// most recent of those lines, then to the identity first in
+    /// alphabetical order, so the first one is the file's owner on every run.
+    /// With `since`, only the lines committed since it count, by commit date
+    /// as the history walks read it.
     pub fn blame_files_since(
         &self,
         paths: &[PathBuf],

@@ -75,11 +75,8 @@ impl ExcludeFilter {
                 .filter(|e| !e.is_empty())
                 .collect()
         };
-        let include_extensions = if include_extensions.is_empty() {
-            None
-        } else {
-            Some(normalize_exts(include_extensions))
-        };
+        let include_extensions =
+            (!include_extensions.is_empty()).then(|| normalize_exts(include_extensions));
         let extensions = normalize_exts(extensions);
         let dirs = dirs.iter().map(|d| d.clone().into_boxed_str()).collect();
         let globs = Self::build_glob_set(globs);
@@ -146,15 +143,6 @@ impl ExcludeFilter {
         &self.kinds
     }
 
-    /// Returns `true` if no filters have been configured.
-    #[cfg(test)]
-    pub fn is_empty(&self) -> bool {
-        self.include_extensions.is_none()
-            && self.extensions.is_empty()
-            && self.dirs.is_empty()
-            && self.globs.is_none()
-    }
-
     /// Compile glob patterns into a `GlobSet`, skipping invalid ones.
     fn build_glob_set(patterns: &[String]) -> Option<GlobSet> {
         if patterns.is_empty() {
@@ -195,24 +183,17 @@ impl ExcludeFilter {
     /// or fails to match an include-only list when one is configured.
     /// Uses case-insensitive comparison without allocating.
     fn excludes_by_extension(&self, path: &Path) -> bool {
-        let ext = match path.extension().and_then(|e| e.to_str()) {
-            Some(e) => e,
-            None => {
-                // Files without an extension: excluded if include list is set
-                // (they can't match any included extension), otherwise kept.
-                return self.include_extensions.is_some();
-            }
+        let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+            // Files without an extension: excluded if include list is set
+            // (they can't match any included extension), otherwise kept.
+            return self.include_extensions.is_some();
         };
-        // Include list: only matching extensions pass.
         if let Some(ref include) = self.include_extensions {
             return !include.iter().any(|inc| inc.eq_ignore_ascii_case(ext));
         }
-        // Exclude list: matching extensions are excluded.
-        !self.extensions.is_empty()
-            && self
-                .extensions
-                .iter()
-                .any(|excl| excl.eq_ignore_ascii_case(ext))
+        self.extensions
+            .iter()
+            .any(|excl| excl.eq_ignore_ascii_case(ext))
     }
 
     /// Check whether the file path matches any glob pattern.
@@ -383,9 +364,8 @@ const TEST_PATTERNS: &[TestPattern] = &[
 
 /// Check whether a file matches a test naming pattern based on its extension.
 pub fn is_test_file(path: &Path) -> bool {
-    let file_name = match path.file_name().and_then(|n| n.to_str()) {
-        Some(n) => n,
-        None => return false,
+    let Some(file_name) = path.file_name().and_then(|n| n.to_str()) else {
+        return false;
     };
 
     let Some(dot) = file_name.rfind('.') else {
@@ -394,18 +374,11 @@ pub fn is_test_file(path: &Path) -> bool {
     let ext = &file_name[dot + 1..];
     let base = &file_name[..dot];
 
-    for pattern in TEST_PATTERNS {
-        if !pattern.exts.contains(&ext) {
-            continue;
-        }
-        if pattern.suffixes.iter().any(|s| base.ends_with(s)) {
-            return true;
-        }
-        if pattern.prefixes.iter().any(|p| base.starts_with(p)) {
-            return true;
-        }
-    }
-    false
+    TEST_PATTERNS.iter().any(|pattern| {
+        pattern.exts.contains(&ext)
+            && (pattern.suffixes.iter().any(|s| base.ends_with(s))
+                || pattern.prefixes.iter().any(|p| base.starts_with(p)))
+    })
 }
 
 /// Try to detect a language by reading the shebang line of a file.
@@ -447,17 +420,10 @@ pub fn source_files(
         }
     }
     if exclude_tests {
-        without_test_modules(&mut result);
+        let test_modules = rust_test_modules(&result);
+        result.retain(|(path, _)| !in_test_module(path, &test_modules));
     }
     result
-}
-
-/// `files` without the Rust modules declared under `#[cfg(test)]`.
-fn without_test_modules(files: &mut Vec<(PathBuf, &'static LanguageSpec)>) {
-    let test_modules = rust_test_modules(files);
-    if !test_modules.is_empty() {
-        files.retain(|(path, _)| !in_test_module(path, &test_modules));
-    }
 }
 
 /// Whether a file is one of the Rust modules declared under `#[cfg(test)]`

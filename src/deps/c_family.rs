@@ -17,7 +17,7 @@
 //! unresolved, unless it names a header of the system: it is often one the
 //! build generates.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use super::graph::{EdgeKind, Found, Source, Use};
@@ -216,13 +216,8 @@ impl<'s> Files<'s> {
     fn resolve(&self, importer: &Path, include: &Include) -> Option<usize> {
         let dir = importer.parent().unwrap_or(Path::new(""));
         let named = Path::new(&include.path);
-        let beside = include.quoted.then(|| dir.join(named));
-        let above = dir
-            .ancestors()
-            .flat_map(|a| [a.join(named), a.join("include").join(named)]);
-        beside
-            .into_iter()
-            .chain(above)
+        dir.ancestors()
+            .flat_map(|a| [a.join(named), a.join("include").join(named)])
             .find_map(|candidate| self.at(&candidate))
             .or_else(|| self.anywhere(importer, include))
     }
@@ -267,8 +262,6 @@ impl<'s> Files<'s> {
             .iter()
             .flat_map(|base| SOURCES.iter().map(move |ext| base.with_extension(ext)))
             .filter_map(|candidate| self.at(&candidate))
-            .collect::<BTreeSet<_>>()
-            .into_iter()
             .collect()
     }
 }

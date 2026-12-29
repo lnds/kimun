@@ -73,37 +73,24 @@ pub fn analyze_file_for_report(
 
     let path_str = crate::report_helpers::shown(file_path);
     let code = CodeView::of(&lines, &kinds, spec);
-    let (halstead, volume_opt) = if let Some(h) = hal::analyze_view(&code) {
-        let vol = h.volume;
-        (
-            Some(HalsteadEntry {
-                path: path_str.clone(),
-                volume: h.volume,
-                effort: h.effort,
-                bugs: h.bugs,
-                time: h.time,
-            }),
-            Some(vol),
-        )
-    } else {
-        (None, None)
-    };
+    let halstead = hal::analyze_view(&code).map(|h| HalsteadEntry {
+        path: path_str.clone(),
+        volume: h.volume,
+        effort: h.effort,
+        bugs: h.bugs,
+        time: h.time,
+    });
+    let volume_opt = halstead.as_ref().map(|h| h.volume);
 
-    let (cycom, complexity_opt) = if let Some(c) = cycom::analyze_view(&code) {
-        (
-            Some(CycomEntry {
-                path: path_str.clone(),
-                functions: c.functions.len(),
-                total: c.total_complexity,
-                max: c.max_complexity,
-                avg: c.avg_complexity,
-                level: c.level.as_str().to_string(),
-            }),
-            Some(c.total_complexity),
-        )
-    } else {
-        (None, None)
-    };
+    let cycom = cycom::analyze_view(&code).map(|c| CycomEntry {
+        path: path_str.clone(),
+        functions: c.functions.len(),
+        total: c.total_complexity,
+        max: c.max_complexity,
+        avg: c.avg_complexity,
+        level: c.level.as_str().to_string(),
+    });
+    let complexity_opt = cycom.as_ref().map(|c| c.total);
 
     let (mi_vs, mi_vf) = if let (Some(volume), Some(complexity)) = (volume_opt, complexity_opt) {
         let vs =

@@ -19,9 +19,8 @@ pub fn extract(source: &str) -> Vec<String> {
     let Some(spec) = languages().iter().find(|s| s.name == "Kaikai") else {
         return vec![];
     };
-    let normalized = source.replace("\r\n", "\n");
-    let lines: Vec<String> = normalized.lines().map(String::from).collect();
-    let kinds = classify_reader(normalized.as_bytes(), spec);
+    let lines: Vec<String> = source.lines().map(String::from).collect();
+    let kinds = classify_reader(source.as_bytes(), spec);
     let in_string = multi_line_string_mask(&lines, spec);
 
     lines

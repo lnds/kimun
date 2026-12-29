@@ -123,7 +123,7 @@ impl CoChangeHistory {
 
 /// The kind of a delta, its path and its path at the ref. `None` for a
 /// status that is not a change to a file (ignored, unreadable, conflicted).
-fn classify(delta: &DiffDelta) -> Option<(ChangeKind, PathBuf, Option<PathBuf>)> {
+pub(super) fn classify(delta: &DiffDelta) -> Option<(ChangeKind, PathBuf, Option<PathBuf>)> {
     let old = delta.old_file().path().map(Path::to_path_buf);
     let new = delta.new_file().path().map(Path::to_path_buf);
     let (kind, path, old_path) = match delta.status() {
@@ -136,14 +136,12 @@ fn classify(delta: &DiffDelta) -> Option<(ChangeKind, PathBuf, Option<PathBuf>)>
     Some((kind, path?, old_path))
 }
 
-/// Lines added and deleted by the delta at `idx`, and where. A binary file
-/// has no patch.
-fn line_counts(diff: &Diff, idx: usize) -> Result<(usize, usize, Touched), Box<dyn Error>> {
-    let Some(patch) = Patch::from_diff(diff, idx)? else {
-        return Ok((0, 0, Touched::default()));
-    };
-    let (_, added, deleted) = patch.line_stats()?;
-    Ok((added, deleted, Touched::of(&patch)?))
+/// What the delta at `idx` touches. A binary file has no patch.
+fn touched_by(diff: &Diff, idx: usize) -> Result<Touched, Box<dyn Error>> {
+    match Patch::from_diff(diff, idx)? {
+        Some(patch) => Touched::of(&patch),
+        None => Ok(Touched::default()),
+    }
 }
 
 /// The changed files of a diff, with their line counts.
@@ -153,15 +151,15 @@ fn stats_of(diff: &Diff) -> Result<Vec<FileDiffStat>, Box<dyn Error>> {
         let Some((kind, path, old_path)) = classify(&delta) else {
             continue;
         };
-        let (added, deleted, touched) = line_counts(diff, idx)?;
-        let (removed_at, removed) = touched.deletions.into_iter().unzip();
-        let (inserted_at, inserted) = touched.additions.into_iter().unzip();
+        let touched = touched_by(diff, idx)?;
+        let (removed_at, removed): (Vec<_>, Vec<_>) = touched.deletions.into_iter().unzip();
+        let (inserted_at, inserted): (Vec<_>, Vec<_>) = touched.additions.into_iter().unzip();
         stats.push(FileDiffStat {
             path,
             old_path,
             kind,
-            added,
-            deleted,
+            added: inserted.len(),
+            deleted: removed.len(),
             lines: touched.new,
             old_lines: touched.old,
             probe: touched.probe,
@@ -201,7 +199,7 @@ pub(super) fn diff_workdir<'r>(
 }
 
 impl GitRepo {
-    fn commit_of(&self, refspec: &str) -> Result<git2::Commit<'_>, Box<dyn Error>> {
+    pub(super) fn commit_of(&self, refspec: &str) -> Result<git2::Commit<'_>, Box<dyn Error>> {
         Ok(self
             .repo
             .revparse_single(refspec)

@@ -214,12 +214,7 @@ fn short(diff: &ScoreDiff) -> String {
 
 /// Print only the score delta, `-` when a side has nothing to grade.
 pub fn print_terse(diff: &ScoreDiff) {
-    println!("{}", terse(diff));
-}
-
-/// The delta alone, `-` when a side has nothing to grade.
-fn terse(diff: &ScoreDiff) -> String {
-    plain_delta(diff.delta)
+    println!("{}", plain_delta(diff.delta));
 }
 
 #[derive(Serialize)]
@@ -296,24 +291,7 @@ fn to_json(diff: &ScoreDiff) -> JsonScoreDiff<'_> {
 mod tests {
     use super::*;
     use crate::score::analyzer::{DimensionScore, ProjectScore};
-    use crate::score::diff::compute_diff;
-
-    /// A two-dimension score; `None` for nothing to grade.
-    fn graded_or_not(score: Option<f64>, files: usize, loc: usize) -> ProjectScore {
-        let graded = score.map(Graded::of);
-        let dimension = |name| DimensionScore {
-            name,
-            weight: 0.50,
-            graded,
-        };
-        ProjectScore {
-            graded,
-            files_analyzed: files,
-            total_loc: loc,
-            dimensions: vec![dimension("Cognitive Complexity"), dimension("Duplication")],
-            needs_attention: vec![],
-        }
-    }
+    use crate::score::diff::{compute_diff, tests::make_score};
 
     #[test]
     fn colored_delta_positive() {
@@ -356,31 +334,31 @@ mod tests {
 
     #[test]
     fn same_grade_shows_single_grade() {
-        let before = graded_or_not(Some(80.0), 10, 1000);
-        let after = graded_or_not(Some(81.0), 10, 1000);
+        let before = make_score(Some(80.0), 10, 1000);
+        let after = make_score(Some(81.0), 10, 1000);
         let diff = compute_diff("HEAD", &before, &after);
         assert!(overall_line(&diff).ends_with("Grade: B"));
     }
 
     #[test]
     fn different_grades_shows_transition() {
-        let before = graded_or_not(Some(70.0), 10, 1000); // C
-        let after = graded_or_not(Some(80.0), 10, 1000); // B
+        let before = make_score(Some(70.0), 10, 1000); // C
+        let after = make_score(Some(80.0), 10, 1000); // B
         let diff = compute_diff("HEAD", &before, &after);
         assert!(overall_line(&diff).ends_with("Grade: C → B"));
     }
 
     #[test]
     fn a_side_with_nothing_to_grade_prints_dashes() {
-        let before = graded_or_not(Some(70.0), 4, 300);
-        let after = graded_or_not(None, 0, 0);
+        let before = make_score(Some(70.0), 4, 300);
+        let after = make_score(None, 0, 0);
         let diff = compute_diff("HEAD", &before, &after);
 
         assert_eq!(
             short(&diff),
             "score-diff ref:HEAD before:70.00 after:- delta:- grade:-"
         );
-        assert_eq!(terse(&diff), "-");
+        assert_eq!(plain_delta(diff.delta), "-");
         assert_eq!(
             overall_line(&diff),
             " Overall Score: 70.00 → -  (-)  Grade: C → -"
@@ -433,7 +411,7 @@ mod tests {
             ]
             .map(dimension)
             .to_vec(),
-            ..graded_or_not(Some(90.0), 3, 300)
+            ..make_score(Some(90.0), 3, 300)
         }
     }
 
@@ -468,7 +446,7 @@ mod tests {
 
     #[test]
     fn nothing_to_grade_on_both_sides_shows_one_dash_for_the_grade() {
-        let none = graded_or_not(None, 0, 0);
+        let none = make_score(None, 0, 0);
         let diff = compute_diff("HEAD", &none, &none);
         assert_eq!(overall_line(&diff), " Overall Score: - → -  (-)  Grade: -");
     }

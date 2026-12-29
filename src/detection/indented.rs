@@ -2,6 +2,7 @@
 //! by a marker at the start of a line, their body by indentation.
 
 use super::*;
+use crate::branches::bracket_balance;
 
 pub(super) fn detect_indent_scoped<'a>(
     all_lines: &[String],
@@ -47,12 +48,6 @@ fn signature_end(
             depth <= 0
         })
         .map_or(code_lines.len() - 1, |k| start + k)
-}
-
-/// Brackets a line opens minus those it closes.
-fn bracket_balance(line: &str) -> isize {
-    let count = |set: &str| line.chars().filter(|c| set.contains(*c)).count() as isize;
-    count("([{") - count(")]}")
 }
 
 /// Clauses of a function written at the indentation of its declaration:

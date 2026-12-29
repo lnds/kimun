@@ -14,19 +14,6 @@ fn exclude_filter_empty() {
     let f = ExcludeFilter::new(&[], &[], &[], &[]);
     assert!(!f.excludes_dir("vendor"));
     assert!(!f.excludes_file(Path::new("foo.rs"), Path::new(ROOT)));
-    assert!(f.is_empty());
-}
-
-#[test]
-fn exclude_filter_is_empty() {
-    let f = ExcludeFilter::new(&[], &["js".to_string()], &[], &[]);
-    assert!(!f.is_empty());
-    let f = ExcludeFilter::new(&[], &[], &["vendor".to_string()], &[]);
-    assert!(!f.is_empty());
-    let f = ExcludeFilter::new(&[], &[], &[], &["*.js".to_string()]);
-    assert!(!f.is_empty());
-    let f = ExcludeFilter::new(&["rs".to_string()], &[], &[], &[]);
-    assert!(!f.is_empty());
 }
 
 #[test]
@@ -512,6 +499,8 @@ fn dotnet_test_projects_are_test_directories() {
     }
 }
 
+/// Write `files` under `dir`, creating directories; `.git` entries are
+/// markers, as a repository or a submodule leaves them.
 fn tree(dir: &Path, files: &[(&str, &str)]) {
     for (name, text) in files {
         let path = dir.join(name);
@@ -708,20 +697,10 @@ fn source_files_read_every_kind_unless_chosen() {
     );
 }
 
-/// Write `files` under `root`, creating directories; `.git` entries are
-/// markers, as a repository or a submodule leaves them.
-fn write_tree(root: &Path, files: &[(&str, &str)]) {
-    for (name, content) in files {
-        let path = root.join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, content).unwrap();
-    }
-}
-
 #[test]
 fn what_gitignore_matches_is_read_only_when_asked() {
     let dir = tempdir().unwrap();
-    write_tree(
+    tree(
         dir.path(),
         &[
             (".git/HEAD", "ref: refs/heads/main\n"),
@@ -741,7 +720,7 @@ fn what_gitignore_matches_is_read_only_when_asked() {
 /// A repository holding a submodule, a nested clone and a file of its own.
 fn repository_with_nested_ones() -> tempfile::TempDir {
     let dir = tempdir().unwrap();
-    write_tree(
+    tree(
         dir.path(),
         &[
             (".git/HEAD", "ref: refs/heads/main\n"),
@@ -757,12 +736,7 @@ fn repository_with_nested_ones() -> tempfile::TempDir {
 
 /// The files read under `root`, relative to it.
 fn files_read(root: &Path, filter: &ExcludeFilter) -> Vec<String> {
-    let mut files: Vec<String> = source_files(root, false, filter)
-        .iter()
-        .map(|(path, _)| path.strip_prefix(root).unwrap().display().to_string())
-        .collect();
-    files.sort();
-    files
+    names(&source_files(root, false, filter), root)
 }
 
 #[test]
@@ -788,7 +762,7 @@ fn submodules_are_read_when_asked_for() {
 #[test]
 fn a_directory_of_repositories_reads_each_one() {
     let dir = tempdir().unwrap();
-    write_tree(
+    tree(
         dir.path(),
         &[
             ("a/.git/HEAD", ""),
@@ -815,7 +789,7 @@ fn a_submodule_given_as_the_root_is_read() {
 #[test]
 fn a_tree_without_git_is_read_whole() {
     let dir = tempdir().unwrap();
-    write_tree(
+    tree(
         dir.path(),
         &[("a.rs", "fn a() {}\n"), ("d/b.rs", "fn b() {}\n")],
     );
@@ -837,7 +811,7 @@ fn left_out_directories_are_read_by_no_side() {
 #[test]
 fn the_repositories_nested_in_a_tree_are_named_once() {
     let dir = repository_with_nested_ones();
-    write_tree(
+    tree(
         dir.path(),
         &[
             ("nested/inner/.git/HEAD", ""),

@@ -172,17 +172,11 @@ pub(super) fn analyze(cfg: &WalkConfig<'_>) -> DepResult {
     result
 }
 
-/// Order entries by the requested key. Any other key means fan-out
-/// descending, then fan-in descending.
+/// Order entries descending by fan-in when asked for, else by fan-out.
 fn sort_entries(entries: &mut [DepEntry], sort_by: &str) {
     match sort_by {
         "fan-in" => entries.sort_by_key(|e| Reverse(e.fan_in)),
-        "fan-out" => entries.sort_by_key(|e| Reverse(e.fan_out)),
-        _ => entries.sort_by(|a, b| {
-            b.fan_out
-                .cmp(&a.fan_out)
-                .then_with(|| b.fan_in.cmp(&a.fan_in))
-        }),
+        _ => entries.sort_by_key(|e| Reverse(e.fan_out)),
     }
 }
 

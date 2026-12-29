@@ -95,18 +95,14 @@ pub fn mask_literals(line: &str, line_comments: &[&str], apostrophe: Apostrophe)
     while i < len {
         // Check for line comment markers before string delimiters,
         // so that quotes inside comments are never treated as strings.
-        if !line_comments.is_empty() {
-            let found_comment = line_comments.iter().any(|marker| {
-                let mb = marker.as_bytes();
-                i + mb.len() <= len && &bytes[i..i + mb.len()] == mb
-            }) && !is_count_sigil(bytes, i);
-            if found_comment {
-                // Mask everything from the comment marker to end of line.
-                for byte in &mut result[i..len] {
-                    *byte = b' ';
-                }
-                break;
-            }
+        let found_comment = line_comments
+            .iter()
+            .any(|marker| bytes[i..].starts_with(marker.as_bytes()))
+            && !is_count_sigil(bytes, i);
+        if found_comment {
+            // Mask everything from the comment marker to end of line.
+            result[i..].fill(b' ');
+            break;
         }
 
         let ch = bytes[i];
@@ -175,15 +171,10 @@ pub fn read_and_classify(
 /// Count leading whitespace as spaces (tabs count as 4 spaces).
 /// Used by complexity analyzers to determine indentation level.
 pub fn indent_level(line: &str) -> usize {
-    let mut spaces = 0;
-    for ch in line.chars() {
-        match ch {
-            ' ' => spaces += 1,
-            '\t' => spaces += 4,
-            _ => break,
-        }
-    }
-    spaces
+    line.chars()
+        .take_while(|&ch| ch == ' ' || ch == '\t')
+        .map(|ch| if ch == '\t' { 4 } else { 1 })
+        .sum()
 }
 
 /// Parse a duration string like "6m", "1y", "30d" into a Unix timestamp
@@ -229,9 +220,8 @@ pub fn parse_since(s: &str) -> Result<i64, Box<dyn Error>> {
 /// exist, such as those of git history. Such files say nothing about who
 /// wrote or changed the code. [`is_generated_file`] also reads the file.
 pub fn is_generated(path: &Path) -> bool {
-    let file_name = match path.file_name().and_then(|n| n.to_str()) {
-        Some(n) => n,
-        None => return false,
+    let Some(file_name) = path.file_name().and_then(|n| n.to_str()) else {
+        return false;
     };
 
     matches!(

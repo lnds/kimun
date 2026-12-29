@@ -269,18 +269,17 @@ fn body(radius: &ProjectRadius) -> Vec<String> {
     lines
 }
 
+fn path_strings(paths: &[PathBuf]) -> Vec<String> {
+    paths.iter().map(|p| p.display().to_string()).collect()
+}
+
 /// Notes on what the manifests could not say.
 fn notes(radius: &ProjectRadius) -> Vec<String> {
     let mut notes = Vec::new();
     if !radius.outside.is_empty() {
-        let files: Vec<String> = radius
-            .outside
-            .iter()
-            .map(|p| p.display().to_string())
-            .collect();
         notes.push(format!(
             "Changed files outside every project (reach unknown): {}",
-            files.join(", ")
+            path_strings(&radius.outside).join(", ")
         ));
     }
     if !radius.inert.is_empty() {
@@ -371,16 +370,8 @@ impl From<&ProjectRadius> for JsonProjects {
                 .collect(),
             direct: radius.direct(),
             affected: radius.affected().into_iter().map(str::to_string).collect(),
-            outside: radius
-                .outside
-                .iter()
-                .map(|p| p.display().to_string())
-                .collect(),
-            inert: radius
-                .inert
-                .iter()
-                .map(|p| p.display().to_string())
-                .collect(),
+            outside: path_strings(&radius.outside),
+            inert: path_strings(&radius.inert),
             unread: radius
                 .unread
                 .iter()

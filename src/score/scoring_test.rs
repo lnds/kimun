@@ -38,28 +38,7 @@ fn file_weights_legacy_match_constants() {
 
 #[test]
 fn weighted_mean_loc_weighted() {
-    let files = vec![
-        FileMetrics {
-            path: "small.rs".into(),
-            code_lines: 10,
-            max_cognitive: None,
-            mi_score: None,
-            mi_vs: None,
-            max_complexity: None,
-            indent_stddev: None,
-            halstead_effort: None,
-        },
-        FileMetrics {
-            path: "big.rs".into(),
-            code_lines: 90,
-            max_cognitive: None,
-            mi_score: None,
-            mi_vs: None,
-            max_complexity: None,
-            indent_stddev: None,
-            halstead_effort: None,
-        },
-    ];
+    let files = vec![measured("small.rs", 10), measured("big.rs", 90)];
     let result = weighted_mean(&files, 100, |f| {
         if f.code_lines == 10 {
             Some(100.0)
@@ -78,14 +57,10 @@ fn weighted_mean_loc_weighted() {
 #[test]
 fn score_file_cognitive_produces_issues() {
     let f = FileMetrics {
-        path: "complex.rs".into(),
-        code_lines: 2000,
         max_cognitive: Some(50),
-        mi_score: None,
-        mi_vs: None,
-        max_complexity: None,
         indent_stddev: Some(4.0),
         halstead_effort: Some(2_000_000.0),
+        ..measured("complex.rs", 2000)
     };
     let fs = score_file(&f, &ScoringModel::Cognitive);
     assert!(!fs.issues.is_empty(), "complex file should have issues");
@@ -95,14 +70,11 @@ fn score_file_cognitive_produces_issues() {
 #[test]
 fn score_file_legacy_produces_issues() {
     let f = FileMetrics {
-        path: "complex.rs".into(),
-        code_lines: 2000,
-        max_cognitive: None,
         mi_score: Some(20.0),
-        mi_vs: None,
         max_complexity: Some(50),
         indent_stddev: Some(4.0),
         halstead_effort: Some(2_000_000.0),
+        ..measured("complex.rs", 2000)
     };
     let fs = score_file(&f, &ScoringModel::Legacy);
     assert!(!fs.issues.is_empty(), "complex file should have issues");

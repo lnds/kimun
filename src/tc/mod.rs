@@ -22,14 +22,10 @@ use report::{print_json, print_report, print_short, print_terse};
 /// Check whether a git-relative path is inside a test, example or benchmark
 /// directory, or is a test file.
 fn is_test_path(path: &Path) -> bool {
-    for component in path.components() {
-        if let Some(name) = component.as_os_str().to_str()
-            && walk::is_non_production_dir(name)
-        {
-            return true;
-        }
-    }
-    walk::is_test_file(path)
+    path.components()
+        .filter_map(|c| c.as_os_str().to_str())
+        .any(walk::is_non_production_dir)
+        || walk::is_test_file(path)
 }
 
 /// Options for temporal coupling analysis.

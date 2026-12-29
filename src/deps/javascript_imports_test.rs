@@ -1,12 +1,8 @@
 use super::super::graph::EdgeKind::{self, Deferred, Load, Type};
 use super::super::javascript::imports;
 
-fn kinds(source: &str) -> Vec<(String, EdgeKind)> {
-    imports(source)
-}
-
 fn one(source: &str) -> EdgeKind {
-    let found = kinds(source);
+    let found = imports(source);
     assert_eq!(found.len(), 1, "{source}: {found:?}");
     found[0].1
 }
@@ -62,7 +58,7 @@ fn dynamic_import_is_deferred() {
 
 #[test]
 fn a_local_export_list_is_no_import() {
-    let found = kinds("export { a, b }\nimport type { C } from './c'\n");
+    let found = imports("export { a, b }\nimport type { C } from './c'\n");
     assert_eq!(found, vec![("./c".to_string(), Type)]);
 }
 
@@ -70,7 +66,7 @@ fn a_local_export_list_is_no_import() {
 fn imports_over_several_lines() {
     let source = "import {\n  type A,\n  type B,\n} from './ab'\nimport {\n  c,\n} from './c'\n";
     assert_eq!(
-        kinds(source),
+        imports(source),
         vec![("./ab".to_string(), Type), ("./c".to_string(), Load)]
     );
 }

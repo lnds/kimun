@@ -49,43 +49,36 @@ pub enum Cause {
     Routes,
 }
 
-/// The code of the reason `reason` words.
-fn cause(stat: &FileDiffStat, why: &Unnarrowed) -> Cause {
+/// Why the change described by `stat` cannot be narrowed, as a code and in
+/// words.
+fn cause_and_reason(stat: &FileDiffStat, why: &Unnarrowed) -> (Cause, String) {
     match stat.kind {
-        ChangeKind::Added => return Cause::NewFile,
-        ChangeKind::Deleted => return Cause::Deleted,
+        ChangeKind::Added => return (Cause::NewFile, "new file".to_string()),
+        ChangeKind::Deleted => return (Cause::Deleted, "deleted".to_string()),
         _ => {}
     }
     match why {
-        Unnarrowed::Language => Cause::Language,
-        Unnarrowed::NoLines => Cause::NoLines,
-        Unnarrowed::Outside(_) => Cause::Outside,
-        Unnarrowed::CompileTime(..) => Cause::CompileTime,
-        Unnarrowed::Unread(..) => Cause::Unread,
-        Unnarrowed::Routes(_) => Cause::Routes,
-    }
-}
-
-/// Why the change to `source` cannot be narrowed, in words.
-fn reason(stat: &FileDiffStat, why: &Unnarrowed) -> String {
-    match stat.kind {
-        ChangeKind::Added => return "new file".to_string(),
-        ChangeKind::Deleted => return "deleted".to_string(),
-        _ => {}
-    }
-    match why {
-        Unnarrowed::Language => "its language does not tell functions".to_string(),
-        Unnarrowed::NoLines => "no changed line is known".to_string(),
-        Unnarrowed::Outside(line) => format!("line {line} is outside every function"),
-        Unnarrowed::CompileTime(line, name) => {
-            format!("line {line} sets {name}, read when the module compiles")
-        }
-        Unnarrowed::Unread(line, name) => {
-            format!("line {line} sets {name}, which no function reads")
-        }
-        Unnarrowed::Routes(line) => {
-            format!("line {line} declares routes, read when the router compiles")
-        }
+        Unnarrowed::Language => (
+            Cause::Language,
+            "its language does not tell functions".to_string(),
+        ),
+        Unnarrowed::NoLines => (Cause::NoLines, "no changed line is known".to_string()),
+        Unnarrowed::Outside(line) => (
+            Cause::Outside,
+            format!("line {line} is outside every function"),
+        ),
+        Unnarrowed::CompileTime(line, name) => (
+            Cause::CompileTime,
+            format!("line {line} sets {name}, read when the module compiles"),
+        ),
+        Unnarrowed::Unread(line, name) => (
+            Cause::Unread,
+            format!("line {line} sets {name}, which no function reads"),
+        ),
+        Unnarrowed::Routes(line) => (
+            Cause::Routes,
+            format!("line {line} declares routes, read when the router compiles"),
+        ),
     }
 }
 
@@ -107,13 +100,16 @@ impl Narrowing {
                     })
                     .collect(),
             },
-            Err(why) => Narrowing {
-                file: file.to_path_buf(),
-                functions: None,
-                reason: Some(reason(stat, why)),
-                cause: Some(cause(stat, why)),
-                attributes: Vec::new(),
-            },
+            Err(why) => {
+                let (cause, reason) = cause_and_reason(stat, why);
+                Narrowing {
+                    file: file.to_path_buf(),
+                    functions: None,
+                    reason: Some(reason),
+                    cause: Some(cause),
+                    attributes: Vec::new(),
+                }
+            }
         }
     }
 }

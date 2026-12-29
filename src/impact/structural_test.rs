@@ -30,6 +30,14 @@ fn line_of(needle: &str) -> usize {
     INSIGHTS.lines().position(|l| l.contains(needle)).unwrap() + 1
 }
 
+/// Sources given as `(path, text)` pairs.
+fn owned(files: &[(&str, &str)]) -> Vec<(PathBuf, String)> {
+    files
+        .iter()
+        .map(|(path, text)| (PathBuf::from(path), text.to_string()))
+        .collect()
+}
+
 fn project(extra: &[(&str, &str)]) -> Vec<(PathBuf, String)> {
     let base = [
         ("lib/booking/insights.ex", INSIGHTS),
@@ -649,16 +657,13 @@ fn each_changed_file_is_narrowed_on_its_own() {
 
 #[test]
 fn a_language_without_functions_says_so() {
-    let sources = vec![
+    let sources = owned(&[
         (
-            PathBuf::from("src/app.ts"),
-            "import { helper } from './util';\nhelper();\n".to_string(),
+            "src/app.ts",
+            "import { helper } from './util';\nhelper();\n",
         ),
-        (
-            PathBuf::from("src/util.ts"),
-            "export const helper = () => 1;\n".to_string(),
-        ),
-    ];
+        ("src/util.ts", "export const helper = () => 1;\n"),
+    ]);
     let radius = radius(sources, &[change("src/util.ts", &[1])]);
 
     assert_eq!(radius.functions, None);
@@ -724,10 +729,7 @@ fn views() -> Vec<(PathBuf, String)> {
             "defmodule ShopWeb.SummaryLiveTest do\n  test \"sums\", %{conn: conn} do\n    live(conn, \"/summary\")\n  end\nend\n",
         ),
     ];
-    files
-        .iter()
-        .map(|(path, text)| (PathBuf::from(path), text.to_string()))
-        .collect()
+    owned(&files)
 }
 
 #[test]
@@ -847,10 +849,7 @@ fn web() -> Vec<(PathBuf, String)> {
             "defmodule Mix.Tasks.Orders.Export do\n  def run(_), do: Shop.Orders.list()\nend\n",
         ),
     ];
-    files
-        .iter()
-        .map(|(path, text)| (PathBuf::from(path), text.to_string()))
-        .collect()
+    owned(&files)
 }
 
 fn protection_of(radius: &Structural, name: &str) -> Protection {
@@ -950,10 +949,7 @@ fn routed() -> Vec<(PathBuf, String)> {
             "defmodule ShopWeb.CheckoutTest do\n  test \"lists\", %{conn: conn} do\n    {:ok, _, _} = live(conn, ~p\"/orders\")\n  end\nend\n",
         ),
     ];
-    files
-        .iter()
-        .map(|(path, text)| (PathBuf::from(path), text.to_string()))
-        .collect()
+    owned(&files)
 }
 
 #[test]
@@ -1068,7 +1064,7 @@ fn rust_tests_kept_beside_the_code_and_under_tests_protect() {
 }
 
 fn python_package_with_tests() -> Vec<(PathBuf, String)> {
-    [
+    let files = [
         ("src/shop/__init__.py", ""),
         ("src/shop/orders.py", "def total():\n    return 1\n"),
         ("src/shop/cart.py", "from shop.orders import total\n"),
@@ -1084,10 +1080,8 @@ fn python_package_with_tests() -> Vec<(PathBuf, String)> {
         ("tests/test_cart.py", "from shop.cart import summary\n"),
         ("tests/billing/tests.py", "from shop import receipt\n"),
         ("tests/conftest.py", "import shop.stock\n"),
-    ]
-    .iter()
-    .map(|(path, text)| (PathBuf::from(path), text.to_string()))
-    .collect()
+    ];
+    owned(&files)
 }
 
 #[test]
@@ -1120,7 +1114,7 @@ fn python_absolute_and_relative_imports_carry_the_radius() {
 }
 
 fn python_shop() -> Vec<(PathBuf, String)> {
-    [
+    let files = [
         (
             "shop/prices.py",
             "def tax(x):\n    return x\n\n\ndef total(x):\n    return x\n\n\nsetup()\n",
@@ -1130,10 +1124,8 @@ fn python_shop() -> Vec<(PathBuf, String)> {
         ("shop/stock.py", "import shop.prices\n"),
         ("shop/web.py", "from shop.cart import add\n"),
         ("shop/print.py", "from shop.receipt import show\n"),
-    ]
-    .iter()
-    .map(|(path, text)| (PathBuf::from(path), text.to_string()))
-    .collect()
+    ];
+    owned(&files)
 }
 
 #[test]
@@ -1227,7 +1219,7 @@ fn an_import_tells_the_calls_it_names_and_otherwise_refers() {
 }
 
 fn countries() -> Vec<(PathBuf, String)> {
-    [
+    let files = [
         (
             "lib/geo.ex",
             "defmodule Geo do\n  @valid_countries [\n    \"CL\",\n    \"PE\"\n  ]\n  @derive Jason.Encoder\n\n  def valid_countries, do: @valid_countries\n\n  def name(code), do: code\nend\n",
@@ -1240,10 +1232,8 @@ fn countries() -> Vec<(PathBuf, String)> {
             "lib/label.ex",
             "defmodule Label do\n  def of(c), do: Geo.name(c)\nend\n",
         ),
-    ]
-    .iter()
-    .map(|(path, text)| (PathBuf::from(path), text.to_string()))
-    .collect()
+    ];
+    owned(&files)
 }
 
 #[test]

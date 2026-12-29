@@ -1,33 +1,8 @@
-use crate::detection::{FunctionDetectionMarkers, FunctionSyntax};
+use crate::cycom::markers::markers_for;
 use crate::lang::counter::LineKind;
+use crate::smells::tests::{all_code, lines};
 
 use super::*;
-
-/// Minimal markers for testing (Rust-like).
-struct TestMarkers;
-
-impl FunctionDetectionMarkers for TestMarkers {
-    fn function_markers(&self) -> &[&str] {
-        &["fn "]
-    }
-    fn brace_scoped(&self) -> bool {
-        true
-    }
-    fn function_syntax(&self) -> FunctionSyntax {
-        FunctionSyntax::KeywordWithLifetimes
-    }
-    fn line_comments(&self) -> &[&str] {
-        &["//"]
-    }
-}
-
-fn lines(s: &str) -> Vec<String> {
-    s.lines().map(String::from).collect()
-}
-
-fn all_code(n: usize) -> Vec<LineKind> {
-    vec![LineKind::Code; n]
-}
 
 #[test]
 fn long_function_detected() {
@@ -40,7 +15,7 @@ fn long_function_detected() {
 
     let ls = lines(&src);
     let kinds = all_code(ls.len());
-    let smells = detect_long_functions(&ls, &kinds, &TestMarkers, 50);
+    let smells = detect_long_functions(&ls, &kinds, markers_for("Rust").unwrap(), 50);
     assert_eq!(smells.len(), 1);
     assert_eq!(smells[0].kind, SmellKind::LongFunction);
     assert!(smells[0].detail.contains("foo"));
@@ -58,7 +33,7 @@ fn long_function_body_excludes_signature_and_closing() {
 
     let ls = lines(&src);
     let kinds = all_code(ls.len());
-    let smells = detect_long_functions(&ls, &kinds, &TestMarkers, 50);
+    let smells = detect_long_functions(&ls, &kinds, markers_for("Rust").unwrap(), 50);
     assert!(
         smells.is_empty(),
         "50 body lines should not trigger at max_lines=50"

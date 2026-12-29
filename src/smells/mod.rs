@@ -49,20 +49,17 @@ fn analyze_file(
     max_params: usize,
     exclude_tests: bool,
 ) -> Result<Option<FileSmellMetrics>, Box<dyn Error>> {
-    let markers = match markers_for(spec.name) {
-        Some(m) => m,
-        None => return Ok(None),
+    let Some(markers) = markers_for(spec.name) else {
+        return Ok(None);
     };
 
-    let (lines, kinds) = match read_and_classify(path, spec, exclude_tests)? {
-        Some(v) => v,
-        None => return Ok(None),
+    let Some((lines, kinds)) = read_and_classify(path, spec, exclude_tests)? else {
+        return Ok(None);
     };
 
     let (view, view_kinds) = code_view(&lines, &kinds, spec);
-    let mut smells = match detect_smells(&view, &view_kinds, markers, max_lines, max_params) {
-        Some(s) => s,
-        None => return Ok(None),
+    let Some(mut smells) = detect_smells(&view, &view_kinds, markers, max_lines, max_params) else {
+        return Ok(None);
     };
     if spec.case_insensitive {
         for smell in &mut smells.smells {
@@ -93,9 +90,8 @@ pub fn run_on_files(
     let mut results: Vec<FileSmellMetrics> = Vec::new();
 
     for path in paths {
-        let spec = match detect_file(path) {
-            Some(s) => s,
-            None => continue,
+        let Some(spec) = detect_file(path) else {
+            continue;
         };
         match analyze_file(path, spec, max_lines, max_params, exclude_tests) {
             Ok(Some(m)) => results.push(m),

@@ -167,14 +167,10 @@ fn kaikai_doc_attribute_body_can_contain_closing_delimiter() {
 
 // --- Elixir ---
 
-fn spec_elixir() -> &'static LanguageSpec {
-    super::super::language::detect(std::path::Path::new("lib/a.ex")).unwrap()
-}
-
 #[test]
 fn elixir_doc_heredocs_are_comment() {
     let text = "defmodule A do\n  @moduledoc \"\"\"\n  If it fails, it retries.\n\n  ## Examples\n  \"\"\"\n\n  @doc ~S\"\"\"\n  Runs it.\n  \"\"\"\n  def run, do: :ok\nend\n";
-    let stats = count(spec_elixir(), text);
+    let stats = count(spec_at("lib/a.ex"), text);
     assert_eq!(stats.comment, 8);
     assert_eq!(stats.code, 3);
 }
@@ -185,7 +181,7 @@ fn a_quote_in_the_text_of_an_elixir_doc_opens_nothing() {
     for text in ["It won't run twice.", "Say \"hi."] {
         let source =
             format!("defmodule A do\n  @doc \"\"\"\n  {text}\n  \"\"\"\n  def run, do: :ok\nend\n");
-        let stats = count(spec_elixir(), &source);
+        let stats = count(spec_at("lib/a.ex"), &source);
         assert_eq!((stats.comment, stats.code), (3, 3), "{text}");
     }
 }
@@ -193,7 +189,7 @@ fn a_quote_in_the_text_of_an_elixir_doc_opens_nothing() {
 #[test]
 fn elixir_single_line_doc_is_code() {
     // cloc counts it as code too: only heredocs are documentation
-    let stats = count(spec_elixir(), "@doc \"Runs it.\"\ndef run, do: :ok\n");
+    let stats = count(spec_at("lib/a.ex"), "@doc \"Runs it.\"\ndef run, do: :ok\n");
     assert_eq!(stats.code, 2);
     assert_eq!(stats.comment, 0);
 }
@@ -201,7 +197,7 @@ fn elixir_single_line_doc_is_code() {
 #[test]
 fn elixir_other_heredocs_are_code() {
     let stats = count(
-        spec_elixir(),
+        spec_at("lib/a.ex"),
         "@query \"\"\"\n# not a comment\nSELECT 1\n\"\"\"\n",
     );
     assert_eq!(stats.code, 4);
@@ -646,13 +642,9 @@ fn php_comments_with_a_hash_too() {
 
 // --- Quotes that open no string ---
 
-fn spec_of(path: &str) -> &'static LanguageSpec {
-    super::super::language::detect(std::path::Path::new(path)).unwrap()
-}
-
 /// The comment and code lines of a file of the language `path` names.
 fn comment_and_code(path: &str, text: &str) -> (usize, usize) {
-    let stats = count(spec_of(path), text);
+    let stats = count(spec_at(path), text);
     (stats.comment, stats.code)
 }
 

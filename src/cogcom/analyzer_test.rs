@@ -115,6 +115,9 @@ fn two_functions() {
     assert_eq!(result.functions[0].complexity, 1);
     assert_eq!(result.functions[1].name, "bar");
     assert_eq!(result.functions[1].complexity, 0);
+    assert_eq!(result.total_complexity, 1);
+    assert_eq!(result.max_complexity, 1);
+    assert!((result.avg_complexity - 0.5).abs() < 0.01);
 }
 
 #[test]
@@ -210,16 +213,6 @@ fn methods_of_a_record_are_measured_apart() {
     let markers = super::super::markers::cognitive_markers_for("Java").unwrap();
     let result = analyze(&lines, &kinds, markers).unwrap();
     assert_eq!(named_complexities(&result), vec![("sum", 1)]);
-}
-
-#[test]
-fn aggregation_stats() {
-    let (lines, kinds) =
-        make_lines("fn foo() {\n    if x > 0 {\n        a();\n    }\n}\nfn bar() {\n    b();\n}\n");
-    let result = analyze(&lines, &kinds, rust_markers()).unwrap();
-    assert_eq!(result.total_complexity, 1); // foo=1, bar=0
-    assert_eq!(result.max_complexity, 1);
-    assert!((result.avg_complexity - 0.5).abs() < 0.01);
 }
 
 #[test]
@@ -468,13 +461,9 @@ def black_style(
 }
 
 fn scores(language: &str, code: &str) -> Vec<usize> {
-    let markers = super::super::markers::cognitive_markers_for(language).unwrap();
-    let (lines, kinds) = make_lines(code);
-    analyze(&lines, &kinds, markers)
-        .unwrap()
-        .functions
-        .iter()
-        .map(|f| f.complexity)
+    cognitive(language, code)
+        .into_iter()
+        .map(|(_, c)| c)
         .collect()
 }
 

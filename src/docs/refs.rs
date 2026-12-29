@@ -56,8 +56,6 @@ pub struct Repository {
     /// Every path of the working tree and its trailing parts: `src/a/b.rs`,
     /// `a/b.rs`, `b.rs`, and the same for directories.
     present: HashSet<PathBuf>,
-    /// The name of every file and directory of the working tree.
-    names: HashSet<String>,
     /// The paths the history has held, with their trailing parts, read
     /// the first time a code span names a path the working tree lacks.
     history: OnceCell<Option<HashSet<PathBuf>>>,
@@ -79,15 +77,9 @@ impl Repository {
                 (!relative.as_os_str().is_empty()).then(|| relative.to_path_buf())
             })
             .collect();
-        let names = paths
-            .iter()
-            .flat_map(|path| path.iter())
-            .filter_map(|name| name.to_str().map(String::from))
-            .collect();
         Self {
             root: root.to_path_buf(),
             present: parts_of(&paths),
-            names,
             history: OnceCell::new(),
             load_history: Box::new(history),
             anchors: RefCell::default(),
@@ -105,7 +97,7 @@ impl Repository {
             .get_or_init(|| (self.load_history)().map(|paths| parts_of(&paths)));
         match history {
             Some(paths) => paths.contains(names),
-            None => from_document || self.names.contains(first),
+            None => from_document || self.present.contains(Path::new(first)),
         }
     }
 
@@ -113,22 +105,13 @@ impl Repository {
         &self.root
     }
 
-    fn anchors_of(&self, document: &Path) -> bool {
-        self.anchors.borrow().contains_key(document)
-    }
-
     fn has_anchor(&self, document: &Path, anchor: &str) -> bool {
-        if !self.anchors_of(document) {
+        let mut cache = self.anchors.borrow_mut();
+        let anchors = cache.entry(document.to_path_buf()).or_insert_with(|| {
             let text = std::fs::read_to_string(document).unwrap_or_default();
-            let found = markdown::scan(&text).anchors;
-            self.anchors
-                .borrow_mut()
-                .insert(document.to_path_buf(), found);
-        }
-        self.anchors
-            .borrow()
-            .get(document)
-            .is_some_and(|anchors| has_anchor(anchors, anchor))
+            markdown::scan(&text).anchors
+        });
+        has_anchor(anchors, anchor)
     }
 }
 
@@ -264,12 +247,8 @@ pub(crate) fn path_in(span: &str) -> Option<&str> {
             .chars()
             .all(|c| c.is_alphanumeric() || matches!(c, '/' | '.' | '_' | '-' | '+'));
     let parts: Vec<&str> = path.trim_end_matches('/').split('/').collect();
-    let whole = parts.iter().all(|p| !p.is_empty())
-        && parts
-            .iter()
-            .skip_while(|p| matches!(**p, "." | ".."))
-            .count()
-            > 0;
+    let whole =
+        parts.iter().all(|p| !p.is_empty()) && parts.iter().any(|p| !matches!(*p, "." | ".."));
     (shaped && whole).then_some(path)
 }
 

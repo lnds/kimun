@@ -51,9 +51,7 @@ pub fn print_per_function_breakdown<F: PerFunctionFile>(
         let max_name_len = rows
             .iter()
             .map(|r| display_width(r.name()))
-            .max()
-            .unwrap_or(10)
-            .max(10);
+            .fold(10, usize::max);
 
         for r in rows {
             println!(
@@ -146,10 +144,7 @@ fn append_codeclimate_entries<R: PerFunctionRow>(
     kind: &str,
     out: &mut Vec<serde_json::Value>,
 ) {
-    for func in rows {
-        if func.complexity() < min_complexity {
-            continue;
-        }
+    for func in rows_at_least(rows, min_complexity) {
         let description = format!(
             "function '{}' has {kind} complexity {} (threshold: {min_complexity})",
             func.name(),
@@ -197,9 +192,7 @@ where
 pub fn max_path_width<'a>(paths: impl Iterator<Item = &'a Path>, min: usize) -> usize {
     paths
         .map(|p| display_width(&shown(p)))
-        .max()
-        .unwrap_or(min)
-        .max(min)
+        .fold(min, usize::max)
 }
 
 /// The width of the path column of a table that shows the first `shown`
@@ -334,9 +327,7 @@ pub fn table<const N: usize>(title: &str, header: [&str; N], rows: &[[String; N]
         .map(|i| {
             rows.iter()
                 .map(|r| display_width(&r[i]))
-                .chain([display_width(header[i])])
-                .max()
-                .unwrap_or(0)
+                .fold(display_width(header[i]), usize::max)
         })
         .collect();
     let line = |cells: Vec<&str>| {

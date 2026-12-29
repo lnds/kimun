@@ -23,11 +23,7 @@ impl Booleans {
         let bytes = stripped.trim().as_bytes();
         let after_operand = self.ended_operand;
         self.ended_operand = ends_with_operand(bytes);
-        if !(self.goes_on
-            || bytes
-                .first()
-                .is_some_and(|_| operator_at(bytes, 0, markers).is_some()))
-        {
+        if !(self.goes_on || operator_at(bytes, 0, markers).is_some()) {
             self.last = None;
         }
         let mut count = 0;

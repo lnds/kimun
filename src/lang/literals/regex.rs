@@ -69,12 +69,6 @@ impl ValueStart {
         let spaced = before.last().is_some_and(u8::is_ascii_whitespace);
         self.arguments && spaced && next.is_some_and(|b| !b.is_ascii_whitespace() && *b != b'=')
     }
-
-    /// Whether a `/` after `before`, with `next` after it, may open a
-    /// regular expression.
-    pub(crate) fn opens_regex(&self, before: &[u8], next: Option<&u8>) -> bool {
-        self.after_operator(before) || self.as_argument(before, next)
-    }
 }
 
 /// Whether `text` ends with `word`, and not with a longer name.
@@ -98,8 +92,9 @@ pub(crate) fn regex_width(
     rule: ValueStart,
 ) -> Option<usize> {
     let next = bytes.get(at + 1);
-    let opens =
-        bytes[at] == b'/' && !matches!(next, Some(b'/' | b'*')) && rule.opens_regex(before, next);
+    let opens = bytes[at] == b'/'
+        && !matches!(next, Some(b'/' | b'*'))
+        && (rule.after_operator(before) || rule.as_argument(before, next));
     let end = opens.then(|| regex_end(bytes, at + 1)).flatten()?;
     let interpolated = rule.interpolates && holds_interpolation(&bytes[at + 1..end]);
     (!interpolated).then_some(end + 1 - at)

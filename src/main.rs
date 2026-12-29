@@ -104,41 +104,6 @@ fn blame_copies(no_copies: bool) {
     git::set_blame_copies(config.blame.follows_copies(no_copies));
 }
 
-/// What `km tc` was given besides the common arguments.
-struct TcArgs {
-    top: Option<usize>,
-    sort_by: String,
-    since: Option<String>,
-    min_degree: Option<usize>,
-    min_strength: Option<f64>,
-    min_shared: usize,
-    max_changeset: usize,
-    across: bool,
-}
-
-fn dispatch_tc(common: cli::CommonArgs, args: TcArgs) {
-    let cfg = config::KimunConfig::load();
-    let filter = common.exclude_args.exclude_filter();
-    run_command(common.path, |t| {
-        tc::run(
-            t,
-            &tc::TcOptions {
-                output: common.format,
-                include_tests: common.include_tests,
-                top: args.top,
-                sort_by: &args.sort_by,
-                since: args.since.as_deref(),
-                min_degree: cfg.tc.resolve_min_degree(args.min_degree),
-                min_strength: cfg.tc.resolve_min_strength(args.min_strength),
-                min_shared: args.min_shared,
-                max_changeset: args.max_changeset,
-                filter: &filter,
-                across: args.across,
-            },
-        )
-    });
-}
-
 /// Dispatch the `smells` subcommand. Supports three modes: `--since-ref`,
 /// explicit `--files`, or a full directory walk.
 fn dispatch_smells(
@@ -171,19 +136,13 @@ fn dispatch_smells(
     });
 }
 
-/// Whether `km score` was asked for the experimental model, and where to write
-/// its badge.
-struct ScoreExtras {
-    experimental: bool,
-    badge: Option<PathBuf>,
-}
-
 /// Dispatch `score` (no subcommand). Parses `--fail-below` early so errors
 /// surface before analysis runs, then delegates to `run_diff` or `run`.
 fn dispatch_score(
     common: cli::CommonArgs,
     args: score::ScoreArgs,
-    extras: ScoreExtras,
+    experimental: bool,
+    badge: Option<PathBuf>,
     trend: Option<String>,
     mut gate: score::ScoreGate,
     fail_below: Option<String>,
@@ -193,34 +152,23 @@ fn dispatch_score(
     let min_lines = kcfg.dups.resolve_min_lines(args.min_lines);
     let model = kcfg.score.resolve_model(args.model);
     let fail_below = kcfg.score.resolve_fail_below(fail_below);
-    gate.fail_below = match fail_below {
-        Some(ref s) => match score::analyzer::Grade::parse(s) {
-            Ok(g) => Some(g),
-            Err(e) => {
-                eprintln!("error: --fail-below: {e}");
-                std::process::exit(1);
-            }
-        },
-        None => None,
-    };
+    gate.fail_below = fail_below.map(|s| {
+        score::analyzer::Grade::parse(&s).unwrap_or_else(|e| {
+            eprintln!("error: --fail-below: {e}");
+            std::process::exit(1);
+        })
+    });
     dispatch!(common, |cfg, output| {
         let cfg = WalkConfig {
             include_imports: args.include_imports,
             ..cfg
         };
-        if extras.experimental {
+        if experimental {
             score::experimental::run(&cfg, output, bottom, min_lines)
         } else if let Some(ref git_ref) = trend {
             score::run_diff(&cfg, git_ref, output, bottom, min_lines, &model, gate)
         } else {
-            score::run(
-                &cfg,
-                output,
-                bottom,
-                min_lines,
-                &model,
-                extras.badge.as_deref(),
-            )
+            score::run(&cfg, output, bottom, min_lines, &model, badge.as_deref())
         }
     });
 }
@@ -485,19 +433,28 @@ fn main() {
             min_shared,
             max_changeset,
             across,
-        } => dispatch_tc(
-            common,
-            TcArgs {
-                top,
-                sort_by,
-                since,
-                across,
-                min_degree,
-                min_strength,
-                min_shared,
-                max_changeset,
-            },
-        ),
+        } => {
+            let kcfg = config::KimunConfig::load();
+            let filter = common.exclude_args.exclude_filter();
+            run_command(common.path, |t| {
+                tc::run(
+                    t,
+                    &tc::TcOptions {
+                        output: common.format,
+                        include_tests: common.include_tests,
+                        top,
+                        sort_by: &sort_by,
+                        since: since.as_deref(),
+                        min_degree: kcfg.tc.resolve_min_degree(min_degree),
+                        min_strength: kcfg.tc.resolve_min_strength(min_strength),
+                        min_shared,
+                        max_changeset,
+                        filter: &filter,
+                        across,
+                    },
+                )
+            })
+        }
         Commands::Impact(args) => {
             let options = impact::options(&args);
             run_command(args.path, |t| impact::run(t, &options))
@@ -524,10 +481,8 @@ fn main() {
         } => dispatch_score(
             common,
             args,
-            ScoreExtras {
-                experimental,
-                badge,
-            },
+            experimental,
+            badge,
             trend,
             score::ScoreGate {
                 max_drop: fail_if_worse

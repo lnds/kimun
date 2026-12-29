@@ -2,7 +2,7 @@
 //! (`f = function`, `f = (x) => {`) and regular expression literals.
 
 use super::*;
-use crate::lang::literals::regex::{SCRIPT, regex_end};
+use crate::lang::literals::regex::{SCRIPT, regex_width};
 
 /// The name a JavaScript or TypeScript function is assigned to or keyed
 /// by, when the signature is one: `name = function`, `name = (x) => {`,
@@ -96,13 +96,10 @@ pub(super) fn without_regex_literals(line: &str) -> String {
     let mut bytes = line.as_bytes().to_vec();
     let mut i = 0;
     while i < bytes.len() {
-        let opens = bytes[i] == b'/'
-            && !matches!(bytes.get(i + 1), Some(b'/' | b'*'))
-            && SCRIPT.after_operator(&bytes[..i]);
-        match opens.then(|| regex_end(&bytes, i + 1)).flatten() {
-            Some(end) => {
-                bytes[i + 1..end].fill(b' ');
-                i = end + 1;
+        match regex_width(&bytes, i, &bytes[..i], SCRIPT) {
+            Some(width) => {
+                bytes[i + 1..i + width - 1].fill(b' ');
+                i += width;
             }
             None => i += 1,
         }

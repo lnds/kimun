@@ -48,12 +48,11 @@ impl ProjectGraph {
     }
 
     /// The projects under a workspace root.
-    pub fn members(&self, workspace: &Path) -> impl Iterator<Item = usize> + '_ {
-        let workspace = workspace.to_path_buf();
+    pub fn members<'a>(&'a self, workspace: &'a Path) -> impl Iterator<Item = usize> + 'a {
         self.projects
             .iter()
             .enumerate()
-            .filter(move |(_, p)| p.root.starts_with(&workspace))
+            .filter(move |(_, p)| p.root.starts_with(workspace))
             .map(|(i, _)| i)
     }
 

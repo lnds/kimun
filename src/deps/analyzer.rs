@@ -103,12 +103,13 @@ pub fn build_graph(
     let loading: Vec<Vec<usize>> = adj
         .iter()
         .map(|out| {
-            let mut to = of_kind(out, EdgeKind::Compile);
-            to.extend(of_kind(out, EdgeKind::Load));
-            to
+            out.iter()
+                .filter(|(_, k)| matches!(k, EdgeKind::Compile | EdgeKind::Load))
+                .map(|&(to, _)| to)
+                .collect()
         })
         .collect();
-    let count = |i: usize, kind: EdgeKind| of_kind(&adj[i], kind).len();
+    let count = |i: usize, kind: EdgeKind| adj[i].iter().filter(|(_, k)| *k == kind).count();
 
     let mut fan_in = vec![0usize; n];
     for &(dst, _) in adj.iter().flatten() {
@@ -175,14 +176,6 @@ fn adjacency(
         adj[si].extend(known);
     }
     adj
-}
-
-/// The files of `out` used with `kind`.
-fn of_kind(out: &[(usize, EdgeKind)], kind: EdgeKind) -> Vec<usize> {
-    out.iter()
-        .filter(|(_, k)| *k == kind)
-        .map(|(to, _)| *to)
-        .collect()
 }
 
 /// Tarjan's strongly-connected components algorithm (iterative to avoid stack overflow).
@@ -474,75 +467,6 @@ mod tests {
             &file_set,
         );
         assert_eq!(result, vec![PathBuf::from("src/utils.ts")]);
-    }
-
-    // ── JavaScript/TypeScript resolution ──────────────────────────────────
-
-    #[test]
-    fn resolve_js_direct_extension() {
-        let mut file_set = HashSet::new();
-        file_set.insert(PathBuf::from("src/utils.js"));
-        let result = resolve_import(
-            Path::new("src/app.js"),
-            "./utils.js",
-            "JavaScript",
-            &file_set,
-        );
-        assert_eq!(result, vec![PathBuf::from("src/utils.js")]);
-    }
-
-    #[test]
-    fn resolve_js_without_extension_ts() {
-        let mut file_set = HashSet::new();
-        file_set.insert(PathBuf::from("src/utils.ts"));
-        let result = resolve_import(Path::new("src/app.ts"), "./utils", "TypeScript", &file_set);
-        assert_eq!(result, vec![PathBuf::from("src/utils.ts")]);
-    }
-
-    #[test]
-    fn resolve_js_index_file() {
-        let mut file_set = HashSet::new();
-        file_set.insert(PathBuf::from("src/components/index.tsx"));
-        let result = resolve_import(
-            Path::new("src/app.tsx"),
-            "./components",
-            "TypeScript",
-            &file_set,
-        );
-        assert_eq!(result, vec![PathBuf::from("src/components/index.tsx")]);
-    }
-
-    #[test]
-    fn resolve_js_jsx_extension() {
-        let mut file_set = HashSet::new();
-        file_set.insert(PathBuf::from("src/Button.jsx"));
-        let result = resolve_import(Path::new("src/App.jsx"), "./Button", "JSX", &file_set);
-        assert_eq!(result, vec![PathBuf::from("src/Button.jsx")]);
-    }
-
-    #[test]
-    fn resolve_js_not_found_returns_none() {
-        let file_set = HashSet::new();
-        let result = resolve_import(
-            Path::new("src/app.ts"),
-            "./missing",
-            "TypeScript",
-            &file_set,
-        );
-        assert!(result.is_empty());
-    }
-
-    #[test]
-    fn resolve_js_direct_extension_not_found_returns_none() {
-        // Has extension but file doesn't exist in file_set
-        let file_set = HashSet::new();
-        let result = resolve_import(
-            Path::new("src/app.ts"),
-            "./nonexistent.ts",
-            "TypeScript",
-            &file_set,
-        );
-        assert!(result.is_empty());
     }
 
     #[test]

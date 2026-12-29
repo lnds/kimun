@@ -56,8 +56,6 @@ pub(crate) struct Syntax {
     pub marks: Marks,
     /// `?"` and `?'` are the code of a character (Ruby, Elixir).
     pub char_codes: bool,
-    /// A `#` is a comment only where a word starts (shells).
-    pub hash_at_word_start: bool,
     /// `$#` is code (Perl).
     pub dollar_hash: bool,
     /// What a `'` that opens no string is besides a character literal.
@@ -99,19 +97,17 @@ impl Syntax {
             regex: regex::value_start(script, name),
             marks: Marks::of(name, shell),
             char_codes: matches!(name, "Ruby" | "Elixir" | "Elixir Script"),
-            hash_at_word_start: shell,
             dollar_hash: name == "Perl",
             apostrophe: Apostrophe::of(name),
         }
     }
-}
 
-impl Syntax {
     /// Whether the `#` at `at` is code: a shell's count (`$#`, `${#x}`) or
     /// a `#` inside a word, Perl's last index (`$#a`).
     pub(crate) fn hash_is_code(&self, bytes: &[u8], at: usize) -> bool {
         let before = at.checked_sub(1).map(|b| bytes[b]);
-        let in_word = self.hash_at_word_start && before.is_some_and(|b| !b" \t;&|()".contains(&b));
+        // In a shell a `#` is a comment only where a word starts.
+        let in_word = self.marks.shell_quoting && before.is_some_and(|b| !b" \t;&|()".contains(&b));
         in_word || (self.dollar_hash && before == Some(b'$'))
     }
 

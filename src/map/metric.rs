@@ -270,13 +270,9 @@ fn by_hotspots(cfg: &WalkConfig<'_>, since: Option<i64>) -> Result<Shades, Box<d
     Ok((shades.collect(), legend))
 }
 
-fn now() -> i64 {
-    chrono::Utc::now().timestamp()
-}
-
 fn by_churn(cfg: &WalkConfig<'_>, since: Option<i64>) -> Result<Shades, Box<dyn Error>> {
     let git = Git::open(cfg)?;
-    let now = now();
+    let now = chrono::Utc::now().timestamp();
     let shades = git
         .repo
         .file_frequencies(since)?
@@ -321,7 +317,7 @@ fn by_age(cfg: &WalkConfig<'_>) -> Result<Shades, Box<dyn Error>> {
         .iter()
         .map(|(f, _)| GitRepo::to_git_path(&walk_root, &git.prefix, f))
         .collect();
-    let now = now();
+    let now = chrono::Utc::now().timestamp();
     let modified = git.repo.last_modified_per_file(&targets)?;
     let shades = modified.into_iter().filter_map(|(path, when)| {
         let age = crate::age::analyzer::classify(path.clone(), "", when, now, &thresholds);

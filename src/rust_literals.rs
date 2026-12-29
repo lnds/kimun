@@ -140,7 +140,6 @@ pub(crate) fn code_and_strings(source: &str) -> (String, Vec<String>) {
                 end
             }
             Some(Piece::Text { open, close, end }) => {
-                let close = close.min(chars.len());
                 let end = end.min(chars.len());
                 strings.push(chars[(open + 1).min(close)..close].iter().collect());
                 code.extend(chars[i..end].iter().enumerate().map(|(at, c)| {

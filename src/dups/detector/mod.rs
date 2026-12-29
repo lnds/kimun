@@ -7,7 +7,7 @@
 /// list of (file, offset) locations where that window appears.
 ///
 /// **Phase 2 — Validation:** Keep only hashes that appear at 2+ distinct
-/// locations (after dedup). Verify that matching hashes have truly identical
+/// non-overlapping locations. Verify that matching hashes have truly identical
 /// text content (guards against FNV collisions).
 ///
 /// **Phase 3 — Extension-based merging:** A sliding window finds the
@@ -24,12 +24,13 @@ mod groups;
 mod hashing;
 mod validation;
 
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use extension::{extend_backward, extend_forward, verify_extended_block};
 use groups::build_group;
-use hashing::{hash_location_set, hash_window};
+use hashing::hash_window;
 use serde::Serialize;
 use validation::validate_hashes;
 
@@ -87,10 +88,6 @@ impl DuplicateGroup {
 pub fn duplicated_line_count(groups: &[DuplicateGroup]) -> usize {
     let mut lines: HashSet<(usize, usize)> = HashSet::new();
     for group in groups {
-        if group.starts.len() != group.locations.len() {
-            // Built without its starts: no line to share with another group.
-            return groups.iter().map(DuplicateGroup::duplicated_lines).sum();
-        }
         for &(file, start) in group.starts.iter().skip(1) {
             lines.extend((start..start + group.line_count).map(|line| (file, line)));
         }
@@ -156,15 +153,13 @@ pub fn detect_duplicates(
     let window_hash = window_hashes(&hash_map);
     let valid_hashes = validate_hashes(&hash_map, files, min_lines, quiet);
 
-    let mut consumed: HashSet<u64> = HashSet::new();
+    let mut consumed: HashSet<LocationSet> = HashSet::new();
     let mut groups: Vec<DuplicateGroup> = Vec::new();
 
     for (_hash, locations) in &valid_hashes {
-        let loc_key = hash_location_set(locations);
-        if consumed.contains(&loc_key) {
+        if !consumed.insert(locations.clone()) {
             continue;
         }
-        consumed.insert(loc_key);
 
         let (start_locs, backward_ext) = extend_backward(locations, &window_hash, &mut consumed);
         let forward_ext = extend_forward(locations, &window_hash, &mut consumed);
@@ -181,10 +176,7 @@ pub fn detect_duplicates(
         }
     }
 
-    groups.sort_by(|a, b| match a.severity.cmp(&b.severity) {
-        std::cmp::Ordering::Equal => b.duplicated_lines().cmp(&a.duplicated_lines()),
-        other => other,
-    });
+    groups.sort_by_key(|g| (g.severity, Reverse(g.duplicated_lines())));
     groups
 }
 

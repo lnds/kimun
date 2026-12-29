@@ -162,7 +162,7 @@ pub fn score_to_grade(score: f64) -> Grade {
 }
 
 /// A score and the grade it earns, which always go together.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Graded {
     pub score: f64,
     pub grade: Grade,
@@ -192,7 +192,7 @@ pub fn grade_text(graded: Option<Graded>) -> &'static str {
 /// A single scored dimension (e.g. MI, Complexity) with its weight.
 /// `graded` is `None` when no file of the target has its metric: every
 /// dimension when there is nothing to grade, no code files.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
 pub struct DimensionScore {
     pub name: &'static str,
     pub weight: f64,
@@ -200,7 +200,7 @@ pub struct DimensionScore {
 }
 
 /// Per-file weighted score with identified issues.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
 pub struct FileScore {
     pub path: PathBuf,
     pub score: f64,
@@ -212,7 +212,7 @@ pub struct FileScore {
 /// Aggregated project-level score with per-dimension breakdown
 /// and the worst-scoring files that need attention. `graded` is `None`
 /// when there is nothing to grade: no code files, or no code line in them.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
 pub struct ProjectScore {
     pub graded: Option<Graded>,
     pub files_analyzed: usize,

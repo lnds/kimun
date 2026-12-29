@@ -96,15 +96,13 @@ pub fn build_report(
             None => continue,
         };
 
-        {
-            let entry = stats_by_lang
-                .entry(spec.name)
-                .or_insert_with(|| (0, FileStats::default()));
-            entry.0 += 1;
-            entry.1.blank += result.blank;
-            entry.1.comment += result.comment_lines;
-            entry.1.code += result.code_lines;
-        }
+        let entry = stats_by_lang
+            .entry(spec.name)
+            .or_insert_with(|| (0, FileStats::default()));
+        entry.0 += 1;
+        entry.1.blank += result.blank;
+        entry.1.comment += result.comment_lines;
+        entry.1.code += result.code_lines;
 
         total_code_lines += result.dup_normalized.len();
         dup_files.push(dups::detector::NormalizedFile {
@@ -112,22 +110,11 @@ pub fn build_report(
             lines: result.dup_normalized,
         });
 
-        // Push metric results into dimension-specific accumulators.
-        if let Some(e) = result.indent {
-            indent_results.push(e);
-        }
-        if let Some(e) = result.halstead {
-            hal_results.push(e);
-        }
-        if let Some(e) = result.cycom {
-            cycom_results.push(e);
-        }
-        if let Some(e) = result.mi_vs {
-            mi_vs_results.push(e);
-        }
-        if let Some(e) = result.mi_vf {
-            mi_vf_results.push(e);
-        }
+        indent_results.extend(result.indent);
+        hal_results.extend(result.halstead);
+        cycom_results.extend(result.cycom);
+        mi_vs_results.extend(result.mi_vs);
+        mi_vf_results.extend(result.mi_vf);
     }
 
     let dup_summary = build_dup_summary(&dup_files, total_code_lines, min_lines);

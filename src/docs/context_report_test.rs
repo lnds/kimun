@@ -18,6 +18,11 @@ fn report(root: &Path) -> serde_json::Value {
     serde_json::to_value(json(&report)).unwrap()
 }
 
+fn claude_load(report: &serde_json::Value) -> &serde_json::Value {
+    let loads = report["loads"].as_array().unwrap();
+    loads.iter().find(|l| l["agent"] == "claude").unwrap()
+}
+
 #[test]
 fn bridge_preserves_direct_budget_and_reports_imports_per_load() {
     let dir = tempfile::tempdir().unwrap();
@@ -227,12 +232,7 @@ fn with_imports_measures_subdirectory_bridge_and_excludes_outside_root() {
     let unrelated = ExcludeFilter::new(&[], &[], &[], &["shared/*.md".into()]);
     let bridge_cfg = WalkConfig::new(&sub, true, &unrelated);
     let bridge_val = serde_json::to_value(json(&collect(&bridge_cfg).unwrap())).unwrap();
-    let bridge_claude = bridge_val["loads"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|l| l["agent"] == "claude")
-        .unwrap();
+    let bridge_claude = claude_load(&bridge_val);
     assert_eq!(
         bridge_claude["imported_files"],
         serde_json::json!(["AGENTS.md"])
@@ -265,8 +265,7 @@ fn with_imports_measures_subdirectory_bridge_and_excludes_outside_root() {
     // `--exclude AGENTS.md` excludes both `pkg/api/AGENTS.md` and root `AGENTS.md`.
     let filter = ExcludeFilter::new(&[], &[], &[], &["AGENTS.md".into()]);
     let cfg = WalkConfig::new(&sub, true, &filter);
-    let rep = collect(&cfg).unwrap();
-    let val = serde_json::to_value(json(&rep)).unwrap();
+    let val = serde_json::to_value(json(&collect(&cfg).unwrap())).unwrap();
     // The pattern leaves `pkg/AGENTS.md`, between the two.
     let loads = val["loads"].as_array().unwrap();
     assert_eq!(loads.len(), 2);
@@ -313,12 +312,7 @@ fn with_imports_measures_subdirectory_bridge_and_excludes_outside_root() {
     )
     .unwrap();
     let shared_val = serde_json::to_value(json(&collect(&bridge_cfg).unwrap())).unwrap();
-    let shared_claude = shared_val["loads"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|l| l["agent"] == "claude")
-        .unwrap();
+    let shared_claude = claude_load(&shared_val);
     assert_eq!(
         shared_claude["imported_files"],
         serde_json::json!(["AGENTS.md"])
@@ -343,12 +337,7 @@ fn with_imports_measures_subdirectory_bridge_and_excludes_outside_root() {
     let other_cfg = WalkConfig::new(&sub, true, &other_filter);
     let other_val = serde_json::to_value(json(&collect(&other_cfg).unwrap())).unwrap();
     assert_eq!(other_val["files"].as_array().unwrap().len(), 2);
-    let other_claude = other_val["loads"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|l| l["agent"] == "claude")
-        .unwrap();
+    let other_claude = claude_load(&other_val);
     assert_eq!(
         other_claude["imported_files"],
         serde_json::json!(["AGENTS.md"])
@@ -441,8 +430,7 @@ fn imported_symlinks_resolve_inside_repo_and_fail_with_imports_when_escaping() {
 
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(&root, true, &filter);
-    let rep = collect(&cfg).unwrap();
-    let val = serde_json::to_value(json(&rep)).unwrap();
+    let val = serde_json::to_value(json(&collect(&cfg).unwrap())).unwrap();
     // Deduplicated to one canonical target, measured once (20 tokens).
     assert_eq!(
         val["loads"][0]["imported_files"],
@@ -516,8 +504,7 @@ fn with_imports_warns_without_failing_on_missing_cycle_depth_and_personal_paths(
 
     let filter = ExcludeFilter::default();
     let cfg = WalkConfig::new(root, true, &filter);
-    let rep = collect(&cfg).unwrap();
-    let val = serde_json::to_value(json(&rep)).unwrap();
+    let val = serde_json::to_value(json(&collect(&cfg).unwrap())).unwrap();
     let warnings = val["loads"][0]["import_warnings"].as_array().unwrap();
     let entries: Vec<_> = warnings
         .iter()

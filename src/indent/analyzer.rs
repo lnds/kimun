@@ -85,11 +85,7 @@ pub fn analyze(lines: &[String], kinds: &[LineKind], tab_width: usize) -> Option
         .collect();
     let depths = structural_depths(&code, tab_width);
 
-    if depths.is_empty() {
-        return None;
-    }
-
-    let max_depth = *depths.iter().max().unwrap();
+    let max_depth = *depths.iter().max()?;
     let total_indent: usize = depths.iter().sum();
     let stddev = calculate_stddev(&depths);
     let complexity = if depths.len() < MIN_GRADED_LINES {

@@ -35,17 +35,14 @@ impl Touched {
         if matches!(origin, '+' | '-') {
             self.new.push(at.new);
             self.old.push(at.old);
-        }
-        if origin == '-' {
-            let text = String::from_utf8_lossy(line.content());
-            let text = text.trim_end_matches(['\n', '\r']).to_string();
-            self.deletions.push((at.old, text));
-        }
-        if origin == '+' {
             let text = String::from_utf8_lossy(line.content());
             let written = text.trim_end_matches(['\n', '\r']).to_string();
-            self.additions.push((at.new, written));
-            self.probe.push((at.new, text.trim_end().to_string()));
+            if origin == '-' {
+                self.deletions.push((at.old, written));
+            } else {
+                self.additions.push((at.new, written));
+                self.probe.push((at.new, text.trim_end().to_string()));
+            }
         }
         at.new += usize::from(matches!(origin, '+' | ' '));
         at.old += usize::from(matches!(origin, '-' | ' '));

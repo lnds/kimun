@@ -23,37 +23,28 @@ fn write(root: &std::path::Path, rel: &str, content: &str) {
 
 /// (fan_in, fan_out, in_cycle) of the entry at `rel`.
 fn metrics(result: &DepResult, rel: &str) -> (usize, usize, bool) {
-    let entry = result
-        .entries
-        .iter()
-        .find(|e| e.path == std::path::Path::new(rel))
-        .unwrap_or_else(|| panic!("no entry for {rel}"));
+    let entry = entry_of(result, rel);
     (entry.fan_in, entry.fan_out, entry.in_cycle)
 }
 
 #[test]
 fn kaikai_imports_build_the_graph() {
-    let dir = tempfile::tempdir().unwrap();
-    write(
-        dir.path(),
-        "app/main.kai",
-        "import app.util.text\nimport app.b as b\n\n\
-         fn main() : Unit / Stdout = Stdout.print(text.shout(b.name()))\n",
-    );
-    write(
-        dir.path(),
-        "app/b.kai",
-        "import app.util.text.{shout}\nimport app.main\n\n\
-         pub fn name() : String = shout(\"b\")\n",
-    );
-    write(
-        dir.path(),
-        "app/util/text.kai",
-        "pub fn shout(s: String) : String = s\n",
-    );
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = analyze(&cfg);
+    let result = analyze_files(&[
+        (
+            "app/main.kai",
+            "import app.util.text\nimport app.b as b\n\n\
+             fn main() : Unit / Stdout = Stdout.print(text.shout(b.name()))\n",
+        ),
+        (
+            "app/b.kai",
+            "import app.util.text.{shout}\nimport app.main\n\n\
+             pub fn name() : String = shout(\"b\")\n",
+        ),
+        (
+            "app/util/text.kai",
+            "pub fn shout(s: String) : String = s\n",
+        ),
+    ]);
 
     assert_eq!(metrics(&result, "app/main.kai"), (1, 2, true));
     assert_eq!(metrics(&result, "app/b.kai"), (1, 2, true));
@@ -70,17 +61,14 @@ fn kaikai_imports_build_the_graph() {
 
 #[test]
 fn kaikai_external_and_commented_imports_add_no_edges() {
-    let dir = tempfile::tempdir().unwrap();
-    write(
-        dir.path(),
-        "main.kai",
-        "import core.list\n# import helper\n\
-         #[doc(\"\"\"\nimport helper\n\"\"\")]\npub fn main() : Unit = ()\n",
-    );
-    write(dir.path(), "helper.kai", "pub fn help() : Unit = ()\n");
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = analyze(&cfg);
+    let result = analyze_files(&[
+        (
+            "main.kai",
+            "import core.list\n# import helper\n\
+             #[doc(\"\"\"\nimport helper\n\"\"\")]\npub fn main() : Unit = ()\n",
+        ),
+        ("helper.kai", "pub fn help() : Unit = ()\n"),
+    ]);
 
     assert_eq!(metrics(&result, "main.kai"), (0, 0, false));
     assert_eq!(metrics(&result, "helper.kai"), (0, 0, false));
@@ -88,13 +76,11 @@ fn kaikai_external_and_commented_imports_add_no_edges() {
 
 #[test]
 fn kaikai_package_directory_import() {
-    let dir = tempfile::tempdir().unwrap();
-    write(dir.path(), "consumer/main.kai", "import mid\n");
-    write(dir.path(), "mid/kai.toml", "name = \"mid\"\n");
-    write(dir.path(), "mid/mid.kai", "pub fn m() : Unit = ()\n");
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = analyze(&cfg);
+    let result = analyze_files(&[
+        ("consumer/main.kai", "import mid\n"),
+        ("mid/kai.toml", "name = \"mid\"\n"),
+        ("mid/mid.kai", "pub fn m() : Unit = ()\n"),
+    ]);
 
     assert_eq!(metrics(&result, "consumer/main.kai"), (0, 1, false));
     assert_eq!(metrics(&result, "mid/mid.kai"), (1, 0, false));
@@ -102,18 +88,12 @@ fn kaikai_package_directory_import() {
 
 #[test]
 fn kaikai_files_of_a_package_have_only_the_edges_of_their_imports() {
-    let dir = tempfile::tempdir().unwrap();
-    write(dir.path(), "lib/kai.toml", "name = \"lib\"\n");
-    write(
-        dir.path(),
-        "lib/one.kai",
-        "import two\n\npub fn f() : Int = two.g()\n",
-    );
-    write(dir.path(), "lib/two.kai", "pub fn g() : Int = 1\n");
-    write(dir.path(), "lib/three.kai", "pub fn h() : Int = 3\n");
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = analyze(&cfg);
+    let result = analyze_files(&[
+        ("lib/kai.toml", "name = \"lib\"\n"),
+        ("lib/one.kai", "import two\n\npub fn f() : Int = two.g()\n"),
+        ("lib/two.kai", "pub fn g() : Int = 1\n"),
+        ("lib/three.kai", "pub fn h() : Int = 3\n"),
+    ]);
 
     assert_eq!(metrics(&result, "lib/one.kai"), (0, 1, false));
     assert_eq!(metrics(&result, "lib/two.kai"), (1, 0, false));
@@ -122,15 +102,13 @@ fn kaikai_files_of_a_package_have_only_the_edges_of_their_imports() {
 
 #[test]
 fn unsupported_languages_are_left_out_of_the_graph() {
-    let dir = tempfile::tempdir().unwrap();
-    write(dir.path(), "lib.rs", "mod foo;\n");
-    write(dir.path(), "foo.rs", "pub fn f() {}\n");
-    write(dir.path(), "build.sh", "echo hi\n");
-    write(dir.path(), "deploy.sh", "echo bye\n");
-    write(dir.path(), "Main.kt", "class Main\n");
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = analyze(&cfg);
+    let result = analyze_files(&[
+        ("lib.rs", "mod foo;\n"),
+        ("foo.rs", "pub fn f() {}\n"),
+        ("build.sh", "echo hi\n"),
+        ("deploy.sh", "echo bye\n"),
+        ("Main.kt", "class Main\n"),
+    ]);
 
     let analysed: Vec<&str> = result.entries.iter().map(|e| e.language.as_str()).collect();
     assert_eq!(analysed, vec!["Rust", "Rust"]);
@@ -197,11 +175,6 @@ fn sort_by_fan_in_orders_by_fan_in_descending() {
 #[test]
 fn sort_by_fan_out_keeps_ties_in_their_original_order() {
     assert_eq!(sorted_paths("fan-out"), vec!["a.rs", "c.rs", "b.rs"]);
-}
-
-#[test]
-fn default_sort_breaks_fan_out_ties_by_fan_in() {
-    assert_eq!(sorted_paths("default"), vec!["a.rs", "b.rs", "c.rs"]);
 }
 
 #[test]
@@ -274,21 +247,14 @@ fn go_modules_in_subdirectories_resolve_from_where_they_are() {
 
 #[test]
 fn jsx_and_tsx_files_enter_the_graph() {
-    let dir = tempfile::tempdir().unwrap();
-    write(
-        dir.path(),
-        "src/App.tsx",
-        "import { Button } from './Button';\nimport { label } from './label';\n",
-    );
-    write(
-        dir.path(),
-        "src/Button.jsx",
-        "import { label } from './label';\n",
-    );
-    write(dir.path(), "src/label.ts", "export const label = 'ok';\n");
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = analyze(&cfg);
+    let result = analyze_files(&[
+        (
+            "src/App.tsx",
+            "import { Button } from './Button';\nimport { label } from './label';\n",
+        ),
+        ("src/Button.jsx", "import { label } from './label';\n"),
+        ("src/label.ts", "export const label = 'ok';\n"),
+    ]);
 
     assert_eq!(metrics(&result, "src/App.tsx"), (0, 2, false));
     assert_eq!(metrics(&result, "src/Button.jsx"), (1, 1, false));
@@ -298,35 +264,25 @@ fn jsx_and_tsx_files_enter_the_graph() {
 
 #[test]
 fn typescript_aliases_and_workspace_packages_add_edges() {
-    let dir = tempfile::tempdir().unwrap();
-    write(
-        dir.path(),
-        "apps/web/tsconfig.json",
-        "{\n  // aliases\n  \"compilerOptions\": { \"paths\": { \"@/*\": [\"./src/*\"] } },\n}\n",
-    );
-    write(
-        dir.path(),
-        "apps/web/src/app.tsx",
-        "import { Button } from '@/components/Button';\nimport { slug } from '@acme/utils';\nimport React from 'react';\n",
-    );
-    write(
-        dir.path(),
-        "apps/web/src/components/Button.tsx",
-        "export const Button = 1;\n",
-    );
-    write(
-        dir.path(),
-        "packages/utils/package.json",
-        "{\"name\": \"@acme/utils\", \"main\": \"dist/index.js\"}\n",
-    );
-    write(
-        dir.path(),
-        "packages/utils/src/index.ts",
-        "export const slug = 1;\n",
-    );
-    let filter = ExcludeFilter::default();
-    let cfg = WalkConfig::new(dir.path(), false, &filter);
-    let result = analyze(&cfg);
+    let result = analyze_files(&[
+        (
+            "apps/web/tsconfig.json",
+            "{\n  // aliases\n  \"compilerOptions\": { \"paths\": { \"@/*\": [\"./src/*\"] } },\n}\n",
+        ),
+        (
+            "apps/web/src/app.tsx",
+            "import { Button } from '@/components/Button';\nimport { slug } from '@acme/utils';\nimport React from 'react';\n",
+        ),
+        (
+            "apps/web/src/components/Button.tsx",
+            "export const Button = 1;\n",
+        ),
+        (
+            "packages/utils/package.json",
+            "{\"name\": \"@acme/utils\", \"main\": \"dist/index.js\"}\n",
+        ),
+        ("packages/utils/src/index.ts", "export const slug = 1;\n"),
+    ]);
 
     assert_eq!(metrics(&result, "apps/web/src/app.tsx"), (0, 2, false));
     assert_eq!(
@@ -534,12 +490,7 @@ fn documents_enter_the_graph_only_when_kind_asks() {
     let result = analyze(&WalkConfig::new(dir.path(), true, &docs));
     assert_eq!(metrics(&result, "README.md"), (1, 2, true));
     assert_eq!(metrics(&result, "docs/notes.md"), (1, 0, false));
-    let readme = result
-        .entries
-        .iter()
-        .find(|e| e.path == std::path::Path::new("README.md"))
-        .unwrap();
-    assert_eq!(readme.unresolved, ["gone.md"]);
+    assert_eq!(entry_of(&result, "README.md").unresolved, ["gone.md"]);
 }
 
 #[test]
@@ -572,11 +523,7 @@ fn terraform_modules_enter_the_graph_when_kind_asks() {
     let result = analyze(&WalkConfig::new(dir.path(), true, &infra));
     assert_eq!(metrics(&result, "envs/prod/main.tf"), (0, 2, false));
     assert_eq!(metrics(&result, "modules/net/outputs.tf"), (1, 0, false));
-    let gone = result
-        .entries
-        .iter()
-        .find(|e| e.path == std::path::Path::new("envs/prod/gone.tf"))
-        .unwrap();
+    let gone = entry_of(&result, "envs/prod/gone.tf");
     assert_eq!(gone.unresolved, ["../../modules/gone"]);
 }
 

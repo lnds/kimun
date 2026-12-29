@@ -304,14 +304,7 @@ impl GitRepo {
     }
 
     fn ref_tree(&self, refspec: &str) -> Result<Tree<'_>, Box<dyn Error>> {
-        let obj = self
-            .repo
-            .revparse_single(refspec)
-            .map_err(|e| format!("cannot resolve ref '{refspec}': {e}"))?;
-        let commit = obj
-            .peel_to_commit()
-            .map_err(|e| format!("'{refspec}' is not a commit: {e}"))?;
-        Ok(commit.tree()?)
+        Ok(self.commit_of(refspec)?.tree()?)
     }
 
     /// Return the absolute paths of files added or modified between `since_ref`
@@ -321,10 +314,9 @@ impl GitRepo {
 
         let head_tree = self.repo.head()?.peel_to_commit()?.tree()?;
 
-        let mut opts = DiffOptions::new();
-        let diff =
-            self.repo
-                .diff_tree_to_tree(Some(&old_tree), Some(&head_tree), Some(&mut opts))?;
+        let diff = self
+            .repo
+            .diff_tree_to_tree(Some(&old_tree), Some(&head_tree), None)?;
 
         let mut paths = Vec::new();
         for delta in diff.deltas() {

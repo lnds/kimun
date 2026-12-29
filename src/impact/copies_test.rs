@@ -248,14 +248,7 @@ fn the_block_names_each_copy_and_what_it_lacks() {
 fn a_group_with_fewer_values_than_a_copy_needs_is_none() {
     // Ten values before the change: a copy must share six of them.
     let values = ["AR", "BO", "BR", "CL", "CO", "EC", "MX", "PE", "PY", "UY"];
-    let edit = Edit {
-        file: PathBuf::from("geo.ex"),
-        line: 1,
-        before: values.iter().map(|v| v.to_string()).collect(),
-        added: BTreeSet::from(["US".to_string()]),
-        dropped: BTreeSet::new(),
-        names: Vec::new(),
-    };
+    let edit = edit_of("geo.ex", &values, &["US"]);
     // Five values, all of them in `before` and none of them "US".
     let others = files(&[(
         "other.ex",

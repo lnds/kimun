@@ -11,12 +11,13 @@ fn repo() -> (tempfile::TempDir, Repository) {
 
 /// Commit `files` as `name` on top of HEAD; return the commit id.
 fn commit(repo: &Repository, name: &str, files: &[(&str, &str)]) -> git2::Oid {
-    let sig = git2::Signature::new(
-        name,
-        &format!("{name}@x.org"),
-        &git2::Time::new(1_700_000_000, 0),
-    )
-    .unwrap();
+    commit_at(repo, name, 1_700_000_000, files)
+}
+
+/// Like [`commit`], at `time`.
+fn commit_at(repo: &Repository, name: &str, time: i64, files: &[(&str, &str)]) -> git2::Oid {
+    let sig =
+        git2::Signature::new(name, &format!("{name}@x.org"), &git2::Time::new(time, 0)).unwrap();
     let mut index = repo.index().unwrap();
     for (path, content) in files {
         fs::write(repo.workdir().unwrap().join(path), content).unwrap();
@@ -122,8 +123,9 @@ fn a_reformat_listed_in_ignore_revs_keeps_the_author() {
     assert_eq!(owners(&git, "lib.rs"), [("Ana".to_string(), 30)]);
 }
 
-#[test]
-fn code_moved_between_files_keeps_its_author() {
+/// A repository where Bob moved into `core.rs` the functions Ana wrote in
+/// `base.rs`.
+fn moved_code() -> (tempfile::TempDir, GitRepo) {
     let (dir, repo) = repo();
     commit(
         &repo,
@@ -140,27 +142,18 @@ fn code_moved_between_files_keeps_its_author() {
         &[("base.rs", "pub fn keep2() {}\n"), ("core.rs", &moved)],
     );
     let git = GitRepo::open(dir.path()).unwrap();
+    (dir, git)
+}
+
+#[test]
+fn code_moved_between_files_keeps_its_author() {
+    let (_dir, git) = moved_code();
     assert_eq!(owners(&git, "core.rs"), [("Ana".to_string(), 31)]);
 }
 
 #[test]
 fn code_moved_between_files_is_of_who_moved_it_when_copies_are_not_followed() {
-    let (dir, repo) = repo();
-    commit(
-        &repo,
-        "Ana",
-        &[
-            ("base.rs", &functions("    ")),
-            ("core.rs", "pub fn keep() {}\n"),
-        ],
-    );
-    let moved = format!("pub fn keep() {{}}\n{}", functions("    "));
-    commit(
-        &repo,
-        "Bob",
-        &[("base.rs", "pub fn keep2() {}\n"), ("core.rs", &moved)],
-    );
-    let git = GitRepo::open(dir.path()).unwrap();
+    let (_dir, git) = moved_code();
     let lines_of = |copies| {
         let hunks = blame_with(&git.root, "git", Path::new("core.rs"), copies).unwrap();
         let mut lines: Vec<(String, usize)> = Vec::new();
@@ -187,23 +180,6 @@ fn blame_reads_the_committed_file() {
     fs::write(dir.path().join("a.rs"), "1\n2\n3\n").unwrap();
     let git = GitRepo::open(dir.path()).unwrap();
     assert_eq!(owners(&git, "a.rs"), [("Ana".to_string(), 2)]);
-}
-
-/// Commit `files` as `name` at `time` on top of HEAD.
-fn commit_at(repo: &Repository, name: &str, time: i64, files: &[(&str, &str)]) {
-    let sig =
-        git2::Signature::new(name, &format!("{name}@x.org"), &git2::Time::new(time, 0)).unwrap();
-    let mut index = repo.index().unwrap();
-    for (path, content) in files {
-        fs::write(repo.workdir().unwrap().join(path), content).unwrap();
-        index.add_path(Path::new(path)).unwrap();
-    }
-    index.write().unwrap();
-    let tree = repo.find_tree(index.write_tree().unwrap()).unwrap();
-    let parent = repo.head().ok().and_then(|h| h.peel_to_commit().ok());
-    let parents: Vec<&git2::Commit> = parent.iter().collect();
-    repo.commit(Some("HEAD"), &sig, &sig, "commit", &tree, &parents)
-        .unwrap();
 }
 
 fn first_author(git: &GitRepo, path: &str) -> String {
@@ -242,15 +218,14 @@ fn blame_since_counts_the_lines_committed_since() {
     commit_at(&repo, "Ana", 3_000, &[("a.rs", "1\n2\n3\n4\n")]);
     commit_at(&repo, "Bob", 1_000, &[("b.rs", "1\n")]);
     let git = GitRepo::open(dir.path()).unwrap();
-    let recent = git
-        .blame_file_since(Path::new("a.rs"), Some(2_000))
-        .unwrap();
+    let since = |path: &str| {
+        let mut blamed = git.blame_files_since(&[PathBuf::from(path)], Some(2_000));
+        blamed.remove(0).unwrap()
+    };
+    let recent = since("a.rs");
     assert_eq!(recent.len(), 1);
     assert_eq!((recent[0].author.as_str(), recent[0].lines), ("Ana", 1));
-    let none = git
-        .blame_file_since(Path::new("b.rs"), Some(2_000))
-        .unwrap();
-    assert!(none.is_empty());
+    assert!(since("b.rs").is_empty());
 }
 
 #[test]
