@@ -1849,16 +1849,16 @@ Infrastructure smells — security smells of infrastructure code
 ────────────────────────────────────────────────────────────────────────────────────
  File                        Line  Smell              Detail
 ────────────────────────────────────────────────────────────────────────────────────
- terraform/aws/ec2.tf        15    Hard-coded secret  an AWS access key in the code
- terraform/aws/lambda.tf     45    Hard-coded secret  `access_key` holds a literal
- terraform/aws/lambda.tf     46    Hard-coded secret  `secret_key` holds a literal
- terraform/aws/providers.tf  10    Hard-coded secret  `access_key` holds a literal
+ terraform/aws/ec2.tf        15    Hard-coded secret  an AWS access key
+ terraform/aws/lambda.tf     45    Hard-coded secret  a secret key holds a literal
+ terraform/aws/lambda.tf     46    Hard-coded secret  a secret key holds a literal
+ terraform/aws/providers.tf  10    Hard-coded secret  a secret key holds a literal
 ────────────────────────────────────────────────────────────────────────────────────
 
  29 smells in 12 of 51 files: hard-coded secret 14, unrestricted address 8, unpinned 7
 ```
 
-The reading is lexical, line by line: comments are told apart by format (`#`, `//` and `/* */` in HCL, heredocs as text; whole lines in a Dockerfile; `#` outside quotes in YAML), and every smell but the last is searched in the code alone. The most severe come first. Secret values are never printed, in any format. The JSON has the shape of [`km smells`](#km-smells----code-smell-detection): one entry per file with its `smells` (`kind`, `line`, `detail`).
+The reading is lexical, line by line: comments are told apart by format (`#`, `//` and `/* */` in HCL, heredocs as text; whole lines in a Dockerfile; `#` outside quotes in YAML), and every smell but the last is searched in the code alone. The most severe come first. Secret values are never printed, in any format: a detail is a fixed text that quotes nothing of the file, since a line read with no grammar may hold a secret anywhere. The file and the line say where to look. The JSON has the shape of [`km smells`](#km-smells----code-smell-detection): one entry per file with its `smells` (`kind`, `line`, `detail`).
 
 | Flag | Description |
 |------|-------------|

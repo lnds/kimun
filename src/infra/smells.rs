@@ -75,16 +75,18 @@ impl Smell {
     }
 }
 
-/// A smell found on a line.
+/// A smell found on a line. Its detail is a fixed text: a report reaches
+/// logs and CI annotations, and whatever is read from the file, line by
+/// line and with no grammar, may hold a secret.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     pub smell: Smell,
     pub line: usize,
-    pub detail: String,
+    pub detail: &'static str,
 }
 
 /// A smell and what tells it, before its line is known.
-type Told = (Smell, String);
+type Told = (Smell, &'static str);
 
 /// The smells of a file of infrastructure, by line.
 pub fn scan(text: &str, format: Format) -> Vec<Found> {
@@ -115,19 +117,14 @@ fn of_line(line: &Line<'_>, format: Format, pull_request_target: bool) -> Vec<To
         .iter()
         .flat_map(|(key, value)| assigned(key, value, format))
         .collect();
-    let comment: String = line.comment.trim().chars().take(60).collect();
     found.extend(
         [
-            secrets::shaped(code)
-                .map(|what| (Smell::HardCodedSecret, format!("{what} in the code"))),
-            unrestricted(code).map(|cidr| {
-                let detail = format!("`{cidr}` allows every address");
-                (Smell::UnrestrictedAddress, detail)
-            }),
-            plain_http(code).map(|url| (Smell::HttpWithoutTls, url)),
-            weak_hash(code).map(|hash| (Smell::WeakCryptography, hash.to_string())),
-            suspicious(line.comment).then_some((Smell::SuspiciousComment, comment)),
-            ci_permissions(code, pull_request_target).map(|why| (Smell::CiPermissions, why.into())),
+            secrets::shaped(code).map(|what| (Smell::HardCodedSecret, what)),
+            unrestricted(code).then_some((Smell::UnrestrictedAddress, "allows every address")),
+            plain_http(code).then_some((Smell::HttpWithoutTls, "a URL over plain HTTP")),
+            weak_hash(code).map(|hash| (Smell::WeakCryptography, hash)),
+            suspicious(line.comment).map(|detail| (Smell::SuspiciousComment, detail)),
+            ci_permissions(code, pull_request_target).map(|why| (Smell::CiPermissions, why)),
         ]
         .into_iter()
         .flatten(),
@@ -147,10 +144,10 @@ fn assigned(key: &str, value: &Value<'_>, format: Format) -> Vec<Told> {
     let lower = key.to_ascii_lowercase();
     [
         secret(key, value, format),
-        admin(&lower, value, format).then(|| {
-            let detail = format!("`{key}: {}`", value.text);
-            (Smell::AdminByDefault, detail)
-        }),
+        admin(&lower, value, format).then_some((
+            Smell::AdminByDefault,
+            "runs as root or with every privilege",
+        )),
         pinned(&lower, value.text, format).map(|why| (Smell::Unpinned, why)),
     ]
     .into_iter()
@@ -160,12 +157,12 @@ fn assigned(key: &str, value: &Value<'_>, format: Format) -> Vec<Told> {
 
 fn secret(key: &str, value: &Value<'_>, format: Format) -> Option<Told> {
     if secrets::names_password(key) && value.quoted && value.text.is_empty() {
-        Some((Smell::EmptyPassword, format!("`{key}` is empty")))
+        Some((Smell::EmptyPassword, "a password is empty"))
     } else if secrets::names_secret(key)
         && secrets::is_literal(value, format)
         && !secrets::is_permission(key, value)
     {
-        Some((Smell::HardCodedSecret, format!("`{key}` holds a literal")))
+        Some((Smell::HardCodedSecret, "a secret key holds a literal"))
     } else {
         None
     }
@@ -190,7 +187,7 @@ fn admin(key: &str, value: &Value<'_>, format: Format) -> bool {
 
 /// Why an image or an action is not pinned. In Terraform an image is as
 /// often a disk as a container.
-fn pinned(key: &str, value: &str, format: Format) -> Option<String> {
+fn pinned(key: &str, value: &str, format: Format) -> Option<&'static str> {
     match key {
         "image" if format != Format::Hcl => unpinned_image(value),
         "uses" => unpinned_action(value),
@@ -211,8 +208,8 @@ fn ci_permissions(code: &str, pull_request_target: bool) -> Option<&'static str>
 }
 
 /// `0.0.0.0/0` or `::/0` standing alone.
-fn unrestricted(code: &str) -> Option<&'static str> {
-    ["0.0.0.0/0", "::/0"].into_iter().find(|cidr| {
+fn unrestricted(code: &str) -> bool {
+    ["0.0.0.0/0", "::/0"].into_iter().any(|cidr| {
         code.match_indices(cidr).any(|(at, _)| {
             let before = code[..at].chars().next_back();
             let after = code[at + cidr.len()..].chars().next();
@@ -266,10 +263,10 @@ fn needs_tls(host: &str) -> bool {
         && !host.contains(['$', '{', '<'])
 }
 
-/// The first `http://` URL of a line whose host needs TLS.
-fn plain_http(code: &str) -> Option<String> {
+/// Whether a line has an `http://` URL whose host needs TLS.
+fn plain_http(code: &str) -> bool {
     let lower = code.to_ascii_lowercase();
-    lower.match_indices("http://").find_map(|(at, _)| {
+    lower.match_indices("http://").any(|(at, _)| {
         let rest = &code[at + "http://".len()..];
         let end = rest
             .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '`' | ')' | ']' | ','))
@@ -281,7 +278,7 @@ fn plain_http(code: &str) -> Option<String> {
             true => host,
             false => host.split(':').next().unwrap_or(host),
         };
-        needs_tls(host).then(|| format!("http://{url}"))
+        needs_tls(host)
     })
 }
 
@@ -294,19 +291,24 @@ fn weak_hash(code: &str) -> Option<&'static str> {
     })
 }
 
-/// Words of a comment that point at a defect or a risk left in place.
-const SUSPICIOUS: [&str; 7] = [
-    "todo",
-    "fixme",
-    "hack",
-    "xxx",
-    "bug",
-    "workaround",
-    "insecure",
+/// Words of a comment that point at a defect or a risk left in place, each
+/// with the detail that names it.
+const SUSPICIOUS: [(&str, &str); 7] = [
+    ("todo", "TODO comment"),
+    ("fixme", "FIXME comment"),
+    ("hack", "HACK comment"),
+    ("xxx", "XXX comment"),
+    ("bug", "bug comment"),
+    ("workaround", "workaround comment"),
+    ("insecure", "insecure comment"),
 ];
 
-fn suspicious(comment: &str) -> bool {
-    lines::words(comment).any(|w| SUSPICIOUS.contains(&w.as_str()))
+/// The detail of the first such word of a comment.
+fn suspicious(comment: &str) -> Option<&'static str> {
+    lines::words(comment).find_map(|w| {
+        let found = SUSPICIOUS.iter().find(|(word, _)| *word == w);
+        found.map(|&(_, detail)| detail)
+    })
 }
 
 /// The expressions that give the code of the pull request, not of its
@@ -319,22 +321,22 @@ fn checks_out_head(code: &str) -> bool {
 
 /// Why an image is not pinned: no tag, or `latest`. Images named through
 /// a variable or a placeholder, and those pinned by digest, are left alone.
-fn unpinned_image(image: &str) -> Option<String> {
+fn unpinned_image(image: &str) -> Option<&'static str> {
     let image = image.trim();
     if image.is_empty() || image.contains(['$', '{', '<', '@']) {
         return None;
     }
     let name = image.rsplit('/').next().unwrap_or(image);
     match name.split_once(':') {
-        None => Some(format!("image `{image}` has no tag")),
-        Some((_, "latest")) => Some(format!("image `{image}` is on `latest`")),
+        None => Some("image has no tag"),
+        Some((_, "latest")) => Some("image is on `latest`"),
         Some(_) => None,
     }
 }
 
 /// Why an action is not pinned: its reference is not a full commit. Local
 /// actions are the repository's own.
-fn unpinned_action(uses: &str) -> Option<String> {
+fn unpinned_action(uses: &str) -> Option<&'static str> {
     let uses = uses.trim();
     if uses.starts_with("./") || uses.contains("${{") {
         return None;
@@ -345,7 +347,7 @@ fn unpinned_action(uses: &str) -> Option<String> {
     let commit = |r: &str| r.len() == 40 && r.chars().all(|c| c.is_ascii_hexdigit());
     match uses.rsplit_once('@') {
         Some((_, reference)) if commit(reference) => None,
-        _ => Some(format!("action `{uses}` is not pinned to a commit")),
+        _ => Some("action is not pinned to a commit"),
     }
 }
 
@@ -375,10 +377,10 @@ fn dockerfile(lines: &[Line<'_>]) -> Vec<Found> {
     }
     found.extend(
         user.filter(|(_, name)| is_root(name))
-            .map(|(line, name)| Found {
+            .map(|(line, _)| Found {
                 smell: Smell::AdminByDefault,
                 line,
-                detail: format!("`USER {name}` is the last user of the image"),
+                detail: "the last user of the image is root",
             }),
     );
     found
@@ -386,7 +388,7 @@ fn dockerfile(lines: &[Line<'_>]) -> Vec<Found> {
 
 /// Why the image of a `FROM` is not pinned; an earlier stage and `scratch`
 /// are no image.
-fn from(image: &str, stages: &HashSet<String>) -> Option<String> {
+fn from(image: &str, stages: &HashSet<String>) -> Option<&'static str> {
     let stage = image.to_ascii_lowercase();
     match stage == "scratch" || stages.contains(&stage) {
         true => None,
