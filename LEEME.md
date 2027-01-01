@@ -1850,16 +1850,16 @@ Infrastructure smells — security smells of infrastructure code
 ────────────────────────────────────────────────────────────────────────────────────
  File                        Line  Smell              Detail
 ────────────────────────────────────────────────────────────────────────────────────
- terraform/aws/ec2.tf        15    Hard-coded secret  an AWS access key in the code
- terraform/aws/lambda.tf     45    Hard-coded secret  `access_key` holds a literal
- terraform/aws/lambda.tf     46    Hard-coded secret  `secret_key` holds a literal
- terraform/aws/providers.tf  10    Hard-coded secret  `access_key` holds a literal
+ terraform/aws/ec2.tf        15    Hard-coded secret  an AWS access key
+ terraform/aws/lambda.tf     45    Hard-coded secret  a secret key holds a literal
+ terraform/aws/lambda.tf     46    Hard-coded secret  a secret key holds a literal
+ terraform/aws/providers.tf  10    Hard-coded secret  a secret key holds a literal
 ────────────────────────────────────────────────────────────────────────────────────
 
  29 smells in 12 of 51 files: hard-coded secret 14, unrestricted address 8, unpinned 7
 ```
 
-La lectura es léxica, línea a línea: los comentarios se distinguen según el formato (`#`, `//` y `/* */` en HCL, con los heredocs como texto; líneas completas en un Dockerfile; `#` fuera de comillas en YAML), y todos los olores salvo el último se buscan solo en el código. Los más graves van primero. Los valores de los secretos nunca se imprimen, en ningún formato. El JSON tiene la forma del de [`km smells`](#km-smells----detección-de-code-smells): una entrada por archivo con sus `smells` (`kind`, `line`, `detail`).
+La lectura es léxica, línea a línea: los comentarios se distinguen según el formato (`#`, `//` y `/* */` en HCL, con los heredocs como texto; líneas completas en un Dockerfile; `#` fuera de comillas en YAML), y todos los olores salvo el último se buscan solo en el código. Los más graves van primero. Los valores de los secretos nunca se imprimen, en ningún formato: un detalle es un texto fijo que no cita nada del archivo, porque una línea leída sin gramática puede tener un secreto en cualquier parte. El archivo y la línea dicen dónde mirar. El JSON tiene la forma del de [`km smells`](#km-smells----detección-de-code-smells): una entrada por archivo con sus `smells` (`kind`, `line`, `detail`).
 
 | Flag | Descripción |
 |------|-------------|

@@ -30,7 +30,8 @@ Smells:
 
 The reading is lexical, line by line: comments are told apart by format
 (#, // and /* */ in HCL, whole lines in a Dockerfile), and only the code is
-searched for every smell but the last. Secrets are never printed.
+searched for every smell but the last. Secrets are never printed: a detail
+quotes nothing of the file.
 
 After the catalog of Rahman et al., \"The Seven Sins: Security Smells in
 Infrastructure as Code Scripts\" (ICSE 2019).

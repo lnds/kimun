@@ -40,7 +40,7 @@ pub fn print_report(files: &[FileSmells], read: usize, top: Option<usize>) {
                 path.clone(),
                 found.line.to_string(),
                 found.smell.title().to_string(),
-                found.detail.clone(),
+                found.detail.to_string(),
             ]
         })
         .collect();
@@ -96,7 +96,7 @@ pub fn print_json(files: &[FileSmells], top: Option<usize>) -> Result<(), Box<dy
                 .map(|s| JsonSmell {
                     kind: s.smell,
                     line: s.line,
-                    detail: &s.detail,
+                    detail: s.detail,
                 })
                 .collect(),
             total: f.found.len(),
@@ -120,7 +120,7 @@ pub fn print_github(files: &[FileSmells]) {
             _ => "notice",
         };
         let title = found.smell.title();
-        report_helpers::github_annotation(level, &path, found.line, title, &found.detail);
+        report_helpers::github_annotation(level, &path, found.line, title, found.detail);
     }
 }
 
@@ -134,7 +134,7 @@ pub fn print_codeclimate(files: &[FileSmells]) -> Result<(), Box<dyn Error>> {
                 &path,
                 found.line,
                 smell.title(),
-                &found.detail,
+                found.detail,
             )
         })
         .collect();
