@@ -145,7 +145,7 @@ Opciones:
 |------|-------------|
 | `-r`, `--report` | Muestra un informe detallado con la ubicación de los duplicados y muestras de código |
 | `--show-all` | Muestra todos los grupos de duplicados (por defecto: los 20 primeros) |
-| `--min-lines N` | Mínimo de líneas para un bloque duplicado (por defecto: 6) |
+| `--min-lines N` | Mínimo de líneas para un bloque duplicado (por defecto: 6). Con cero se desactiva la detección de duplicados. |
 | `--include-tests` | Incluye los tests, ejemplos y benchmarks en el análisis (excluidos por defecto) |
 | `--include-imports` | Cuenta las [declaraciones de import](#declaraciones-de-import) como código duplicado (se omiten por defecto) |
 | `--max-duplicates N` | Termina con código 1 si los grupos de duplicados superan este límite (`--max-duplicates 0` falla con cualquier duplicado) |
@@ -1516,7 +1516,7 @@ Opciones:
 | `--format {table,json,short,terse}` | Formato de salida (por defecto: table) |
 | `--include-tests` | Incluye los tests, ejemplos y benchmarks en el análisis (excluidos por defecto) |
 | `--bottom N` | Cantidad de peores archivos que se muestran en "needs attention" (por defecto: 10) |
-| `--min-lines N` | Mínimo de líneas para un bloque duplicado (por defecto: 6) |
+| `--min-lines N` | Mínimo de líneas para un bloque duplicado (por defecto: 6). Con cero se desactiva la detección de duplicados. |
 | `--include-imports` | Cuenta las [declaraciones de import](#declaraciones-de-import) como código duplicado (se omiten por defecto) |
 
 Ejemplo de salida:
@@ -1587,7 +1587,7 @@ Opciones:
 | `--model MODEL` | Modelo de puntaje: `cogcom` (por defecto), `cogcom-0.35` o `legacy` |
 | `--format {table,json,short,terse}` | Formato de salida (por defecto: table) |
 | `--bottom N` | Cantidad de peores archivos que se muestran (por defecto: 10) |
-| `--min-lines N` | Mínimo de líneas para un bloque duplicado (por defecto: 6) |
+| `--min-lines N` | Mínimo de líneas para un bloque duplicado (por defecto: 6). Con cero se desactiva la detección de duplicados. |
 | `--include-imports` | Cuenta las [declaraciones de import](#declaraciones-de-import) como código duplicado (se omiten por defecto) |
 
 ### `km map` -- Diagrama de círculos del código
@@ -1881,7 +1881,7 @@ Opciones:
 | Flag | Descripción |
 |------|-------------|
 | `--top N` | Muestra solo los N primeros archivos por sección (por defecto: 20) |
-| `--min-lines N` | Mínimo de líneas para un bloque duplicado (por defecto: 6) |
+| `--min-lines N` | Mínimo de líneas para un bloque duplicado (por defecto: 6). Con cero se desactiva la detección de duplicados. |
 | `--full` | Muestra todos los archivos en vez de cortar en los N primeros |
 | `--format {table,json,short,terse}` | Formato de salida (por defecto: table) |
 
