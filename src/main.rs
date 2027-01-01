@@ -236,6 +236,7 @@ fn main() {
             max_duplicates,
             max_dup_ratio,
             fail_on_increase,
+            fail_on_more_duplicated_lines,
         } => {
             let kcfg = config::KimunConfig::load();
             let min_lines = kcfg.dups.resolve_min_lines(min_lines);
@@ -246,6 +247,7 @@ fn main() {
                     max_duplicates,
                     max_dup_ratio,
                     fail_on_increase: fail_on_increase.clone(),
+                    fail_on_more_lines: fail_on_more_duplicated_lines.clone(),
                 };
                 let cfg = WalkConfig {
                     include_imports,

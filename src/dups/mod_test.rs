@@ -139,6 +139,13 @@ fn gate_fail_on_increase(git_ref: &str) -> DupsGate {
     }
 }
 
+fn gate_fail_on_more_lines(git_ref: &str) -> DupsGate {
+    DupsGate {
+        fail_on_more_lines: Some(git_ref.to_owned()),
+        ..Default::default()
+    }
+}
+
 #[test]
 fn max_duplicates_zero_passes_when_no_duplicates() {
     let dir = tempfile::tempdir().unwrap();
@@ -328,6 +335,58 @@ fn fail_on_increase_fails_when_duplication_increased() {
         msg.contains("quality gate failed") && msg.contains("duplication increased"),
         "unexpected error message: {msg}"
     );
+}
+
+/// The working tree of a repository whose HEAD holds two copies and a file
+/// without copies, after that file is removed: the ratio rises and the
+/// duplicated lines stay.
+fn copies_after_removing_code_without_copies() -> tempfile::TempDir {
+    let dir = superproject(&[("a.rs", DUP_CODE), ("b.rs", DUP_CODE), ("c.rs", UNCOPIED)]).0;
+    fs::remove_file(dir.path().join("c.rs")).unwrap();
+    dir
+}
+
+fn run_gate(dir: &Path, gate: DupsGate) -> Result<(), Box<dyn std::error::Error>> {
+    let filter = ExcludeFilter::default();
+    let cfg = WalkConfig::new(dir, false, &filter);
+    run(&cfg, 6, false, false, OutputMode::Short, gate)
+}
+
+#[test]
+fn removing_code_without_copies_fails_the_ratio_and_passes_the_lines() {
+    let dir = copies_after_removing_code_without_copies();
+    let ratio = run_gate(dir.path(), gate_fail_on_increase("HEAD"));
+    assert!(ratio.is_err(), "the ratio rises: {ratio:?}");
+    let lines = run_gate(dir.path(), gate_fail_on_more_lines("HEAD"));
+    assert!(lines.is_ok(), "no line was copied: {lines:?}");
+}
+
+#[test]
+fn a_new_copy_fails_the_lines_whatever_code_comes_with_it() {
+    // One more copy, with enough new code without copies to lower the ratio.
+    let dir = superproject(&[("a.rs", DUP_CODE), ("b.rs", DUP_CODE)]).0;
+    fs::write(dir.path().join("c.rs"), DUP_CODE).unwrap();
+    let unique: String = (0..40)
+        .map(|i| format!("fn only_{i}(v: u64) -> u64 {{\n    v.rotate_left({i}) ^ {i}\n}}\n"))
+        .collect();
+    fs::write(dir.path().join("d.rs"), unique).unwrap();
+
+    let ratio = run_gate(dir.path(), gate_fail_on_increase("HEAD"));
+    assert!(ratio.is_ok(), "the ratio falls: {ratio:?}");
+    let msg = run_gate(dir.path(), gate_fail_on_more_lines("HEAD"))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        msg.contains("duplicated lines increased from 7 to 14 vs HEAD"),
+        "unexpected error message: {msg}"
+    );
+}
+
+#[test]
+fn an_unchanged_tree_passes_fail_on_more_lines() {
+    let dir = superproject(&[("a.rs", DUP_CODE), ("b.rs", DUP_CODE)]).0;
+    let result = run_gate(dir.path(), gate_fail_on_more_lines("HEAD"));
+    assert!(result.is_ok(), "nothing changed: {result:?}");
 }
 
 #[test]

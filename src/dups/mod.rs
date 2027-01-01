@@ -133,17 +133,19 @@ pub struct DupsGate {
     pub max_dup_ratio: Option<f64>,
     /// Fail if the current ratio is higher than at this git ref.
     pub fail_on_increase: Option<String>,
+    /// Fail if there are more duplicated lines than at this git ref.
+    pub fail_on_more_lines: Option<String>,
 }
 
-/// Fail when duplication is higher than at `git_ref`. The ref is read by
+/// The duplication at `git_ref` and in the working tree. The ref is read by
 /// the same rules as the working tree: a submodule it could not write is
-/// left out of the working tree as well, whose ratio is then computed again.
-fn check_no_increase(
+/// left out of the working tree as well, whose metrics are then computed again.
+fn against_ref(
     git_ref: &str,
     metrics: &DuplicationMetrics,
     cfg: &WalkConfig<'_>,
     min_lines: usize,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<(DuplicationMetrics, DuplicationMetrics), Box<dyn Error>> {
     let repo = GitRepo::open(cfg.path)?;
     let at_ref = RefTree::write(&repo, cfg, git_ref)?;
     let ref_cfg = WalkConfig {
@@ -151,16 +153,26 @@ fn check_no_increase(
         filter: &at_ref.ref_filter,
         ..*cfg
     };
-    let before_ratio = compute_metrics(&ref_cfg, min_lines).percentage();
-    let after_ratio = if at_ref.left_out {
+    let before = compute_metrics(&ref_cfg, min_lines);
+    let after = if at_ref.left_out {
         let cfg = WalkConfig {
             filter: &at_ref.filter,
             ..*cfg
         };
-        compute_metrics(&cfg, min_lines).percentage()
+        compute_metrics(&cfg, min_lines)
     } else {
-        metrics.percentage()
+        metrics.clone()
     };
+    Ok((before, after))
+}
+
+/// Fail when the duplication ratio is higher `after` than `before`.
+fn check_no_increase(
+    before: &DuplicationMetrics,
+    after: &DuplicationMetrics,
+    git_ref: &str,
+) -> Result<(), Box<dyn Error>> {
+    let (before_ratio, after_ratio) = (before.percentage(), after.percentage());
 
     // Compare at 0.01% resolution (the display precision) to avoid spurious
     // failures from floating-point noise smaller than one display unit.
@@ -172,6 +184,27 @@ fn check_no_increase(
     }
     Ok(())
 }
+
+/// Fail when there are more duplicated lines `after` than `before`. Unlike
+/// the ratio, the count does not move when code without copies is added or
+/// removed.
+fn check_no_more_lines(
+    before: &DuplicationMetrics,
+    after: &DuplicationMetrics,
+    git_ref: &str,
+) -> Result<(), Box<dyn Error>> {
+    let (before, after) = (before.duplicated_lines, after.duplicated_lines);
+    match after > before {
+        true => Err(format!(
+            "quality gate failed: duplicated lines increased from {before} to {after} vs {git_ref}"
+        )
+        .into()),
+        false => Ok(()),
+    }
+}
+
+/// A gate that compares the duplication at a git ref with the current one.
+type AgainstRef = fn(&DuplicationMetrics, &DuplicationMetrics, &str) -> Result<(), Box<dyn Error>>;
 
 /// Check quality gates after the report has been printed.
 /// Returns an error if any gate condition is violated.
@@ -201,8 +234,18 @@ fn check_quality_gates(
         }
     }
 
-    if let Some(git_ref) = gate.fail_on_increase.as_deref() {
-        check_no_increase(git_ref, metrics, cfg, min_lines)?;
+    let against = [
+        (
+            gate.fail_on_increase.as_deref(),
+            check_no_increase as AgainstRef,
+        ),
+        (gate.fail_on_more_lines.as_deref(), check_no_more_lines),
+    ];
+    for (git_ref, check) in against {
+        if let Some(git_ref) = git_ref {
+            let (before, after) = against_ref(git_ref, metrics, cfg, min_lines)?;
+            check(&before, &after, git_ref)?;
+        }
     }
 
     Ok(())
@@ -219,6 +262,8 @@ fn check_quality_gates(
 ///   fails when more than 5% of code lines are duplicated.
 /// - `fail_on_increase`: compares the current ratio against a git ref and
 ///   fails if duplication has grown since then.
+/// - `fail_on_more_lines`: compares the duplicated lines against a git ref
+///   and fails if there are more of them.
 pub fn run(
     cfg: &WalkConfig<'_>,
     min_lines: usize,

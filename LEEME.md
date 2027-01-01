@@ -151,6 +151,7 @@ Opciones:
 | `--max-duplicates N` | Termina con código 1 si los grupos de duplicados superan este límite (`--max-duplicates 0` falla con cualquier duplicado) |
 | `--max-dup-ratio PERCENT` | Termina con código 1 si la proporción de líneas duplicadas supera este porcentaje (p. ej. `--max-dup-ratio 5.0`) |
 | `--fail-on-increase REF` | Termina con código 1 si la proporción de duplicación actual es mayor que en la ref de git indicada (p. ej. `origin/main`). Evita que la deuda crezca en silencio en CI. La ref se lee con las mismas reglas que el árbol de trabajo: [submódulos](#submódulos) y [`.gitignore`](#gitignore) |
+| `--fail-on-more-duplicated-lines REF` | Termina con código 1 si hay más líneas duplicadas que en la ref de git indicada. Compara una cantidad, no una proporción: quitar código que no tiene copias no lo hace fallar, y el código nuevo no puede ocultar una copia nueva. La ref se lee igual que con `--fail-on-increase` |
 | `--format {table,json,short,terse}` | Formato de salida (por defecto: table) |
 
 Ejemplo de salida resumida:

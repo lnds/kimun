@@ -89,6 +89,6 @@ jobs:
         run: ./target/release/km score --trend origin/main --fail-if-worse --gate-scope changed
 
       # The score leaves tests out, so a copied test would pass the gate above.
-      - name: Duplication gate, tests included (ratio vs main)
+      - name: Duplication gate, tests included (duplicated lines vs main)
         if: github.event_name == 'pull_request'
-        run: ./target/release/km dups --include-tests --fail-on-increase origin/main --format short
+        run: ./target/release/km dups --include-tests --fail-on-more-duplicated-lines origin/main --format short
