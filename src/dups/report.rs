@@ -44,7 +44,7 @@ fn severity_breakdown(groups: &[DuplicateGroup]) -> SeverityBreakdown {
 ///
 /// Aggregated from all detected duplicate groups and used by both
 /// the table and JSON output formatters.
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct DuplicationMetrics {
     /// Total production code lines analyzed (excluding blanks/comments).
     pub total_code_lines: usize,

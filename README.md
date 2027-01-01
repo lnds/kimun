@@ -151,6 +151,7 @@ Options:
 | `--max-duplicates N` | Exit with code 1 if duplicate groups exceed this limit (`--max-duplicates 0` fails on any duplicate) |
 | `--max-dup-ratio PERCENT` | Exit with code 1 if the duplicated-lines ratio exceeds this percentage (e.g. `--max-dup-ratio 5.0`) |
 | `--fail-on-increase REF` | Exit with code 1 if the current duplication ratio is higher than at the given git ref (e.g. `origin/main`). Prevents debt from growing silently in CI. The ref is read by the same rules as the working tree: [submodules](#submodules) and [`.gitignore`](#gitignore) |
+| `--fail-on-more-duplicated-lines REF` | Exit with code 1 if there are more duplicated lines than at the given git ref. It compares a count, not a ratio: removing code that has no copies cannot fail it, and new code cannot hide a new copy. The ref is read as for `--fail-on-increase` |
 | `--format {table,json,short,terse}` | Output format (default: table) |
 
 Example summary output:

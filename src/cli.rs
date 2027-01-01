@@ -100,6 +100,13 @@ pub enum Commands {
         /// --fail-on-increase origin/main fails if this branch added more duplicates.
         #[arg(long, value_name = "REF")]
         fail_on_increase: Option<String>,
+
+        /// Exit with code 1 if there are more duplicated lines than at the given
+        /// git ref. Unlike --fail-on-increase it compares a count, not a ratio:
+        /// removing code that has no copies cannot fail it, and new code cannot
+        /// hide a new copy.
+        #[arg(long, value_name = "REF")]
+        fail_on_more_duplicated_lines: Option<String>,
     },
 
     /// Analyze indentation complexity (stddev and max depth per file)
