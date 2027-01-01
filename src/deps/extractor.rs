@@ -19,6 +19,7 @@ pub fn is_supported(language: &str) -> bool {
             | "Java"
             | "C#"
             | "Ruby"
+            | "Dart"
     )
 }
 

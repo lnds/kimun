@@ -35,7 +35,7 @@ merged it. Otherwise its patch is measured like any other patch.
 
 Blast radius -- projects reached through their manifests:
   A project is a directory with a manifest (Cargo.toml, package.json,
-  mix.exs, go.mod, pyproject.toml). The projects that depend on a changed one,
+  mix.exs, go.mod, pyproject.toml, pubspec.yaml). The projects that depend on a changed one,
   directly or through others, are reached. A dev or test dependency reaches the dependent and
   stops there. The manifest or lock file of a workspace root reaches every
   project under it. Documentation, and the paths `[impact] inert` of
@@ -62,7 +62,7 @@ Blast radius -- source files that use what changed:
   What the change removes is an origin too: a deleted file, a public
   function gone from a file that remains. The files that still use it are
   listed apart, since they break.
-  Measured for Elixir, Go, JavaScript/TypeScript, Kaikai, Python and Rust.
+  Measured for Dart, Elixir, Go, JavaScript/TypeScript, Kaikai, Python and Rust.
 
 Diffusion -- how spread the change is (Kamei et al., 2013):
 

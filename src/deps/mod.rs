@@ -13,6 +13,7 @@ mod c_like;
 mod c_like_reader;
 mod csharp;
 mod csharp_extensions;
+mod dart;
 mod edges;
 mod elixir;
 mod elixir_attributes;

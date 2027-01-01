@@ -12,6 +12,7 @@ mod discover;
 mod gomod;
 mod mix;
 mod npm;
+mod pubspec;
 mod pyproject;
 mod radius;
 mod terraform;
@@ -28,6 +29,11 @@ pub fn cargo_package(manifest: &str) -> Option<String> {
 /// The module path a `go.mod` declares, if it declares one.
 pub fn go_module(manifest: &str) -> Option<String> {
     gomod::read(manifest).name
+}
+
+/// The package a `pubspec.yaml` declares, if it declares one.
+pub fn dart_package(manifest: &str) -> Option<String> {
+    pubspec::read(manifest).name
 }
 
 /// The directories the `pyproject.toml` at `manifest` says its packages are
@@ -62,6 +68,7 @@ pub enum Ecosystem {
     Mix,
     Go,
     Python,
+    Dart,
     Terraform,
 }
 
@@ -157,6 +164,7 @@ fn reader(file_name: &str) -> Option<(Ecosystem, Reader)> {
         "go.mod" => Some((Ecosystem::Go, gomod::read)),
         "go.work" => Some((Ecosystem::Go, gomod::read_work)),
         "pyproject.toml" => Some((Ecosystem::Python, pyproject::read)),
+        "pubspec.yaml" => Some((Ecosystem::Dart, pubspec::read)),
         name if name.ends_with(".tf") => Some((Ecosystem::Terraform, terraform::read)),
         _ => None,
     }

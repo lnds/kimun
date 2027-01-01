@@ -78,13 +78,13 @@ pub(super) enum Token<'s> {
 }
 
 /// The tokens of a source, without whitespace and comments.
-struct Tokens<'s> {
+pub(super) struct Tokens<'s> {
     source: &'s str,
     at: usize,
 }
 
 impl<'s> Tokens<'s> {
-    fn of(source: &'s str) -> Self {
+    pub(super) fn of(source: &'s str) -> Self {
         Self { source, at: 0 }
     }
 

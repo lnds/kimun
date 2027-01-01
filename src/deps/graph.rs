@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::analyzer::resolve_import;
 use super::apart::Apart;
+use super::dart;
 use super::elixir::{self, ElixirFile};
 use super::elixir_using;
 use super::extractor::extract_imports;
@@ -249,6 +250,9 @@ fn imports(
         "JavaScript" | "TypeScript" | "JSX"
     ) {
         return javascript::found(source, layout, by_path);
+    }
+    if source.language == "Dart" {
+        return dart::found(source, layout, by_path);
     }
     let known = &layout.known;
     extract_imports(&source.language, &source.text)

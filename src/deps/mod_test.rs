@@ -542,3 +542,29 @@ fn the_go_module_of_a_submodule_left_out_is_no_module_of_the_repository() {
     ]);
     assert!(entry_of(&result, "main.go").unresolved.is_empty());
 }
+
+#[test]
+fn dart_packages_of_a_repository_build_the_graph() {
+    let result = analyze_files(&[
+        ("core/pubspec.yaml", "name: core\n"),
+        ("core/lib/core.dart", "export 'src/api.dart';\n"),
+        (
+            "core/lib/src/api.dart",
+            "import 'package:core/core.dart';\npart 'api_part.dart';\n",
+        ),
+        ("core/lib/src/api_part.dart", "part of 'api.dart';\n"),
+        ("app/pubspec.yaml", "name: app\n"),
+        (
+            "app/lib/main.dart",
+            "import 'package:flutter/material.dart';\nimport 'package:core/core.dart';\nimport 'gone.dart';\n",
+        ),
+    ]);
+    let main = entry_of(&result, "app/lib/main.dart");
+    assert_eq!((main.fan_in, main.fan_out), (0, 1));
+    assert_eq!(main.unresolved, vec!["gone.dart"]);
+    let cycle = vec![
+        PathBuf::from("core/lib/core.dart"),
+        PathBuf::from("core/lib/src/api.dart"),
+    ];
+    assert_eq!(result.cycles, vec![cycle]);
+}
