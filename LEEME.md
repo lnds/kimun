@@ -644,7 +644,7 @@ Opciones:
 | `--since DURATION` | Define la ventana de actividad reciente para la pérdida de conocimiento (p. ej. `6m`, `1y`, `30d`) |
 | `--risk-only` | Muestra solo los archivos con riesgo de pérdida de conocimiento |
 | `--summary` | Agrupa por autor: archivos de los que es dueño, líneas, lenguajes, peor riesgo |
-| `--bus-factor` | Muestra el bus factor del proyecto: cuántos colaboradores tienen que irse para que la mayor parte del código quede sin autor |
+| `--bus-factor` | Muestra el bus factor del proyecto: cuántos colaboradores tienen que irse para que la mayor parte del código quede sin autor. No se puede combinar con `--author`, `--risk-only` ni `--summary` |
 | `--bus-factor-threshold PCT` | Porcentaje del código, en líneas, hasta el que cuenta el bus factor (por defecto: 50) |
 | `--author NAME` | Muestra solo los archivos cuyo dueño es este autor (busca la subcadena sin distinguir mayúsculas) |
 | `--no-copies` | No sigue las líneas copiadas entre archivos: más rápido, y quien movió las líneas cuenta como su autor |

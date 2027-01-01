@@ -644,7 +644,7 @@ Options:
 | `--since DURATION` | Define recent activity window for knowledge loss (e.g. `6m`, `1y`, `30d`) |
 | `--risk-only` | Show only files with knowledge loss risk |
 | `--summary` | Aggregate by author: files owned, lines, languages, worst risk |
-| `--bus-factor` | Show the project bus factor: how many contributors have to leave before most of the code has no author left |
+| `--bus-factor` | Show the project bus factor: how many contributors have to leave before most of the code has no author left. Cannot be combined with `--author`, `--risk-only` or `--summary` |
 | `--bus-factor-threshold PCT` | Share of the code, in lines, the bus factor counts to (default: 50) |
 | `--author NAME` | Show only files owned by this author (case-insensitive substring match) |
 | `--no-copies` | Do not follow lines copied between files: faster, and whoever moved the lines counts as their author |
