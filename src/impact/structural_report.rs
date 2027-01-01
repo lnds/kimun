@@ -211,7 +211,7 @@ fn body(radius: &Structural, top: usize) -> Vec<String> {
     if radius.origins.is_empty() {
         return vec![
             " No changed source file in a language the radius is measured for".to_string(),
-            " (Elixir, Go, JavaScript/TypeScript, Kaikai, Python, Rust).".to_string(),
+            " (Dart, Elixir, Go, JavaScript/TypeScript, Kaikai, Python, Rust).".to_string(),
         ];
     }
     if radius.direct.is_empty() {

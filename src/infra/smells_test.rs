@@ -172,3 +172,70 @@ fn ansible_becomes_root_without_smell() {
     let text = "- hosts: all\n  become_user: root\n  remote_user: root\n";
     assert_eq!(found(text, Format::Yaml), [(Smell::AdminByDefault, 3)]);
 }
+
+fn details(text: &str, format: Format) -> Vec<&str> {
+    scan(text, format).into_iter().map(|f| f.detail).collect()
+}
+
+/// Every `hunter2` and `w0rd` stands for a secret: no detail may hold it,
+/// whatever the line reader takes it for.
+#[test]
+fn no_detail_quotes_the_source() {
+    let token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
+    let dockerfile = [
+        format!("# TODO password=hunter2 {token}"),
+        "# TODO remove hunter2".into(),
+        "RUN curl http://user:hunter2@repo.vendor.io/x".into(),
+        "RUN curl \"http://repo.vendor.io/x?image=alpine&token=hunter2\"".into(),
+        "RUN IMAGE=alpine PASSWORD=hunter2 ./deploy".into(),
+        "RUN curl \"http://bot:uses=hunter2@repo.vendor.io/file\"".into(),
+        "RUN curl 'http://bot:hunter2_password=x@repo.vendor.io/file'".into(),
+        "RUN curl \"http://bot:hunter2_password=x'y@repo.vendor.io/file\"".into(),
+        "RUN curl -u 'bot:hunter2_password=x' https://repo.vendor.io/file".into(),
+        "RUN curl http://localhost&&DB_PASSWORD=p@ss.w0rd ./deploy".into(),
+        "ENV PASSWORD=\"correct horse image=hunter2\"".into(),
+        "ENV URL //bot:hunter2@h/db_password=x".into(),
+        "ENV WEBHOOK http://hooks.vendor.io/services/T0/hunter2?access_token=x".into(),
+        format!("FROM {token}"),
+    ];
+    let yaml = [
+        "environment: [URL=http://localhost,DB_PASSWORD=p@ss.w0rd]".into(),
+        "- {uses: actions/checkout@v4, with: {token: hunter2}}".into(),
+        "- uses: https://git.vendor.io?contact=ops@corp.io&token=hunter2".into(),
+        "- uses: //bot:hunter2@git.vendor.io/o/checkout@v4".into(),
+        "url: \"http://hunter2\\u0040repo.vendor.io/api\"".into(),
+        "url: 'http://hunter.two''w0rd@repo.vendor.io'".into(),
+        "url: \"http://[v1.hunter2]/\"".into(),
+        "db_user: \"root:hunter2\"".into(),
+        format!("image: registry.io/x{token}"),
+    ];
+    let cases = dockerfile
+        .into_iter()
+        .map(|text: String| (text, Format::Dockerfile))
+        .chain(yaml.into_iter().map(|text: String| (text, Format::Yaml)));
+    for (text, format) in cases {
+        let secret = |d: &&str| ["hunter", "w0rd", "ghp_"].iter().any(|s| d.contains(s));
+        assert!(!details(&text, format).iter().any(secret), "{text}");
+    }
+}
+
+#[test]
+fn a_detail_says_what_was_found() {
+    for (text, detail) in [
+        ("db_password: hunter2", "a secret key holds a literal"),
+        ("db_password: \"\"", "a password is empty"),
+        ("user: root", "runs as root or with every privilege"),
+        ("cidr: 0.0.0.0/0", "allows every address"),
+        ("url: http://repo.vendor.io/x", "a URL over plain HTTP"),
+        ("image: alpine", "image has no tag"),
+        ("image: alpine:latest", "image is on `latest`"),
+        ("- uses: o/checkout@v4", "action is not pinned to a commit"),
+        ("key: value # fixme later", "FIXME comment"),
+    ] {
+        assert_eq!(details(text, Format::Yaml), [detail], "{text}");
+    }
+    assert_eq!(
+        details("FROM alpine:3.20\nUSER 0:0\n", Format::Dockerfile),
+        ["the last user of the image is root"]
+    );
+}

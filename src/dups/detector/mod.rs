@@ -149,6 +149,10 @@ pub fn detect_duplicates(
     min_lines: usize,
     quiet: bool,
 ) -> Vec<DuplicateGroup> {
+    if min_lines == 0 {
+        return Vec::new();
+    }
+
     let hash_map = hash_all_windows(files, min_lines);
     let window_hash = window_hashes(&hash_map);
     let valid_hashes = validate_hashes(&hash_map, files, min_lines, quiet);

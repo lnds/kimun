@@ -23,6 +23,8 @@ const WORKSPACE_FILES: &[&str] = &[
     "go.work.sum",
     "pyproject.toml",
     "uv.lock",
+    "pubspec.yaml",
+    "pubspec.lock",
 ];
 
 impl ProjectGraph {

@@ -287,7 +287,7 @@ pub enum Commands {
         /// Compute the project bus factor: how many contributors have to leave
         /// before most of the code is in files with no author left. With
         /// --since, authors inactive in that window have already left.
-        #[arg(long)]
+        #[arg(long, conflicts_with_all = ["author", "risk_only", "summary"])]
         bus_factor: bool,
 
         /// Share of the code, in lines, the bus factor counts to (default: 50)
@@ -614,6 +614,36 @@ mod tests {
     use super::*;
     use crate::config::ExcludeConfig;
     use std::path::Path;
+
+    #[test]
+    fn bus_factor_conflicts_with_file_ownership_filters() {
+        for flags in [
+            &["--author", "nobody"][..],
+            &["--since", "1y", "--risk-only"],
+            &["--summary"],
+        ] {
+            assert!(Cli::try_parse_from([&["km", "knowledge"][..], flags].concat()).is_ok());
+            let args = [&["km", "knowledge", "--bus-factor"][..], flags].concat();
+            assert_eq!(
+                Cli::try_parse_from(args).err().map(|err| err.kind()),
+                Some(clap::error::ErrorKind::ArgumentConflict)
+            );
+        }
+        assert!(
+            Cli::try_parse_from([
+                "km",
+                "knowledge",
+                "--bus-factor",
+                "--since",
+                "1y",
+                "--bus-factor-threshold",
+                "60",
+                "--top",
+                "3",
+            ])
+            .is_ok()
+        );
+    }
 
     #[test]
     fn config_exclusions_add_to_the_flags() {

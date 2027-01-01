@@ -1,3 +1,9 @@
+## Unreleased
+
+### Notes
+
+- `km infra smells` quotes nothing of the files it reads, so that no detail can print a secret: `detail` is now a fixed text (`a secret key holds a literal`, `image has no tag`, `a URL over plain HTTP`, `TODO comment`). The name of the key, image, action or URL is no longer shown, and scripts that match on `detail` see the new text.
+
 ## v0.55.0 (2026-12-29)
 
 ### Notes
